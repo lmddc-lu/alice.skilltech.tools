@@ -436,7 +436,9 @@
         "errorProcessing": "Pardon, et ass e Feeler opgetrueden. Probéiert w.e.g. nach emol.",
         "piiFilterWarning": "Perséinlech Donnéeë goufen erkannt an aus Ärer Noriicht ewechgeholl, ier se bei d'KI komm ass. Als Virsiichtsmoossnam deelt w.e.g. keng perséinlech Informatiounen an dësem Chat.",
         "dismiss": "Zoumaachen",
-        "retrievedChunks": "Erofgeluede Stécker (Debug)"
+        "retrievedChunks": "Erofgeluede Stécker (Debug)",
+        "copyResponse": "Äntwert kopéieren",
+        "copied": "Kopéiert"
     },
     "moodleModal": {
         "title": "Moodle-Coursen verwalten",

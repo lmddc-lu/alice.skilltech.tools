@@ -197,8 +197,31 @@ interface ChatMessage {
                 }
               </div>
               }
-              <div class="message-timestamp">
-                {{ message.timestamp | date : 'short' }}
+              <div class="message-footer">
+                <span class="message-timestamp">
+                  {{ message.timestamp | date : 'short' }}
+                </span>
+                @if (message.role === 'assistant' && !isMessageStreaming(message)) {
+                <button
+                  type="button"
+                  class="message-copy-btn"
+                  [class.copied]="copiedMessageId() === message.id"
+                  (click)="copyMessage(message)"
+                  [title]="copyLabel(message.id) | translate"
+                  [attr.aria-label]="copyLabel(message.id) | translate"
+                >
+                  <img
+                    [src]="
+                      copiedMessageId() === message.id
+                        ? '/icons/check.svg'
+                        : '/icons/copy.svg'
+                    "
+                    alt=""
+                    width="14"
+                    height="14"
+                  />
+                </button>
+                }
               </div>
             </div>
             @if (message.role === 'user') {
@@ -288,6 +311,8 @@ export class ChatInterfaceComponent {
 
   // Bumps when the on-disk message schema changes, discard older payloads.
   private static readonly STORAGE_VERSION = 1;
+  // How long the copy button keeps its checkmark after a successful copy.
+  private static readonly COPIED_FEEDBACK_MS = 2000;
   private historyLoaded = false;
 
   constructor() {
@@ -827,6 +852,31 @@ export class ChatInterfaceComponent {
 
   dismissPiiWarning(): void {
     this.piiWarningDismissed.set(true);
+  }
+
+  // Id of the message whose copy button currently shows the "copied" state.
+  copiedMessageId = signal<string | null>(null);
+  private copiedResetTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  copyLabel(messageId: string): string {
+    return this.copiedMessageId() === messageId
+      ? 'chat.copied'
+      : 'chat.copyResponse';
+  }
+
+  // Copies the raw markdown, so lists, tables and code blocks survive the paste.
+  async copyMessage(message: ChatMessage): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      this.copiedMessageId.set(message.id);
+      if (this.copiedResetTimeout) clearTimeout(this.copiedResetTimeout);
+      this.copiedResetTimeout = setTimeout(
+        () => this.copiedMessageId.set(null),
+        ChatInterfaceComponent.COPIED_FEEDBACK_MS
+      );
+    } catch (err) {
+      console.error('Failed to copy message:', err);
+    }
   }
 
   handleKeyPress(event: KeyboardEvent): void {

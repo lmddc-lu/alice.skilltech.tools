@@ -436,7 +436,9 @@
         "errorProcessing": "Désolé, une erreur s'est produite. Veuillez réessayer.",
         "piiFilterWarning": "Des données personnelles ont été détectées et supprimées de votre message avant son envoi à l'IA. Par précaution, évitez de partager des informations personnelles dans cette conversation.",
         "dismiss": "Fermer",
-        "retrievedChunks": "Extraits récupérés (débogage)"
+        "retrievedChunks": "Extraits récupérés (débogage)",
+        "copyResponse": "Copier la réponse",
+        "copied": "Copié"
     },
     "moodleModal": {
         "title": "Gérer les cours Moodle",

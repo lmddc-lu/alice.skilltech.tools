@@ -436,7 +436,9 @@
         "errorProcessing": "Entschuldigung, ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
         "piiFilterWarning": "Personenbezogene Daten wurden erkannt und aus Ihrer Nachricht entfernt, bevor sie die KI erreichte. Bitte teilen Sie vorsichtshalber keine persönlichen Informationen in diesem Chat.",
         "dismiss": "Schließen",
-        "retrievedChunks": "Abgerufene Textabschnitte (Debug)"
+        "retrievedChunks": "Abgerufene Textabschnitte (Debug)",
+        "copyResponse": "Antwort kopieren",
+        "copied": "Kopiert"
     },
     "moodleModal": {
         "title": "Moodle-Kurse verwalten",

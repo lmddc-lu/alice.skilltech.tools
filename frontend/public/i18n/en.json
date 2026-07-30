@@ -436,7 +436,9 @@
         "errorProcessing": "Sorry, an error occurred. Please try again.",
         "piiFilterWarning": "Personal data was detected and removed from your message before it reached the AI. As a precaution, please avoid sharing personal information in this chat.",
         "dismiss": "Dismiss",
-        "retrievedChunks": "Retrieved chunks (debug)"
+        "retrievedChunks": "Retrieved chunks (debug)",
+        "copyResponse": "Copy response",
+        "copied": "Copied"
     },
     "moodleModal": {
         "title": "Manage Moodle Courses",

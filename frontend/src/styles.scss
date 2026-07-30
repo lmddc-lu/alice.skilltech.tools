@@ -7457,6 +7457,12 @@ CHAT PAGE
         }
       }
 
+      .message-footer {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
       .message-timestamp {
         font-size: 0.75rem;
         color: var(--gray-500);
@@ -7464,8 +7470,44 @@ CHAT PAGE
         opacity: 0;
         transition: opacity 0.2s;
       }
-      
-      &:hover .message-timestamp {
+
+      .message-copy-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.2rem;
+        border: none;
+        border-radius: 4px;
+        background: transparent;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.2s, background-color 0.15s;
+
+        img {
+          opacity: 0.55;
+        }
+
+        &:hover {
+          background-color: var(--gray-100);
+
+          img {
+            opacity: 0.9;
+          }
+        }
+
+        // Keep the confirmation visible after the pointer leaves the message.
+        &.copied {
+          opacity: 1;
+        }
+
+        // Touch devices never hover, so the button would stay invisible.
+        @media (hover: none) {
+          opacity: 1;
+        }
+      }
+
+      &:hover .message-timestamp,
+      &:hover .message-copy-btn {
         opacity: 1;
       }
 
@@ -7504,11 +7546,15 @@ CHAT PAGE
           font-size: .95rem;
         }
         
+        .message-footer {
+          justify-content: flex-end;
+        }
+
         .message-timestamp {
           text-align: right;
         }
       }
-      
+
       // Assistant message styles
       &.message-assistant {
         .message-avatar {
