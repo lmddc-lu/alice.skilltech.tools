@@ -20,7 +20,7 @@ from config import (
     SPARSE_EMBED_MODEL,
     TOP_K,
 )
-from haystack import AsyncPipeline
+from haystack import Pipeline
 from haystack.components.embedders import OpenAITextEmbedder
 from haystack.components.generators.chat import OpenAIChatGenerator
 from haystack.utils import Secret
@@ -60,14 +60,14 @@ def create_rag_pipeline(
     session_manager=None,
     embed_model: str | None = None,
     sparse_model: str | None = None,
-) -> AsyncPipeline:
+) -> Pipeline:
     """RAG pipeline: retrieval, prompt building, generation.
 
     ``embed_model``/``sparse_model`` are the API-dictated embedder identities;
     they fall back to this service's env when not given. They must match what
     the collection was built with.
     """
-    pipeline = AsyncPipeline()
+    pipeline = Pipeline()
 
     text_embedder = OpenAITextEmbedder(
         api_key=Secret.from_token(EMBED_API_KEY),

@@ -4,10 +4,10 @@ version = "0.1.0"
 description = "RAG pipeline service using Haystack + Qdrant"
 requires-python = ">=3.12,<4.0"
 dependencies = [
-    "haystack-ai==2.27.0",
-    "qdrant-haystack==10.3.0",
+    "haystack-ai==3.0.0",
+    "qdrant-haystack==10.3.1",
     "sentence-transformers==5.3.0",
-    "fastembed-haystack==2.1.0",
+    "fastembed-haystack==2.3.0",
     "redis==7.4.0",
     "httpx==0.28.1",
     "docling-core==2.83.1",
@@ -26,7 +26,7 @@ dev = [
 
 [tool.uv]
 package = false
-exclude-newer = "10 days"
+exclude-newer = "5 day"
 
 [tool.pytest.ini_options]
 pythonpath = ["src/imports", "src/imports/components", "src"]

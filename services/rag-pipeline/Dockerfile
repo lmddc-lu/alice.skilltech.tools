@@ -1,4 +1,4 @@
-FROM deepset/hayhooks:v1.19.2
+FROM deepset/hayhooks:v1.22.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl build-essential \
     && rm -rf /var/lib/apt/lists/*
