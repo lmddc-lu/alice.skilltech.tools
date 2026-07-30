@@ -11,7 +11,6 @@ import { HttpClient } from '@angular/common/http';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BasicInfoStepComponent } from '../steps/basic-info-step/basic-info-step.component';
 import { ChatbotConfigStepComponent } from '../steps/chatbot-config-step/chatbot-config-step.component';
-import { ContentSelectionStepComponent } from '../steps/content-selection-step/content-selection-step.component';
 import { CourseSelectionStepComponent } from '../steps/course-selection-step/course-selection-step.component';
 import { ReviewConfirmStepComponent } from '../steps/review-confirm-step/review-confirm-step.component';
 import { SourceTypeStepComponent } from '../steps/source-type-step/source-type-step.component';
@@ -112,7 +111,6 @@ interface WizardStep {
     BasicInfoStepComponent,
     CourseSelectionStepComponent,
     ChatbotConfigStepComponent,
-    ContentSelectionStepComponent,
     ReviewConfirmStepComponent,
     SourceTypeStepComponent,
     FileUploadStepComponent,
