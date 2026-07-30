@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+"""SCORM package text extraction.
+
+Disclaimer: this is bad code :) Reading SCORM files for their
+content is unconventional a SCORM package is meant to be launched in an LMS
+runtime, not scraped. That goes double for exports from authoring tools such as
+Articulate Rise, which encode their course payload (base64 + LZW + key-index
+compaction) into JS files, with no documented or stable format.
+
+Everything here was reverse-engineered from the packages we actually receive.
+We update it case by case as new exports break it. It is not general: expect it
+to fail on packages from other tools, other Rise versions, or shapes we have
+not seen yet.
+"""
+
 import base64
 import json
 import re
@@ -757,12 +771,19 @@ class RiseArticulateParser:
     def _find_encoded_course_data(self, package) -> str | None:
         """Locate the base64-encoded course payload.
 
-        Older Rise exports store it in a locales/*.js file; newer exports
-        embed it directly in scormcontent/index.html via ``deserialize("...")``.
+        Rise exports carry it in one of three places: a locales/*.js file
+        (``__resolveJsonp``), a runtime-data.js file (``__jsonp``), or inline in
+        scormcontent/index.html (``deserialize``).
         """
         locale_file = self._find_locale_file(package)
         if locale_file:
             data = self._extract_compressed_data(locale_file)
+            if data:
+                return data
+
+        runtime_file = self._find_runtime_data_file(package)
+        if runtime_file:
+            data = self._extract_runtime_data(runtime_file)
             if data:
                 return data
 
@@ -773,6 +794,33 @@ class RiseArticulateParser:
             for file_path in resource.files:
                 if "locales/" in file_path and file_path.endswith(".js"):
                     return file_path
+        return None
+
+    def _find_runtime_data_file(self, package) -> str | None:
+        for resource in package.resources:
+            for file_path in resource.files:
+                if file_path.endswith("runtime-data.js"):
+                    return file_path
+        return None
+
+    def _extract_runtime_data(self, runtime_file: str) -> str | None:
+        """Pull the payload out of ``__jsonp("runtime-data.js", "<base64>")``."""
+        full_path = _resolve_within(self.base_path, runtime_file)
+        if full_path is None or not full_path.exists():
+            return None
+
+        try:
+            with open(full_path, encoding="utf-8", errors="ignore") as f:
+                content = f.read()
+        except OSError as e:
+            raise ScormParsingError(
+                f"Failed to read Rise runtime data {runtime_file!r}: {e}"
+            ) from e
+
+        match = re.search(r'__jsonp\(\s*"[^"]*"\s*,\s*"([^"]+)"\s*\)', content)
+        if match:
+            return match.group(1)
+
         return None
 
     def _find_index_html(self, package) -> str | None:
@@ -1188,6 +1236,10 @@ class ScormParser:
                     ),
                 }
             )
+            # In a Rise export every piece of prose lives in the course payload;
+            # the HTML files are only the player shell (blank page, AICC bridge,
+            # goodbye screen), so walking them would add nothing but noise.
+            return content_list
 
         item_map = {}
         for org in package.organizations:
