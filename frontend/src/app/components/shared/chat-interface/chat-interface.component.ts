@@ -132,6 +132,7 @@ interface ChatMessage {
                 katex
                 [mermaid]="renderMermaidFor(message)"
                 [data]="formatCitations(message.content)"
+                (click)="onMessageTextClick($event)"
               ></markdown>
               @if (message.citations?.length) {
               <div class="citations-list">
@@ -299,6 +300,26 @@ interface ChatMessage {
       <p class="disclaimer">
         {{ 'chat.aiDisclaimer' | translate }}
       </p>
+
+      @if (diagramZoomed()) {
+      <div
+        class="diagram-zoom"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="'chat.enlargedDiagram' | translate"
+        (click)="closeDiagramZoom()"
+        (document:keydown.escape)="closeDiagramZoom()"
+      >
+        <button
+          type="button"
+          class="diagram-zoom-close"
+          [attr.aria-label]="'chat.dismiss' | translate"
+        >
+          ✕
+        </button>
+        <div class="diagram-zoom-content" #diagramZoomContent></div>
+      </div>
+      }
     </div>
   `,
   styleUrl: './chat-interface.component.scss',
@@ -493,6 +514,32 @@ export class ChatInterfaceComponent {
 
   renderMermaidFor(message: ChatMessage): boolean {
     return this.mermaidLoaded() && !this.isMessageStreaming(message);
+  }
+
+  // Click-to-zoom on a rendered diagram. A clone of the SVG is shown in a
+  // full-screen overlay, so the diagram stays in the message and the chat
+  // layout never reflows. Clicking the overlay (or Escape) restores the
+  // normal size.
+  diagramZoomed = signal<boolean>(false);
+  @ViewChild('diagramZoomContent')
+  private diagramZoomContent?: ElementRef<HTMLElement>;
+
+  onMessageTextClick(event: MouseEvent): void {
+    const diagram = (event.target as Element).closest('.mermaid');
+    const svg = diagram?.querySelector('svg');
+    if (!svg) return;
+    this.diagramZoomed.set(true);
+    // The overlay host only exists once the @if block is rendered.
+    this.cdr.detectChanges();
+    const host = this.diagramZoomContent?.nativeElement;
+    if (!host) {
+      throw new Error('Diagram zoom overlay was not rendered');
+    }
+    host.replaceChildren(svg.cloneNode(true));
+  }
+
+  closeDiagramZoom(): void {
+    this.diagramZoomed.set(false);
   }
 
   // Message ids whose retrieved-chunks debug panel is expanded.

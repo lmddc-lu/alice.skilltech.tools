@@ -438,7 +438,8 @@
         "dismiss": "Fermer",
         "retrievedChunks": "Extraits récupérés (débogage)",
         "copyResponse": "Copier la réponse",
-        "copied": "Copié"
+        "copied": "Copié",
+        "enlargedDiagram": "Diagramme agrandi"
     },
     "moodleModal": {
         "title": "Gérer les cours Moodle",

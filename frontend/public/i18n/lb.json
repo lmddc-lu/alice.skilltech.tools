@@ -438,7 +438,8 @@
         "dismiss": "Zoumaachen",
         "retrievedChunks": "Erofgeluede Stécker (Debug)",
         "copyResponse": "Äntwert kopéieren",
-        "copied": "Kopéiert"
+        "copied": "Kopéiert",
+        "enlargedDiagram": "Vergréissert Diagramm"
     },
     "moodleModal": {
         "title": "Moodle-Coursen verwalten",

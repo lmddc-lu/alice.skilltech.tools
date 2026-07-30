@@ -438,7 +438,8 @@
         "dismiss": "Dismiss",
         "retrievedChunks": "Retrieved chunks (debug)",
         "copyResponse": "Copy response",
-        "copied": "Copied"
+        "copied": "Copied",
+        "enlargedDiagram": "Enlarged diagram"
     },
     "moodleModal": {
         "title": "Manage Moodle Courses",

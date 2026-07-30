@@ -438,7 +438,8 @@
         "dismiss": "Schließen",
         "retrievedChunks": "Abgerufene Textabschnitte (Debug)",
         "copyResponse": "Antwort kopieren",
-        "copied": "Kopiert"
+        "copied": "Kopiert",
+        "enlargedDiagram": "Vergrößertes Diagramm"
     },
     "moodleModal": {
         "title": "Moodle-Kurse verwalten",
