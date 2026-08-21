@@ -28,7 +28,7 @@ class DoclingServeConverter:
         to_format: str = "json",
         do_ocr: bool = True,
         force_ocr: bool = False,
-        ocr_engine: str = "easyocr",
+        ocr_preset: str = "easyocr",
         ocr_lang: list[str] | None = None,
         pdf_backend: str = "docling_parse",
         table_mode: str = "accurate",
@@ -58,7 +58,7 @@ class DoclingServeConverter:
         self.to_format = to_format
         self.do_ocr = do_ocr
         self.force_ocr = force_ocr
-        self.ocr_engine = ocr_engine
+        self.ocr_preset = ocr_preset
         self.ocr_lang = ocr_lang or ["en", "fr", "de"]
         self.pdf_backend = pdf_backend
         self.table_mode = table_mode
@@ -87,7 +87,7 @@ class DoclingServeConverter:
             "to_formats": [self.to_format],
             "do_ocr": self.do_ocr,
             "force_ocr": self.force_ocr,
-            "ocr_engine": self.ocr_engine,
+            "ocr_preset": self.ocr_preset,
             "ocr_lang": self.ocr_lang,
             "pdf_backend": self.pdf_backend,
             "table_mode": self.table_mode,
@@ -108,7 +108,7 @@ class DoclingServeConverter:
             "to_formats": [self.to_format],
             "do_ocr": str(self.do_ocr).lower(),
             "force_ocr": str(self.force_ocr).lower(),
-            "ocr_engine": self.ocr_engine,
+            "ocr_preset": self.ocr_preset,
             "pdf_backend": self.pdf_backend,
             "table_mode": self.table_mode,
             "do_table_structure": str(self.do_table_structure).lower(),

@@ -15,8 +15,8 @@ from config import (
     CHUNKER_TOKENIZER,
     DOCLING_DO_FORMULA_ENRICHMENT,
     DOCLING_DOCUMENT_TIMEOUT,
-    DOCLING_OCR_ENGINE,
     DOCLING_OCR_LANG,
+    DOCLING_OCR_PRESET,
     DOCLING_PDF_BACKEND,
     DOCLING_SERVE_API_KEY,
     DOCLING_SERVE_TIMEOUT,
@@ -130,7 +130,7 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
                 to_format="json",  # json lets us reconstruct DoclingDocument
                 do_ocr=True,
                 force_ocr=force_ocr,
-                ocr_engine=DOCLING_OCR_ENGINE,
+                ocr_preset=DOCLING_OCR_PRESET,
                 ocr_lang=DOCLING_OCR_LANG,
                 pdf_backend=DOCLING_PDF_BACKEND,
                 table_mode=DOCLING_TABLE_MODE,

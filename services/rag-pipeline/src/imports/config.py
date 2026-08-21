@@ -60,7 +60,7 @@ DOCLING_SERVE_API_KEY = _get_env_from_colab_or_os("DOCLING_SERVE_API_KEY")
 DOCLING_SERVE_TIMEOUT = float(
     _get_env_from_colab_or_os("DOCLING_SERVE_TIMEOUT") or "300"
 )
-DOCLING_OCR_ENGINE = _get_env_from_colab_or_os("DOCLING_OCR_ENGINE") or "easyocr"
+DOCLING_OCR_PRESET = _get_env_from_colab_or_os("DOCLING_OCR_PRESET") or "easyocr"
 DOCLING_OCR_LANG = (_get_env_from_colab_or_os("DOCLING_OCR_LANG") or "en,fr,de").split(
     ","
 )
