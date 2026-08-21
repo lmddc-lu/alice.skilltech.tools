@@ -22,6 +22,7 @@ from app.services.rag_service import (
     chat_with_knowledgebase_stream,
     get_session_sources,
 )
+from app.services.stream_guard import SSE_HEADERS, stream_with_error_reporting
 
 logger = logging.getLogger(__name__)
 
@@ -136,7 +137,13 @@ def _streaming_response(
         if citation_data:
             yield citation_data
 
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    return StreamingResponse(
+        stream_with_error_reporting(
+            generate(), f"openai-compat stream (chatbot={chatbot.id})"
+        ),
+        media_type="text/event-stream",
+        headers=SSE_HEADERS,
+    )
 
 
 async def _non_streaming_response(

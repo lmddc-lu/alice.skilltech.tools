@@ -20,6 +20,7 @@ from app.services.citation_service import fetch_chat_trailer_events
 from app.services.index_manifest import enforce_index_freshness
 from app.services.pii_filter_service import StreamUnredactor
 from app.services.rag_service import HayhooksMessage, chat_with_knowledgebase_stream
+from app.services.stream_guard import SSE_HEADERS, stream_with_error_reporting
 
 from .router import router
 from .schemas import ChatRequest
@@ -206,7 +207,13 @@ async def chat_with_chatbot_stream(
             ):
                 yield event
 
-        return StreamingResponse(stream_response(), media_type="text/event-stream")
+        return StreamingResponse(
+            stream_with_error_reporting(
+                stream_response(), f"chat stream (chatbot={chatbot_id})"
+            ),
+            media_type="text/event-stream",
+            headers=SSE_HEADERS,
+        )
 
     except Exception as e:
         logger.error(f"Error streaming chat for chatbot {chatbot_id}: {str(e)}")
