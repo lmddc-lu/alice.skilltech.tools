@@ -37,6 +37,7 @@ class ChatbotAccessLevel(StrEnum):
 
 
 class ChatbotPersonaType(StrEnum):
+    ASSISTANT = "assistant"
     TEACHER = "teacher"
     STUDYCOMPANION = "studycompanion"
     CUSTOM = "custom"

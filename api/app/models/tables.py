@@ -171,7 +171,7 @@ class ChatbotBase(SQLModel):
     access_level: str = Field(default=ChatbotAccessLevel.PRIVATE)
     knowledge_base_id: uuid.UUID = Field(foreign_key="knowledgebase.id")
     datasource_types: str = Field(default="")
-    personaType: str = Field(default=ChatbotPersonaType.TEACHER)
+    personaType: str = Field(default=ChatbotPersonaType.ASSISTANT)
     persona: str | None = None
     prompt_suggestions: str | None = None
     cite_sources: bool = Field(default=True)

@@ -4,19 +4,20 @@
 
 A custom persona is a free-text description of how you want your chatbot to behave. It defines the assistant's identity, tone, communication style, and how it should treat the materials you have uploaded.
 
-Alice comes with two ready-made personas:
+Alice comes with three ready-made personas:
 
+- **Assistant** (default): a straightforward question-and-answer bot. It answers directly from your uploaded materials and says it doesn't know when the answer isn't there. Pick this one when you want a plain Q&A bot rather than a tutor.
 - **Teacher**: a step-by-step tutor that is *strictly grounded* in your uploaded materials. It guides students with guiding questions and examples drawn from the course content, and refuses to answer anything not covered by the materials rather than falling back to general knowledge. Pick this one when accuracy and avoiding hallucinations matter most.
 - **Study Companion**: a conversational study buddy for reviewing, quizzing, and summarising. It treats your materials as the *primary* reference but is allowed to draw on general knowledge to enrich explanations, add examples, and fill gaps the materials don't cover. Pick this one when broader, more flexible answers matter more than strict grounding.
 
-A custom persona gives you full control over the assistant's character. If neither of the presets fits your use case (for example, you want a different tone, a different grounding policy, or specific boundaries), the custom option lets you tailor every aspect of how the assistant responds.
+A custom persona gives you full control over the assistant's character. If none of the presets fits your use case (for example, you want a different tone, a different grounding policy, or specific boundaries), the custom option lets you tailor every aspect of how the assistant responds.
 
 ![Chatbot editor showing the persona options and custom persona text](../images/chatbot-editor.png)
 *Pick a preset persona, or select **Custom** to write your own description in the text area below.*
 
 ## What to include in a custom persona
 
-A well-written custom persona answers four questions. The first two shape *who* the assistant is, the third controls *how* it uses your materials, and the fourth sets *boundaries*.
+A well-written custom persona answers four questions. The first two define *who* the assistant is, the third controls *how* it uses your materials, and the fourth sets *boundaries*.
 
 ### 1. Who is the assistant?
 

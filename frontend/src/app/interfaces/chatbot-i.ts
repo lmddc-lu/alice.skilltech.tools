@@ -1,4 +1,4 @@
-export type ChatbotPersonaType = 'teacher' | 'studycompanion' | 'custom';
+export type ChatbotPersonaType = 'assistant' | 'teacher' | 'studycompanion' | 'custom';
 
 export enum ChatbotStatus {
   READY = 'ready',

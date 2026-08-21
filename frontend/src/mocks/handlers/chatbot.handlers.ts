@@ -54,7 +54,7 @@ function fileFromTextEntry(title: string): ChatbotFile {
 function newChatbot(
   name: string,
   description: string | null,
-  personaType: 'teacher' | 'studycompanion' | 'custom',
+  personaType: 'assistant' | 'teacher' | 'studycompanion' | 'custom',
   persona: string | null,
   citeSources: boolean,
   forceOcr: boolean,
@@ -106,8 +106,8 @@ async function buildStateFromFormData(
   const name = (formData.get('name') as string) ?? 'Nouveau chatbot';
   const description = (formData.get('description') as string) || null;
   const personaType =
-    ((formData.get('persona_type') as string) as 'teacher' | 'studycompanion' | 'custom') ||
-    'teacher';
+    ((formData.get('persona_type') as string) as 'assistant' | 'teacher' | 'studycompanion' | 'custom') ||
+    'assistant';
   const persona = (formData.get('persona') as string) || null;
   const citeSources = (formData.get('cite_sources') as string) === 'true';
   const forceOcr = (formData.get('force_ocr') as string) === 'true';
@@ -240,7 +240,7 @@ export const chatbotHandlers = [
     const chatbot = newChatbot(
       body.name ?? 'Nouveau chatbot',
       body.description ?? null,
-      body.personaType ?? 'teacher',
+      body.personaType ?? 'assistant',
       body.persona ?? null,
       body.cite_sources ?? true,
       body.force_ocr ?? false,

@@ -150,7 +150,9 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
             <div class="review-items">
               <div class="review-item">
                 <div class="avatar">
-                  @if (data().chatbotType === 'teacher') {
+                  @if (data().chatbotType === 'assistant') {
+                    <img src="/icons/avatar3.png" alt="Assistant" />
+                  } @else if (data().chatbotType === 'teacher') {
                     <img src="/icons/avatar1.png" alt="Teacher" />
                   } @else if (data().chatbotType === 'studycompanion') {
                     <img src="/icons/avatar2.png" alt="Study Companion" />
@@ -163,7 +165,9 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
                     'newChatbot.review.chatbotType' | translate
                   }}</span>
                   <span class="item-value">
-                    @if (data().chatbotType === 'teacher') {
+                    @if (data().chatbotType === 'assistant') {
+                    {{ 'newChatbot.review.assistantType' | translate }}
+                    } @else if (data().chatbotType === 'teacher') {
                     {{ 'newChatbot.review.teacherType' | translate }}
                     } @else if (data().chatbotType === 'studycompanion') {
                     {{ 'newChatbot.review.studyBuddyType' | translate }}

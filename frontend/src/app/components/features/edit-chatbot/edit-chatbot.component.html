@@ -242,10 +242,7 @@
                         <h4>{{ card.titleKey | translate }}</h4>
                         <p>{{ card.descriptionKey | translate }}</p>
                       </div>
-                      <img
-                        [src]="'/icons/avatar' + ($index + 1) + '.png'"
-                        [alt]="card.id"
-                      />
+                      <img [src]="card.avatar" [alt]="card.id" />
                     </div>
                     }
                   </div>

@@ -28,6 +28,7 @@ interface PersonaCard {
   id: ChatbotPersonaType;
   titleKey: string;
   descriptionKey: string;
+  avatar: string;
 }
 
 const AVATAR_ACCEPTED_MIME = ['image/png', 'image/jpeg', 'image/webp'];
@@ -135,9 +136,9 @@ export class EditChatbotComponent implements OnInit {
   editDescriptionValue = signal('');
   editPersonaValue = signal('');
   editSuggestionsValue = signal<string[]>([]);
-  selectedPersonaCard = signal<ChatbotPersonaType>('teacher');
+  selectedPersonaCard = signal<ChatbotPersonaType>('assistant');
   private originalPersona = signal<string>('');
-  private originalPersonaCardId = signal<ChatbotPersonaType>('teacher');
+  private originalPersonaCardId = signal<ChatbotPersonaType>('assistant');
 
   isPersonaModified = computed(() => {
     const currentCard = this.selectedPersonaCard();
@@ -237,19 +238,28 @@ export class EditChatbotComponent implements OnInit {
 
   personaCards = signal<PersonaCard[]>([
     {
+      id: 'assistant',
+      titleKey: 'editChatbot.personaAssistant',
+      descriptionKey: 'editChatbot.personaAssistantDescription',
+      avatar: '/icons/avatar3.png',
+    },
+    {
       id: 'teacher',
       titleKey: 'editChatbot.personaTeacher',
       descriptionKey: 'editChatbot.personaTeacherDescription',
+      avatar: '/icons/avatar1.png',
     },
     {
       id: 'studycompanion',
       titleKey: 'editChatbot.personaStudyCompanion',
       descriptionKey: 'editChatbot.personaStudyCompanionDescription',
+      avatar: '/icons/avatar2.png',
     },
     {
       id: 'custom',
       titleKey: 'editChatbot.personaCustom',
       descriptionKey: 'editChatbot.personaCustomDescription',
+      avatar: '/icons/avatar4.png',
     },
   ]);
 
@@ -397,7 +407,7 @@ export class EditChatbotComponent implements OnInit {
 
     this.originalPersona.set(chatbot.persona || '');
 
-    const personaType = chatbot.personaType || 'teacher';
+    const personaType = chatbot.personaType || 'assistant';
     this.selectedPersonaCard.set(personaType);
     this.originalPersonaCardId.set(personaType);
 

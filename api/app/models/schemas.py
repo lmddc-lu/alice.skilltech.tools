@@ -125,7 +125,7 @@ class ChatbotResponse(BaseModel):
     name: str
     description: str | None = None
     persona: str | None = None
-    personaType: ChatbotPersonaType = ChatbotPersonaType.TEACHER
+    personaType: ChatbotPersonaType = ChatbotPersonaType.ASSISTANT
     knowledge_base_id: uuid.UUID
     owner_id: uuid.UUID
     owner_email: str | None = None

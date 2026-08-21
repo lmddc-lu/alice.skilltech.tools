@@ -19,7 +19,7 @@ import { environment } from '../../../environments/environment';
 export interface CreateFromFilesData {
   name: string;
   description?: string;
-  chatbotType: 'teacher' | 'studycompanion' | 'custom';
+  chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom';
   customPersona?: string;
   promptSuggestions?: string[];
   citeSources?: boolean;
@@ -31,7 +31,7 @@ export interface CreateFromFilesData {
 export interface CreateFromMoodleData {
   name: string;
   description?: string;
-  chatbotType: 'teacher' | 'studycompanion' | 'custom';
+  chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom';
   customPersona?: string;
   promptSuggestions?: string[];
   citeSources?: boolean;

@@ -27,6 +27,43 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
               class="type-card"
               role="button"
               tabindex="0"
+              [class.selected]="data().chatbotType === 'assistant'"
+              (click)="updateChatbotType('assistant')"
+              (keydown.enter)="updateChatbotType('assistant')"
+              (keydown.space)="updateChatbotType('assistant')"
+            >
+            <img
+                  class="avatar"
+                  src="/icons/avatar3.png"
+                  alt="Assistant"
+                />
+              <h4 class="type-name">
+                {{ 'newChatbot.config.assistantType' | translate }}
+              </h4>
+              <p class="type-description">
+                {{ 'newChatbot.config.assistantDescription' | translate }}
+              </p>
+              <ul class="type-features">
+                <li>{{ 'newChatbot.config.assistantFeature1' | translate }}</li>
+                <li>{{ 'newChatbot.config.assistantFeature2' | translate }}</li>
+                <li>{{ 'newChatbot.config.assistantFeature3' | translate }}</li>
+              </ul>
+              @if(data().chatbotType === 'assistant') {
+              <div class="type-badge">
+                <img
+                  src="/icons/check.svg"
+                  alt="Selected"
+                  width="16"
+                  height="16"
+                />
+              </div>
+              }
+            </div>
+
+            <div
+              class="type-card"
+              role="button"
+              tabindex="0"
               [class.selected]="data().chatbotType === 'teacher'"
               (click)="updateChatbotType('teacher')"
               (keydown.enter)="updateChatbotType('teacher')"
@@ -225,7 +262,7 @@ export class ChatbotConfigStepComponent {
   data = input.required<WizardData>();
   dataChange = output<Partial<WizardData>>();
 
-  updateChatbotType(chatbotType: 'teacher' | 'studycompanion' | 'custom'): void {
+  updateChatbotType(chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom'): void {
     this.dataChange.emit({ chatbotType });
   }
 

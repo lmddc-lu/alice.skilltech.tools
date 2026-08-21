@@ -34,7 +34,7 @@ export interface WizardData {
   textEntries: WizardTextEntry[];
   forceOcr: boolean;
 
-  chatbotType: 'teacher' | 'studycompanion' | 'custom';
+  chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom';
   customPersona: string;
   promptSuggestions: string[];
   citeSources: boolean;
@@ -139,7 +139,7 @@ export class NewChatbotComponent {
     uploadedFiles: [],
     textEntries: [],
     forceOcr: false,
-    chatbotType: 'teacher',
+    chatbotType: 'assistant',
     customPersona: '',
     promptSuggestions: [],
     citeSources: true,

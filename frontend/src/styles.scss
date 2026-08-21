@@ -3249,8 +3249,12 @@ MOODLE COURSES MODAL
           padding: 0.5rem 0;
           /*           flex-direction: column;
           gap: 0.4rem; */
-          &.personas{
-            align-items: flex-start;
+          &.personas {
+            flex-direction: column;
+            gap: 0.5rem;
+            .field-label {
+              padding-top: 0;
+            }
           }
           .field-label {
             font-size: 0.875rem;
@@ -3366,9 +3370,17 @@ MOODLE COURSES MODAL
 
             .persona-cards {
               display: grid;
-              grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+              grid-template-columns: repeat(4, minmax(0, 1fr));
               gap: 1rem;
               margin-top: 0.5rem;
+
+              @media (max-width: 1200px) {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+              }
+
+              @media (max-width: 480px) {
+                grid-template-columns: 1fr;
+              }
               .persona-card {
                 padding: 1rem;
                 border: 1px solid var(--gray-200);
@@ -3387,6 +3399,7 @@ MOODLE COURSES MODAL
                     font-size: 1rem;
                     font-weight: 600;
                     color: var(--gray-900);
+                    min-height: 2.4em;
                   }
                   
                   p {
@@ -3400,7 +3413,9 @@ MOODLE COURSES MODAL
                 }
                 
                 img {
-                  width: 180px;
+                  width: 100%;
+                  max-width: 180px;
+                  height: auto;
                 }
                 &:hover {
                   border-color: var(--primary-color);
@@ -5457,9 +5472,13 @@ RESPONSIVE - COURSE SELECTION
 
 .type-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1.5rem;
   margin-top: 1rem;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
 }
 
 .type-card {

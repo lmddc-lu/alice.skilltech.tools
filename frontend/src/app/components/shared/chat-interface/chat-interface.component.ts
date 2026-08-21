@@ -440,7 +440,7 @@ export class ChatInterfaceComponent {
   chatbotName = input<string>('AI Assistant');
   compact = input<boolean>(false);
   chatbotPassword = input<string | null>(null);
-  personaType = input<ChatbotPersonaType>('teacher');
+  personaType = input<ChatbotPersonaType>('assistant');
   promptSuggestions = input<string[]>([]);
   // Falls back to the persona's bundled avatar when null/undefined.
   avatarUrl = input<string | null>(null);
@@ -458,14 +458,16 @@ export class ChatInterfaceComponent {
 
   private personaAvatarUrl = computed(() => {
     switch (this.personaType()) {
+      case 'assistant':
+        return '/icons/avatar3.png';
       case 'teacher':
         return '/icons/avatar1.png';
       case 'studycompanion':
         return '/icons/avatar2.png';
       case 'custom':
-        return '/icons/avatar3.png';
+        return '/icons/avatar4.png';
       default:
-        return '/icons/avatar1.png';
+        return '/icons/avatar3.png';
     }
   });
 
