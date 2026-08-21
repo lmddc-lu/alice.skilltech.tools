@@ -137,12 +137,13 @@ def _partition_by_inventory(
     """Split the desired files against what the index already holds.
 
     Returns (to_ingest, keys_to_replace, skipped):
-    - skipped: indexed with a matching content_etag and matching OCR state,
-      nothing to do;
+    - skipped: indexed with a matching content_etag, OCR state, and display
+      filename, nothing to do;
     - keys_to_replace: indexed but changed - different content, a flipped
-      OCR setting (which changes parse output), or unverifiable stamps on
-      either side - so their stale chunks must be deleted before
-      re-ingestion;
+      OCR setting (which changes parse output), a changed display filename
+      (a rename upstream must refresh the name citations show), or
+      unverifiable stamps on either side - so their stale chunks must be
+      deleted before re-ingestion;
     - to_ingest: everything not skipped, including brand-new files.
     """
     to_ingest: list[dict] = []
@@ -165,6 +166,7 @@ def _partition_by_inventory(
             and current_etag == indexed_etag
             and indexed_ocr is not None
             and bool(indexed_ocr) == force_ocr
+            and indexed.get("filename") == file_info.get("filename")
         )
         if unchanged:
             skipped.append(file_info)

@@ -958,11 +958,16 @@ class MoodleSourceAdapter(SourceAdapter):
           longer in the course (added/deleted/replaced upstream), or
         - content changed in place: a file's export contenthash, or the hash
           of an activity/section text regenerated from the export, no longer
-          matches what the manifest recorded at download time.
+          matches what the manifest recorded at download time, or
+        - a display name changed: the course/activity rename leaves a
+          file's bytes untouched, but the manifest filename no longer
+          matches the one built from the current export.
 
         Without the content-hash checks an in-place edit keeps its object
         name, so an incremental sync would keep serving the stale version
-        forever. Everything here works off the export response and the
+        forever; without the display-name check a rename of a file-only
+        activity changes nothing hashable, so citations would keep the old
+        name forever. Everything here works off the export response and the
         manifest: no file is downloaded to decide.
         """
         if force:
@@ -985,11 +990,19 @@ class MoodleSourceAdapter(SourceAdapter):
             # disables the changed-check for that file); text items are
             # regenerated locally and hashed like _download_entire_course does.
             expected_hashes: dict[str, str | None] = {}
+            # expected basename → display filename, built exactly like the
+            # manifest entries so a mismatch means a rename upstream
+            expected_names: dict[str, str] = {}
+            course_name = course.get("fullname", "Unknown Course")
             for section in course.get("sections", []):
                 for activity in section.get("activities", []):
+                    activity_name = activity.get("name", "Unnamed Activity")
                     for file_info in activity.get("files", []):
                         basename = f"file_{file_info['id']}_{file_info['filename']}"
                         expected_hashes[basename] = file_info.get("hash")
+                        expected_names[basename] = (
+                            f"{course_name} > {activity_name} > {file_info['filename']}"
+                        )
             with tempfile.TemporaryDirectory() as text_temp_dir:
                 text_items = self.extract_text_content(
                     course,
@@ -1002,6 +1015,7 @@ class MoodleSourceAdapter(SourceAdapter):
                     expected_hashes[item["storage_filename"]] = _hash_file(
                         item["local_path"]
                     )
+                    expected_names[item["storage_filename"]] = item["filename"]
 
             actual_basenames: set[str] = set()
             try:
@@ -1023,10 +1037,20 @@ class MoodleSourceAdapter(SourceAdapter):
                 and expected_hash
                 and manifest.get(basename, {}).get("content_hash") != expected_hash
             }
-            if missing or stale or changed:
+            # only compare names for objects the manifest knows: an entry
+            # missing from the manifest is already handled by the hash check
+            renamed = {
+                basename
+                for basename, expected_name in expected_names.items()
+                if basename in actual_basenames
+                and basename in manifest
+                and manifest[basename].get("filename") != expected_name
+            }
+            if missing or stale or changed or renamed:
                 logger.info(
                     f"Course {course_id} needs reconcile: {len(missing)} missing, "
-                    f"{len(stale)} stale, {len(changed)} changed object(s)"
+                    f"{len(stale)} stale, {len(changed)} changed, "
+                    f"{len(renamed)} renamed object(s)"
                 )
                 return [course_selection]
             return []
