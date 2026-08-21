@@ -122,6 +122,25 @@ CONTEXTUALIZE_QUERY_ENABLED = (
 CONTEXTUALIZE_HISTORY_TURNS = int(
     _get_env_from_colab_or_os("CONTEXTUALIZE_HISTORY_TURNS") or "6"
 )
+# The rewrite call blocks the whole turn before any token streams, and the
+# global proxy kills silent responses at 90s, so it must be bounded hard.
+# Without these bounds the OpenAI client defaults apply: 30s timeout with 5
+# silent retries, up to 180s of dead air. Timeout is per attempt; the client
+# makes at most CONTEXTUALIZE_MAX_RETRIES + 1 attempts.
+CONTEXTUALIZE_TIMEOUT = float(
+    _get_env_from_colab_or_os("CONTEXTUALIZE_TIMEOUT") or "15"
+)
+CONTEXTUALIZE_MAX_RETRIES = int(
+    _get_env_from_colab_or_os("CONTEXTUALIZE_MAX_RETRIES") or "1"
+)
+# Caps the rewrite generation so a rambling or looping rewrite cannot run
+# unboundedly. A thinking model spends tokens on reasoning before emitting
+# the query (observed ~150 reasoning tokens on a trivial rewrite), so the
+# cap must leave room for both; a truncated rewrite yields empty text, which
+# falls back to the raw question.
+CONTEXTUALIZE_MAX_TOKENS = int(
+    _get_env_from_colab_or_os("CONTEXTUALIZE_MAX_TOKENS") or "600"
+)
 
 # Jinja2, rendered with persona and cite_sources variables
 CHAT_SYSTEM_TEMPLATE = """{{ persona if persona else "You are a helpful assistant." }}

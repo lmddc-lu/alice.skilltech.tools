@@ -5,8 +5,11 @@ from typing import Any
 
 from config import (
     CONTEXTUALIZE_HISTORY_TURNS,
+    CONTEXTUALIZE_MAX_RETRIES,
+    CONTEXTUALIZE_MAX_TOKENS,
     CONTEXTUALIZE_QUERY_ENABLED,
     CONTEXTUALIZE_TEMPLATE,
+    CONTEXTUALIZE_TIMEOUT,
     GENERATION_MODEL_ID,
     LLM_API_BASE,
     LLM_API_KEY,
@@ -50,14 +53,20 @@ class RAGPipelineWrapper(BasePipelineWrapper):
 
         # Dedicated generator for query rewriting. Temperature 0 and thinking
         # off keep the rewrite deterministic and fast; it must emit only the
-        # query text so it can be embedded directly.
+        # query text so it can be embedded directly. The call runs before any
+        # token streams to the user, so it is bounded hard: explicit timeout,
+        # retry, and token caps instead of the client defaults (30s x 6
+        # attempts, unbounded output).
         self.query_rewriter = OpenAIChatGenerator(
             api_key=Secret.from_token(LLM_API_KEY),
             model=GENERATION_MODEL_ID,
             api_base_url=LLM_API_BASE,
+            timeout=CONTEXTUALIZE_TIMEOUT,
+            max_retries=CONTEXTUALIZE_MAX_RETRIES,
             generation_kwargs={
                 "temperature": 0.0,
                 "top_p": LLM_TOP_P,
+                "max_tokens": CONTEXTUALIZE_MAX_TOKENS,
                 "extra_body": {
                     "chat_template_kwargs": {"enable_thinking": False},
                 },
@@ -155,16 +164,38 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         history_text = "\n".join(f"{msg['role']}: {msg['content']}" for msg in recent)
         prompt = CONTEXTUALIZE_TEMPLATE.format(history=history_text, question=question)
 
-        result = await self.query_rewriter.run_async(
-            messages=[ChatMessage.from_user(prompt)]
-        )
-        replies = result.get("replies", [])
-        rewritten = replies[0].text.strip() if replies else ""
-
-        if not rewritten:
-            logger.warning("Query contextualization returned empty; using raw question")
+        # Contextualization only improves retrieval; a rewrite failure must
+        # not take the whole turn down, so it degrades to the raw question
+        # with a warning instead of raising.
+        start = time.monotonic()
+        try:
+            result = await self.query_rewriter.run_async(
+                messages=[ChatMessage.from_user(prompt)]
+            )
+        except Exception as e:
+            logger.warning(
+                f"Query contextualization failed after "
+                f"{time.monotonic() - start:.1f}s, using raw question. "
+                f"error={type(e).__name__}: {e}"
+            )
+            logger.debug(f"Failed rewrite input: question={question!r}")
             return question
 
+        duration = time.monotonic() - start
+        replies = result.get("replies", [])
+        rewritten = (replies[0].text or "").strip() if replies else ""
+
+        if not rewritten:
+            logger.warning(
+                f"Query contextualization returned empty after {duration:.1f}s; "
+                f"using raw question"
+            )
+            logger.debug(f"Empty rewrite input: question={question!r}")
+            return question
+
+        logger.debug(
+            f"Query contextualized in {duration:.1f}s: {question!r} -> {rewritten!r}"
+        )
         return rewritten
 
     def _prepare_pipeline_inputs(
