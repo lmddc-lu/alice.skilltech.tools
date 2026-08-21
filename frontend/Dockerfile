@@ -19,8 +19,8 @@ RUN ng build --configuration=production
 # Stage 2: Serve with NGINX
 FROM nginx:alpine
 
-# Copy nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Copy nginx template
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 COPY --from=build /app/dist/frontend/ /usr/share/nginx/html/
 

@@ -118,6 +118,12 @@ services:
     environment:
       # Shared rate limit counters across all uvicorn workers.
       - RATELIMIT_STORAGE_URI=valkey://valkey:6379/0
+      # Peers (IPs or CIDRs) uvicorn trusts X-Forwarded-For from, so the rate
+      # limiter keys on the real visitor instead of pooling everyone into the
+      # nginx container's address. Set it in .env to the frontend nginx's
+      # address range (e.g. the docker pool 172.16.0.0/12); the 127.0.0.1
+      # default ignores forwarded headers.
+      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-127.0.0.1}
       - POSTGRES_SERVER=db
       - POSTGRES_USER=${POSTGRES_USER?Variable not set}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD?Variable not set}
@@ -180,6 +186,13 @@ services:
       restart: always
       ports:
         - "80:80"
+      environment:
+        # Address (IP or CIDR) the reverse proxy in front of this nginx
+        # connects from, as seen inside this container; rendered into
+        # set_real_ip_from at container start. The 127.0.0.1 default trusts
+        # no one, so X-Forwarded-For is ignored - right for deployments
+        # without an upstream proxy.
+        - GLOBAL_PROXY_IP=${GLOBAL_PROXY_IP:-127.0.0.1}
       networks:
         - api_net
       profiles: [prod]

@@ -103,6 +103,12 @@ services:
       - OAUTH_CLIENT_ID=${OAUTH_CLIENT_ID?Variable not set}
       - OAUTH_CLIENT_SECRET=${OAUTH_CLIENT_SECRET?Variable not set}
       - OAUTH_SCOPES=${OAUTH_SCOPES?Variable not set}
+      # Peers (IPs or CIDRs) uvicorn trusts X-Forwarded-For from, so the rate
+      # limiter keys on the real visitor instead of pooling everyone into the
+      # nginx container's address. Set it in .env to the frontend nginx's
+      # address range (e.g. the docker pool 172.16.0.0/12); the 127.0.0.1
+      # default ignores forwarded headers.
+      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-127.0.0.1}
     extra_hosts:
       - "host.docker.internal:host-gateway"
       - "${EXTRA_HOST_1:-placeholder-1.invalid:127.0.0.1}"
@@ -161,6 +167,12 @@ services:
     restart: always
     ports:
       - "80:80"
+    environment:
+      # Address (IP or CIDR) the reverse proxy in front of this nginx connects
+      # from, as seen inside this container; rendered into set_real_ip_from at
+      # container start. Set it in .env when a proxy terminates TLS upstream;
+      # the 127.0.0.1 default trusts no one, so X-Forwarded-For is ignored.
+      - GLOBAL_PROXY_IP=${GLOBAL_PROXY_IP:-127.0.0.1}
     networks:
       - api_net
     depends_on:
