@@ -8,6 +8,7 @@ import {
   ViewChild,
   ElementRef,
   ChangeDetectorRef,
+  DestroyRef,
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -200,7 +201,7 @@ interface ChatMessage {
               }
               <div class="message-footer">
                 <span class="message-timestamp">
-                  {{ message.timestamp | date : 'short' }}
+                  {{ message.timestamp | date : timestampFormat() }}
                 </span>
                 @if (message.role === 'assistant' && !isMessageStreaming(message)) {
                 <button
@@ -328,6 +329,7 @@ interface ChatMessage {
 export class ChatInterfaceComponent {
   private cdr = inject(ChangeDetectorRef);
   private translate = inject(TranslateService);
+  private destroyRef = inject(DestroyRef);
   @ViewChild('messagesContainer') private messagesContainer!: ElementRef;
 
   // Bumps when the on-disk message schema changes, discard older payloads.
@@ -363,6 +365,13 @@ export class ChatInterfaceComponent {
       if (this.isLoading()) return;
       this.saveMessagesToStorage(id, msgs);
     });
+
+    const hoverQuery = window.matchMedia('(hover: none)');
+    const onHoverChange = (e: MediaQueryListEvent) => this.hoverless.set(e.matches);
+    hoverQuery.addEventListener('change', onHoverChange);
+    this.destroyRef.onDestroy(() =>
+      hoverQuery.removeEventListener('change', onHoverChange)
+    );
 
     // Lazy-load mermaid the first time a finalized message contains a diagram.
     effect(() => {
@@ -934,6 +943,13 @@ export class ChatInterfaceComponent {
   dismissPiiWarning(): void {
     this.piiWarningDismissed.set(true);
   }
+
+  // Touch devices never hover, so the message footer is permanently visible
+  // there. The full date would then eat a third of a phone-width row, so those
+  // devices show the time alone.
+  private hoverless = signal(window.matchMedia('(hover: none)').matches);
+
+  timestampFormat = computed(() => (this.hoverless() ? 'shortTime' : 'short'));
 
   // Id of the message whose copy button currently shows the "copied" state.
   copiedMessageId = signal<string | null>(null);

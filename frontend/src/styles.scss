@@ -7494,6 +7494,12 @@ CHAT PAGE
         padding: 0 0.5rem;
         opacity: 0;
         transition: opacity 0.2s;
+
+        // Touch devices never hover, so the footer stays visible instead of
+        // reserving an invisible box that offsets the copy button.
+        @media (hover: none) {
+          opacity: 1;
+        }
       }
 
       .message-copy-btn {
