@@ -1,8 +1,11 @@
 import {
   Component,
+  ElementRef,
+  effect,
   input,
   output,
   signal,
+  viewChild,
   ChangeDetectionStrategy,
 } from '@angular/core';
 
@@ -83,13 +86,13 @@ export type AccessDialogType =
           }
           <div class="form-group">
             <input
+              #passwordInput
               type="password"
               class="form-input"
               [(ngModel)]="passwordValue"
               (keyup.enter)="onSubmitPassword()"
               [placeholder]="'chatAccess.password.placeholder' | translate"
               [disabled]="isSubmitting()"
-              autofocus
             />
           </div>
         </div>
@@ -133,10 +136,21 @@ export class ChatAccessDialogComponent {
   isSubmitting = input<boolean>(false);
 
   submitPassword = output<string>();
-  cancel = output<void>();
+  cancelled = output<void>();
   login = output<void>();
 
   passwordValue = signal('');
+
+  private passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
+
+  constructor() {
+    // focus the password field when it appears, so typing (and Enter to
+    // submit) works immediately; the autofocus attribute is disallowed by
+    // the template accessibility lint rules
+    effect(() => {
+      this.passwordInput()?.nativeElement.focus();
+    });
+  }
 
   onSubmitPassword(): void {
     const password = this.passwordValue().trim();
@@ -147,7 +161,7 @@ export class ChatAccessDialogComponent {
 
   onCancel(): void {
     this.passwordValue.set('');
-    this.cancel.emit();
+    this.cancelled.emit();
   }
 
   onLogin(): void {

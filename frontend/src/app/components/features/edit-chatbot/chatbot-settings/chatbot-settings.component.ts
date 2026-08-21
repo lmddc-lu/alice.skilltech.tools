@@ -311,7 +311,7 @@ export class ChatbotSettingsComponent {
     return 45;
   });
 
-  daysOfWeek: ReadonlyArray<{ value: number; labelKey: string }> = [
+  daysOfWeek: readonly { value: number; labelKey: string }[] = [
     { value: 0, labelKey: 'editChatbot.dayMonday' },
     { value: 1, labelKey: 'editChatbot.dayTuesday' },
     { value: 2, labelKey: 'editChatbot.dayWednesday' },
@@ -321,12 +321,12 @@ export class ChatbotSettingsComponent {
     { value: 6, labelKey: 'editChatbot.daySunday' },
   ];
 
-  daysOfMonth: ReadonlyArray<number> = Array.from(
+  daysOfMonth: readonly number[] = Array.from(
     { length: 28 },
     (_, i) => i + 1
   );
 
-  hours: ReadonlyArray<number> = Array.from({ length: 24 }, (_, i) => i);
+  hours: readonly number[] = Array.from({ length: 24 }, (_, i) => i);
 
   constructor() {
     effect(() => {

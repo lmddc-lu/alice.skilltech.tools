@@ -6,6 +6,6 @@
   [loadingStructure]="loadingStructure()"
   [emptyIcon]="'/icons/book-open.svg'"
   [emptyText]="'moodleContentBrowser.noCourses' | translate"
-  (close)="close.emit()"
+  (closed)="closed.emit()"
   (nodeClick)="onNodeClick($event)"
 />

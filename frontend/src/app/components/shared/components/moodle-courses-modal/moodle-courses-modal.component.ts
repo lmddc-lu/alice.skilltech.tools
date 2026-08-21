@@ -16,7 +16,6 @@ import {
 } from '../../../../services/courses/moodle-courses.service';
 import {
   MoodleCoursesData,
-  MoodleCourseInfo,
 } from '../../../../interfaces/chatbot-i';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MlangPipe } from '../../../../core/mlang.pipe';
@@ -32,16 +31,18 @@ import { MlangPipe } from '../../../../core/mlang.pipe';
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
+        tabindex="-1"
         (click)="onOverlayClick($event)"
+        (keydown.escape)="closed.emit()"
       >
-        <div class="modal-container" (click)="$event.stopPropagation()">
+        <div class="modal-container">
           <div class="modal-header">
             <h2 id="modal-title">{{ 'moodleModal.title' | translate }}</h2>
             <button
               type="button"
               class="close-button"
               aria-label="Close modal"
-              (click)="close.emit()"
+              (click)="closed.emit()"
             >
               <svg
                 width="24"
@@ -202,7 +203,7 @@ import { MlangPipe } from '../../../../core/mlang.pipe';
             <button
               type="button"
               class="button button-secondary"
-              (click)="close.emit()"
+              (click)="closed.emit()"
             >
               {{ 'moodleModal.cancel' | translate }}
             </button>
@@ -239,7 +240,7 @@ export class MoodleCoursesModalComponent {
   chatbotId = input.required<string>();
   isOpen = input<boolean>(false);
 
-  close = output<void>();
+  closed = output<void>();
   saved = output<void>();
 
   loading = signal(false);
@@ -387,7 +388,7 @@ export class MoodleCoursesModalComponent {
           });
 
           this.saved.emit();
-          this.close.emit();
+          this.closed.emit();
         },
         error: (err) => {
           this.error.set(
@@ -400,7 +401,7 @@ export class MoodleCoursesModalComponent {
 
   onOverlayClick(event: MouseEvent): void {
     if (event.target === event.currentTarget) {
-      this.close.emit();
+      this.closed.emit();
     }
   }
 

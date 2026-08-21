@@ -10,6 +10,7 @@ import {
   FileParsedContent,
   JobStatusResponse,
   ReindexSchedule,
+  ReindexResponse,
   TextEntryContentResponse,
   TextEntryDraft,
 } from '../../interfaces/chatbot-i';
@@ -63,12 +64,12 @@ export interface DeleteChatbotResponse {
 export interface UpdateFilesResponse {
   message: string;
   chatbot_id: string;
-  files_added: Array<{
+  files_added: {
     id: string;
     filename: string;
     size: number;
     mime_type: string;
-  }>;
+  }[];
   files_deleted: string[];
   total_added: number;
   total_deleted: number;
@@ -204,8 +205,8 @@ export class ChatbotService {
     );
   }
 
-  synchronizeChatbot(id: string): Observable<{ job_id?: string; [key: string]: any }> {
-    return this.http.post<{ job_id?: string; [key: string]: any }>(`${this.baseUrl}/${id}/reindex`, {});
+  synchronizeChatbot(id: string): Observable<ReindexResponse> {
+    return this.http.post<ReindexResponse>(`${this.baseUrl}/${id}/reindex`, {});
   }
 
   getReindexSchedule(id: string): Observable<ReindexSchedule> {

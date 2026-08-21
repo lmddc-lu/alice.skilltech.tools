@@ -35,7 +35,7 @@ import {
         [passwordError]="passwordError()"
         [isSubmitting]="submittingPassword()"
         (submitPassword)="onSubmitPassword($event)"
-        (cancel)="onCancel()"
+        (cancelled)="onCancel()"
         (login)="onLogin()"
       />
       } @else if (chatbotId() && chatbotData()) {
@@ -138,7 +138,7 @@ export class ChatComponent implements OnInit {
         this.accessChatbot(info.id, null);
         break;
 
-      case ChatbotAccessLevel.PASSWORD:
+      case ChatbotAccessLevel.PASSWORD: {
         const storedPassword = sessionStorage.getItem(
           `chatbot_${info.id}_password`
         );
@@ -149,6 +149,7 @@ export class ChatComponent implements OnInit {
           this.accessDialogType.set('password');
         }
         break;
+      }
 
       case ChatbotAccessLevel.PRIVATE:
         if (!this.authService.isAuthenticated()) {

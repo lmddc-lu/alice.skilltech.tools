@@ -1,5 +1,12 @@
 <div class="mock-dev-panel" [class.collapsed]="panelState.collapsed()">
-  <div class="header" (click)="toggleCollapsed()">
+  <div
+    class="header"
+    role="button"
+    tabindex="0"
+    (click)="toggleCollapsed()"
+    (keydown.enter)="toggleCollapsed()"
+    (keydown.space)="toggleCollapsed()"
+  >
     <span class="title">Mock Dev Panel</span>
     <span class="hint">Ctrl+Shift+M</span>
     <button type="button" class="collapse-btn" (click)="toggleCollapsed(); $event.stopPropagation()">
@@ -20,8 +27,8 @@
   <div class="body">
     @if (activeTab() === 'scenario') {
     <div class="row">
-      <label>Scenario</label>
-      <select [ngModel]="panelState.scenario()" (ngModelChange)="onScenarioChange($event)">
+      <label for="mock-scenario">Scenario</label>
+      <select id="mock-scenario" [ngModel]="panelState.scenario()" (ngModelChange)="onScenarioChange($event)">
         <option [ngValue]="null">— default —</option>
         @for (name of scenarios; track name) {
         <option [ngValue]="name">{{ name }}</option>
@@ -35,8 +42,8 @@
 
     @if (activeTab() === 'chatbot') {
     <div class="row">
-      <label>Chatbot</label>
-      <select [ngModel]="$safeNavigationMigration(selectedState()?.chatbot?.id)" (ngModelChange)="onSelectedChatbotChange($event)">
+      <label for="mock-chatbot">Chatbot</label>
+      <select id="mock-chatbot" [ngModel]="$safeNavigationMigration(selectedState()?.chatbot?.id)" (ngModelChange)="onSelectedChatbotChange($event)">
         @for (s of chatbots(); track s.chatbot.id) {
         <option [ngValue]="s.chatbot.id">{{ s.chatbot.name }}</option>
         }
@@ -49,7 +56,7 @@
     </div>
     @if (selectedState(); as state) {
     <div class="row">
-      <label>Status</label>
+      <span class="row-label">Status</span>
       <div class="radios">
         @for (opt of statusOptions; track opt) {
         <label>
@@ -66,8 +73,9 @@
       </div>
     </div>
     <div class="row">
-      <label>Progress {{ state.jobProgress.current }} / {{ state.jobProgress.total }}</label>
+      <label for="mock-progress">Progress {{ state.jobProgress.current }} / {{ state.jobProgress.total }}</label>
       <input
+        id="mock-progress"
         type="range"
         min="0"
         [max]="state.jobProgress.total || state.files.length || 1"
@@ -105,8 +113,9 @@
       </label>
     </div>
     <div class="row">
-      <label>access_level</label>
+      <label for="mock-access-level">access_level</label>
       <select
+        id="mock-access-level"
         [ngModel]="state.chatbot.access_level"
         (ngModelChange)="onAccessLevelChange($event)"
       >

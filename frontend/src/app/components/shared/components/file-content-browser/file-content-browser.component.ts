@@ -25,7 +25,7 @@ export class FileContentBrowserComponent {
   isOpen = input<boolean>(false);
   files = input<ChatbotFile[]>([]);
 
-  close = output<void>();
+  closed = output<void>();
 
   treeNodes = signal<TreeNode[]>([]);
   preview = signal<PreviewState>({ type: 'idle' });

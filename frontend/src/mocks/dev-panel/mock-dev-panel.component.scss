@@ -88,7 +88,8 @@
     flex-direction: column;
     gap: 4px;
 
-    label {
+    label,
+    .row-label {
       font-size: 11px;
       color: #b4b4c8;
       display: flex;

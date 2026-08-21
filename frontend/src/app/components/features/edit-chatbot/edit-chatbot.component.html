@@ -125,9 +125,9 @@
             </div>
             <div class="section-content">
               <div class="edit-field">
-                <label class="field-label">{{
+                <span class="field-label">{{
                   "editChatbot.name" | translate
-                }}</label>
+                }}</span>
                 @if (!isEditingName()) {
                 <div class="field-display">
                   <span class="field-value" [title]="$safeNavigationMigration(chatbot()?.name)">{{
@@ -173,9 +173,9 @@
               </div>
 
               <div class="edit-field">
-                <label class="field-label">{{
+                <span class="field-label">{{
                   "editChatbot.description" | translate
-                }}</label>
+                }}</span>
                 @if (!isEditingDescription()) {
                 <div class="field-display">
                   <p class="field-text" [title]="chatbot()?.description || ''">
@@ -222,17 +222,21 @@
               </div>
 
               <div class="edit-field personas">
-                <label class="field-label">{{
+                <span class="field-label">{{
                   "editChatbot.persona" | translate
-                }}</label>
+                }}</span>
 
                 <div class="field-edit">
                   <div class="persona-cards">
                     @for (card of personaCards(); track card.id) {
                     <div
                       class="persona-card"
+                      role="button"
+                      tabindex="0"
                       [class.selected]="selectedPersonaCard() === card.id"
                       (click)="selectPersonaCard(card.id)"
+                      (keydown.enter)="selectPersonaCard(card.id)"
+                      (keydown.space)="selectPersonaCard(card.id)"
                     >
                       <div class="infos">
                         <h4>{{ card.titleKey | translate }}</h4>
@@ -294,9 +298,9 @@
               </div>
 
               <div class="edit-field avatar-field">
-                <label class="field-label">{{
+                <span class="field-label">{{
                   "editChatbot.avatarSection" | translate
-                }}</label>
+                }}</span>
                 <div class="field-edit">
                   <label class="toggle-row">
                     <input
@@ -364,9 +368,9 @@
 
               @if (isAdmin()) {
               <div class="edit-field branding-field">
-                <label class="field-label">{{
+                <span class="field-label">{{
                   "editChatbot.brandingSection" | translate
-                }}</label>
+                }}</span>
                 <div class="field-edit">
                   <span class="field-hint">
                     {{ "editChatbot.brandingHint" | translate }}
@@ -446,9 +450,9 @@
 
               <div class="edit-field suggestions-field">
                 <div class="suggestions-header">
-                  <label class="field-label">
+                  <span class="field-label">
                     {{ "editChatbot.promptSuggestions" | translate }}
-                  </label>
+                  </span>
                   <span class="info-tooltip">
                     <img src="/icons/info.svg" alt="Info" width="14" height="14" />
                     <span class="tooltip-text">{{ "editChatbot.promptSuggestionsDescription" | translate }}</span>
@@ -828,13 +832,13 @@
     [chatbotId]="$safeNavigationMigration(chatbot()?.id)!"
     [isOpen]="showMoodleContentBrowser()"
     [linkedCourses]="linkedCourses()"
-    (close)="handleMoodleContentBrowserClose()"
+    (closed)="handleMoodleContentBrowserClose()"
   />
   } @if (isModalOpen()) {
   <app-moodle-courses-modal
     [chatbotId]="$safeNavigationMigration(chatbot()?.id)!"
     [isOpen]="isModalOpen()"
-    (close)="handleModalClose()"
+    (closed)="handleModalClose()"
     (saved)="handleCoursesSaved()"
   />
   }
@@ -843,7 +847,7 @@
     [chatbotId]="$safeNavigationMigration(chatbot()?.id)!"
     [isOpen]="showFileContentBrowser()"
     [files]="files()"
-    (close)="handleFileContentBrowserClose()"
+    (closed)="handleFileContentBrowserClose()"
   />
   }
   @if (showFileManager()) {
@@ -851,7 +855,7 @@
     [chatbotId]="$safeNavigationMigration(chatbot()?.id)!"
     [isOpen]="showFileManager()"
     [initialFiles]="files()"
-    (close)="handleFileManagerClose()"
+    (closed)="handleFileManagerClose()"
     (saved)="handleFilesSaved()"
   />
   }
@@ -860,7 +864,7 @@
   <app-qr-code-modal
     [chatbotUrl]="chatbot()!.chatbot_url"
     [chatbotName]="chatbot()!.name"
-    (close)="showQRModal.set(false)"
+    (closed)="showQRModal.set(false)"
   />
   }
 </div>

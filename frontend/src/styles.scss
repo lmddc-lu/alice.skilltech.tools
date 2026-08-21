@@ -3821,7 +3821,8 @@ MOODLE COURSES MODAL
               flex-direction: column;
               gap: 0.5rem;
               
-              label {
+              label,
+              .field-label {
                 font-size: 0.875rem;
                 font-weight: 600;
                 color: var(--gray-700);
@@ -6853,7 +6854,7 @@ app-chat-access-dialog {
       border: 1px solid var(--gray-300);
       border-radius: var(--border-radius);
       font-size: 1rem;
-      text-align: center;
+      text-align: left;
       transition: border-color 0.2s, box-shadow 0.2s;
       
       &:focus {

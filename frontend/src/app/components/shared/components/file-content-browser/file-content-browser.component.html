@@ -5,6 +5,6 @@
   [preview]="preview()"
   [emptyIcon]="'/icons/file.svg'"
   [emptyText]="'fileContentBrowser.noFiles' | translate"
-  (close)="close.emit()"
+  (closed)="closed.emit()"
   (nodeClick)="onNodeClick($event)"
 />

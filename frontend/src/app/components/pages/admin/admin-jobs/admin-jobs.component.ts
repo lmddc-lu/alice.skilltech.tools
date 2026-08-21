@@ -1,7 +1,6 @@
 import {
   Component,
   signal,
-  computed,
   inject,
   OnInit,
   ChangeDetectionStrategy,
@@ -10,7 +9,11 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { AdminService, Job } from '../../../../services/admin/admin.service';
+import {
+  AdminService,
+  Job,
+  JobFilters,
+} from '../../../../services/admin/admin.service';
 
 @Component({
   selector: 'app-admin-jobs',
@@ -33,8 +36,12 @@ import { AdminService, Job } from '../../../../services/admin/admin.service';
 
       <div class="filters-section">
         <div class="filter-group">
-          <label>{{ 'admin.jobs.jobType' | translate }}</label>
-          <select [(ngModel)]="filterJobType" (change)="applyFilters()">
+          <label for="job-filter-type">{{ 'admin.jobs.jobType' | translate }}</label>
+          <select
+            id="job-filter-type"
+            [(ngModel)]="filterJobType"
+            (change)="applyFilters()"
+          >
             <option value="">{{ 'admin.jobs.allTypes' | translate }}</option>
             <option value="ingestion">Ingestion</option>
             <option value="metadata_sync">Metadata Sync</option>
@@ -43,8 +50,12 @@ import { AdminService, Job } from '../../../../services/admin/admin.service';
         </div>
 
         <div class="filter-group">
-          <label>{{ 'admin.jobs.status' | translate }}</label>
-          <select [(ngModel)]="filterStatus" (change)="applyFilters()">
+          <label for="job-filter-status">{{ 'admin.jobs.status' | translate }}</label>
+          <select
+            id="job-filter-status"
+            [(ngModel)]="filterStatus"
+            (change)="applyFilters()"
+          >
             <option value="">{{ 'admin.jobs.allStatuses' | translate }}</option>
             <option value="pending">Pending</option>
             <option value="running">Running</option>
@@ -55,8 +66,12 @@ import { AdminService, Job } from '../../../../services/admin/admin.service';
         </div>
 
         <div class="filter-group">
-          <label>{{ 'admin.jobs.limit' | translate }}</label>
-          <select [(ngModel)]="filterLimit" (change)="applyFilters()">
+          <label for="job-filter-limit">{{ 'admin.jobs.limit' | translate }}</label>
+          <select
+            id="job-filter-limit"
+            [(ngModel)]="filterLimit"
+            (change)="applyFilters()"
+          >
             <option value="25">25</option>
             <option value="50">50</option>
             <option value="100">100</option>
@@ -415,7 +430,7 @@ export class AdminJobsComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
 
-    const filters: any = {
+    const filters: JobFilters = {
       limit: this.filterLimit(),
     };
 

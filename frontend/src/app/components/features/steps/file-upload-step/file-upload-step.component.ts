@@ -36,11 +36,15 @@ import {
 
         <div
           class="upload-zone"
+          role="button"
+          tabindex="0"
           [class.dragging]="isDragging()"
           (dragover)="onDragOver($event)"
           (dragleave)="onDragLeave($event)"
           (drop)="onDrop($event)"
           (click)="fileInput.click()"
+          (keydown.enter)="fileInput.click()"
+          (keydown.space)="fileInput.click()"
         >
           <div class="upload-icon">
             <img
@@ -89,7 +93,7 @@ import {
             [initialTitle]="textDialogInitialTitle()"
             [initialContent]="textDialogInitialContent()"
             [resetToken]="textDialogResetToken()"
-            (close)="closeTextDialog()"
+            (closed)="closeTextDialog()"
             (save)="onTextDialogSave($event)"
           />
         }

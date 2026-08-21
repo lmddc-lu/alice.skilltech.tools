@@ -9,7 +9,7 @@
     <div class="loading-spinner"></div>
     <p>{{ "chatbots.loadingChatbots" | translate }}</p>
   </div>
-  } @else if (chatbots().length == 0) {
+  } @else if (chatbots().length === 0) {
   <div class="chatbot-empty-state">
     <div class="empty-state-content">
       <p class="empty-state-title">{{ "chatbots.noChatbots" | translate }}</p>

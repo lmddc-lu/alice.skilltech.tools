@@ -4,7 +4,7 @@ import { map } from 'rxjs/operators';
 import { UserValidationI } from '../interfaces/userinfo-i';
 import { AuthService } from '../services/core/auth.service';
 
-export const adminGuard: CanActivateFn = (route, state) => {
+export const adminGuard: CanActivateFn = () => {
   const authService: AuthService = inject(AuthService);
   const router: Router = inject(Router);
 

@@ -25,8 +25,12 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
           <div class="type-cards">
             <div
               class="type-card"
+              role="button"
+              tabindex="0"
               [class.selected]="data().chatbotType === 'teacher'"
               (click)="updateChatbotType('teacher')"
+              (keydown.enter)="updateChatbotType('teacher')"
+              (keydown.space)="updateChatbotType('teacher')"
             >                
             <img
                   class="avatar"
@@ -58,8 +62,12 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
 
             <div
               class="type-card"
+              role="button"
+              tabindex="0"
               [class.selected]="data().chatbotType === 'studycompanion'"
               (click)="updateChatbotType('studycompanion')"
+              (keydown.enter)="updateChatbotType('studycompanion')"
+              (keydown.space)="updateChatbotType('studycompanion')"
             >
               <img
                   class="avatar"
@@ -96,8 +104,12 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
             </div>
             <div
               class="type-card"
+              role="button"
+              tabindex="0"
               [class.selected]="data().chatbotType === 'custom'"
               (click)="updateChatbotType('custom')"
+              (keydown.enter)="updateChatbotType('custom')"
+              (keydown.space)="updateChatbotType('custom')"
             >
                 <img
                   class="avatar"
@@ -124,10 +136,11 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
 
           @if (data().chatbotType === 'custom') {
           <div class="custom-persona-section">
-            <label class="field-label">
+            <label class="field-label" for="custom-persona">
               {{ 'newChatbot.config.customPersonaLabel' | translate }}
             </label>
             <textarea
+              id="custom-persona"
               class="form-textarea"
               [ngModel]="data().customPersona"
               (ngModelChange)="updateCustomPersona($event)"

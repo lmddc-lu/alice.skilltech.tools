@@ -12,15 +12,20 @@ import { QRCodeComponent } from 'angularx-qrcode';
   imports: [TranslatePipe, QRCodeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="modal-overlay" (click)="close.emit()">
-      <div class="modal-container qr-modal" (click)="$event.stopPropagation()">
+    <div
+      class="modal-overlay"
+      tabindex="-1"
+      (click)="onOverlayClick($event)"
+      (keydown.escape)="closed.emit()"
+    >
+      <div class="modal-container qr-modal">
         <div class="modal-header">
           <h2>{{ "editChatbot.qrCodeTitle" | translate }}</h2>
           <button
             type="button"
             class="close-button"
             aria-label="Close modal"
-            (click)="close.emit()"
+            (click)="closed.emit()"
           >
             <svg
               width="24"
@@ -71,7 +76,7 @@ import { QRCodeComponent } from 'angularx-qrcode';
           </button>
           <button
             class="btn btn-primary"
-            (click)="close.emit()"
+            (click)="closed.emit()"
             type="button"
           >
             {{ "editChatbot.close" | translate }}
@@ -85,7 +90,13 @@ export class QrCodeModalComponent {
   chatbotUrl = input.required<string>();
   chatbotName = input.required<string>();
 
-  close = output<void>();
+  closed = output<void>();
+
+  onOverlayClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.closed.emit();
+    }
+  }
 
   downloadQRCode(): void {
     const qrElement = document.querySelector(

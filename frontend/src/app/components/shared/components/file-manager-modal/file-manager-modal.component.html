@@ -1,8 +1,10 @@
-<div class="modal-overlay" (click)="onOverlayClick($event)">
-  <div
-    class="modal-container file-manager-modal"
-    (click)="$event.stopPropagation()"
-  >
+<div
+  class="modal-overlay"
+  tabindex="-1"
+  (click)="onOverlayClick($event)"
+  (keydown.escape)="closeModal()"
+>
+  <div class="modal-container file-manager-modal">
       @if (!showConfirmChanges()) {
       <div class="modal-header">
         <h2 id="modal-title">{{ "editChatbot.manageFiles" | translate }}</h2>
@@ -42,11 +44,15 @@
         <div class="file-upload-section">
           <div
             class="upload-zone"
+            role="button"
+            tabindex="0"
             [class.dragging]="isDraggingFiles()"
             (dragover)="onFilesDragOver($event)"
             (dragleave)="onFilesDragLeave($event)"
             (drop)="onFilesDrop($event)"
             (click)="fileInput.click()"
+            (keydown.enter)="fileInput.click()"
+            (keydown.space)="fileInput.click()"
           >
             <div class="upload-icon">
               <img
@@ -490,7 +496,7 @@
     [initialContent]="textDialogInitialContent()"
     [isLoading]="textDialogLoading()"
     [resetToken]="textDialogResetToken()"
-    (close)="closeTextDialog()"
+    (closed)="closeTextDialog()"
     (save)="onTextDialogSave($event)"
   />
 }

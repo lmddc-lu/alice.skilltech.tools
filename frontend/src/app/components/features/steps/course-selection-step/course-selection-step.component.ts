@@ -18,6 +18,7 @@ import {
 } from '../../new-chatbot/new-chatbot.component';
 import { environment } from '../../../../../environments/environment';
 import { firstValueFrom } from 'rxjs';
+import { getErrorMessage } from '../../../../core/api-error';
 
 interface MoodleCoursesResponse {
   courses: {
@@ -106,8 +107,12 @@ interface MoodleCoursesResponse {
     @for (course of filteredCourses(); track course.id) {
       <div
       class="course-card"
+      role="button"
+      tabindex="0"
       [class.selected]="isSelected(course.id)"
       (click)="toggleCourse(course.id)"
+      (keydown.enter)="toggleCourse(course.id)"
+      (keydown.space)="toggleCourse(course.id)"
       >
       <div class="course-checkbox">
       <input
@@ -178,9 +183,9 @@ interface MoodleCoursesResponse {
 
   @if (categories().length > 1) {
     <div class="category-filter">
-    <label class="filter-label">{{
+    <span class="filter-label">{{
       'newChatbot.courseSelection.filterByCategory' | translate
-    }}</label>
+    }}</span>
     <div class="category-tags">
     <button
     class="category-tag"
@@ -325,13 +330,11 @@ async loadPage(page: number): Promise<void> {
 
       this.dataChange.emit({ courses: mappedCourses });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error loading courses:', error);
 
-    let errorMessage = 'Failed to load courses. Please try again.';
-    if (error?.error?.error) {
-      errorMessage = error.error.error;
-    }
+    const errorMessage =
+      getErrorMessage(error) ?? 'Failed to load courses. Please try again.';
 
     alert(errorMessage);
   } finally {

@@ -15,8 +15,12 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
       <div class="source-type-selection">
         <div
           class="source-type-card"
+          role="button"
+          tabindex="0"
           [class.selected]="data().sourceType === 'moodle'"
           (click)="selectSourceType('moodle')"
+          (keydown.enter)="selectSourceType('moodle')"
+          (keydown.space)="selectSourceType('moodle')"
         >
           <div class="card-header">
             <div class="source-icon moodle">
@@ -104,8 +108,12 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
 
         <div
           class="source-type-card"
+          role="button"
+          tabindex="0"
           [class.selected]="data().sourceType === 'files'"
           (click)="selectSourceType('files')"
+          (keydown.enter)="selectSourceType('files')"
+          (keydown.space)="selectSourceType('files')"
         >
           <div class="card-header">
             <div class="source-icon files">

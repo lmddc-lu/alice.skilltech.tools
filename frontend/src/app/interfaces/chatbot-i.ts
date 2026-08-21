@@ -134,6 +134,14 @@ export interface ReindexSchedule {
   minute: number;
 }
 
+/** Response of POST /chatbots/{id}/reindex. */
+export interface ReindexResponse {
+  message: string;
+  chatbot_id: string;
+  job_id: string | null;
+  status: ChatbotStatus;
+}
+
 export interface ChatbotItem {
   id: string;
   name: string;

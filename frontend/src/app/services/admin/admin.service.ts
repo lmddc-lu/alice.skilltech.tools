@@ -91,8 +91,8 @@ export interface JobFile {
 }
 
 export interface JobDetail extends Job {
-  input_params: Record<string, any> | null;
-  result_summary: Record<string, any> | null;
+  input_params: Record<string, unknown> | null;
+  result_summary: Record<string, unknown> | null;
   error_details: string | null;
   events: JobEvent[];
   files: JobFile[];
@@ -105,6 +105,14 @@ export interface JobEvent {
   new_status: string;
   message: string | null;
   created_at: string;
+}
+
+export interface JobFilters {
+  job_type?: string;
+  status?: string;
+  user_id?: string;
+  skip?: number;
+  limit?: number;
 }
 
 export interface DashboardData {
@@ -125,20 +133,14 @@ export class AdminService {
     return this.http.get<HealthStatus>(`${this.baseUrl}/health`);
   }
 
-  getDashboard(hours: number = 24): Observable<DashboardData> {
+  getDashboard(hours = 24): Observable<DashboardData> {
     const params = new HttpParams().set('hours', hours.toString());
     return this.http.get<DashboardData>(`${this.baseUrl}/dashboard`, {
       params,
     });
   }
 
-  getJobs(filters?: {
-    job_type?: string;
-    status?: string;
-    user_id?: string;
-    skip?: number;
-    limit?: number;
-  }): Observable<Job[]> {
+  getJobs(filters?: JobFilters): Observable<Job[]> {
     let params = new HttpParams();
 
     if (filters) {
@@ -156,12 +158,12 @@ export class AdminService {
     return this.http.get<JobDetail>(`${this.baseUrl}/jobs/${jobId}`);
   }
 
-  getStats(hours: number = 24): Observable<JobStatistics> {
+  getStats(hours = 24): Observable<JobStatistics> {
     const params = new HttpParams().set('hours', hours.toString());
     return this.http.get<JobStatistics>(`${this.baseUrl}/stats`, { params });
   }
 
-  cleanupOldJobs(days: number = 30): Observable<{
+  cleanupOldJobs(days = 30): Observable<{
     message: string;
     deleted_count: number;
     retention_days: number;

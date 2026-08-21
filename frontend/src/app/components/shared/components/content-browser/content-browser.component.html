@@ -1,12 +1,17 @@
-<div class="modal-overlay" (click)="onOverlayClick($event)">
-  <div class="modal-container content-browser-modal" (click)="$event.stopPropagation()">
+<div
+  class="modal-overlay"
+  tabindex="-1"
+  (click)="onOverlayClick($event)"
+  (keydown.escape)="closed.emit()"
+>
+  <div class="modal-container content-browser-modal">
     <div class="modal-header">
       <h2>{{ title() }}</h2>
       <button
         type="button"
         class="close-button"
         aria-label="Close modal"
-        (click)="close.emit()"
+        (click)="closed.emit()"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M18 6L6 18M6 6l12 12" />
@@ -45,7 +50,9 @@
             [label]="node.name"
             [(expanded)]="node.expanded"
             #item="ngTreeItem"
+            tabindex="-1"
             (click)="onNodeSelect(node)"
+            (keydown.enter)="onNodeSelect(node)"
           >
             <span class="node-name">{{ node.name }}</span>
             @if (node.meta) {
@@ -115,7 +122,7 @@
     </div>
 
     <div class="modal-footer">
-      <button class="btn btn-secondary close" (click)="close.emit()">
+      <button class="btn btn-secondary close" (click)="closed.emit()">
         {{ 'contentBrowser.close' | translate }}
       </button>
     </div>

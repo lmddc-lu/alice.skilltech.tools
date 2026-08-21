@@ -22,8 +22,13 @@ export interface TextEntrySaveEvent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './text-entry-dialog.component.scss',
   template: `
-    <div class="modal-overlay" (click)="onOverlayClick($event)">
-      <div class="modal-container text-entry-dialog" (click)="$event.stopPropagation()">
+    <div
+      class="modal-overlay"
+      tabindex="-1"
+      (click)="onOverlayClick($event)"
+      (keydown.escape)="cancel()"
+    >
+      <div class="modal-container text-entry-dialog">
         <div class="modal-header">
           <h2>
             {{
@@ -117,7 +122,7 @@ export class TextEntryDialogComponent {
   // overwrite the user's typing whenever inputs changed.
   resetToken = input<number>(0);
 
-  close = output<void>();
+  closed = output<void>();
   save = output<TextEntrySaveEvent>();
 
   title = signal<string>('');
@@ -141,7 +146,7 @@ export class TextEntryDialogComponent {
 
   cancel(): void {
     if (this.isSaving()) return;
-    this.close.emit();
+    this.closed.emit();
   }
 
   submit(): void {

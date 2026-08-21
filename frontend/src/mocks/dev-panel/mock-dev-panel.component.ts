@@ -19,7 +19,7 @@ import { panelState } from './mock-dev-panel.state';
 type Tab = 'scenario' | 'chatbot' | 'features' | 'timing' | 'share' | 'auth';
 
 @Component({
-  selector: 'mock-dev-panel',
+  selector: 'app-mock-dev-panel',
   standalone: true,
   imports: [CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,

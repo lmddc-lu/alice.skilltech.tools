@@ -13,7 +13,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   AdminService,
   JobDetail,
-  JobFile,
+  JobEvent,
 } from '../../../../services/admin/admin.service';
 
 @Component({
@@ -1005,7 +1005,7 @@ export class AdminJobDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  getEventClass(event: any): string {
+  getEventClass(event: JobEvent): string {
     if (
       event.event_type.includes('complete') ||
       event.new_status === 'completed'
@@ -1024,7 +1024,7 @@ export class AdminJobDetailComponent implements OnInit, OnDestroy {
     return '';
   }
 
-  getEventIcon(event: any): string {
+  getEventIcon(event: JobEvent): string {
     if (
       event.event_type.includes('complete') ||
       event.new_status === 'completed'
@@ -1053,7 +1053,7 @@ export class AdminJobDetailComponent implements OnInit, OnDestroy {
     return `${hours}h ${remainingMinutes}m`;
   }
 
-  formatJson(obj: any): string {
+  formatJson(obj: Record<string, unknown> | null): string {
     return JSON.stringify(obj, null, 2);
   }
 }

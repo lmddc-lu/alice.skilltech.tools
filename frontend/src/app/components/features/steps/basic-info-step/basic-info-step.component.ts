@@ -16,6 +16,7 @@ import { HttpClient } from '@angular/common/http';
 import { WizardData } from '../../new-chatbot/new-chatbot.component';
 import { environment } from '../../../../../environments/environment';
 import { firstValueFrom } from 'rxjs';
+import { getApiErrorBody, getErrorMessage } from '../../../../core/api-error';
 
 
 interface MoodleConnectionResponse {
@@ -32,10 +33,11 @@ interface MoodleConnectionResponse {
     <div class="step-container">
       <form [formGroup]="form" class="wizard-form">
         <div class="form-group">
-          <label class="form-label required">
+          <label class="form-label required" for="basic-info-name">
             {{ 'newChatbot.basicInfo.name' | translate }}
           </label>
           <input
+            id="basic-info-name"
             type="text"
             class="form-control"
             formControlName="name"
@@ -49,8 +51,11 @@ interface MoodleConnectionResponse {
           }
         </div>
         <div class="form-group">
-          <label class="form-label"> Description </label>
+          <label class="form-label" for="basic-info-description">
+            Description
+          </label>
           <textarea
+            id="basic-info-description"
             type="text"
             class="form-control"
             formControlName="description"
@@ -63,10 +68,11 @@ interface MoodleConnectionResponse {
 
         @if (isMoodleFlow()) {
         <div class="form-group">
-          <label class="form-label required">
+          <label class="form-label required" for="basic-info-moodle-url">
             {{ 'newChatbot.basicInfo.moodleUrl' | translate }}
           </label>
           <input
+            id="basic-info-moodle-url"
             type="url"
             class="form-control"
             formControlName="moodleUrl"
@@ -83,11 +89,12 @@ interface MoodleConnectionResponse {
         </div>
 
         <div class="form-group">
-          <label class="form-label required">
+          <label class="form-label required" for="basic-info-moodle-token">
             {{ 'newChatbot.basicInfo.moodleToken' | translate }}
           </label>
           <div class="input-with-action">
             <input
+              id="basic-info-moodle-token"
               [type]="showToken() ? 'text' : 'password'"
               class="form-control"
               formControlName="moodleToken"
@@ -312,23 +319,19 @@ export class BasicInfoStepComponent implements OnInit {
       } else {
         throw new Error(response?.error || 'Connection failed');
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Moodle connection error:', error);
       this.connectionStatus.set('error');
 
       let errorMessage =
+        getErrorMessage(error) ??
         'Failed to connect to Moodle. Please check your URL and token.';
 
-      if (error?.error?.error) {
-        errorMessage = error.error.error;
-      } else if (error?.message) {
-        errorMessage = error.message;
-      }
-
-      if (error?.error?.error_code === 'invalidtoken') {
+      const errorCode = getApiErrorBody(error)?.error_code;
+      if (errorCode === 'invalidtoken') {
         errorMessage =
           'Invalid token. Please check your Moodle token and try again.';
-      } else if (error?.error?.error_code === 'connectionerror') {
+      } else if (errorCode === 'connectionerror') {
         errorMessage =
           'Could not connect to the Moodle site. Please check the URL.';
       }

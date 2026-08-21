@@ -56,7 +56,7 @@ export class FileManagerModalComponent {
   isOpen = input<boolean>(false);
   initialFiles = input<ChatbotFile[]>([]);
 
-  close = output<void>();
+  closed = output<void>();
   saved = output<void>();
 
   loading = signal(false);
@@ -225,7 +225,7 @@ export class FileManagerModalComponent {
     this.stagedTextEntries.set([]);
     this.filesToDelete.set(new Set());
     this.newlyUploadedFiles.set(new Set());
-    this.close.emit();
+    this.closed.emit();
   }
 
   onFilesDragOver(event: DragEvent): void {
@@ -410,7 +410,7 @@ export class FileManagerModalComponent {
       this.isUploading.set(false);
 
       this.saved.emit();
-      this.close.emit();
+      this.closed.emit();
     } catch {
       alert('Failed to save changes. Please try again.');
       this.isUploading.set(false);

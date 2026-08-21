@@ -34,7 +34,7 @@ export class MoodleContentBrowserComponent {
   isOpen = input<boolean>(false);
   linkedCourses = input<MoodleCourseInfo[]>([]);
 
-  close = output<void>();
+  closed = output<void>();
 
   treeNodes = signal<TreeNode[]>([]);
   loadingStructure = signal(false);

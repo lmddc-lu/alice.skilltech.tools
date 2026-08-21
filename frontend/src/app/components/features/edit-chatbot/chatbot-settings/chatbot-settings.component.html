@@ -68,11 +68,12 @@
       <div class="password-section">
         @if (isEditingPassword()) {
         <div class="password-edit">
-          <label class="field-label">
+          <label class="field-label" for="chatbot-password">
             {{ "editChatbot.setPassword" | translate }}
           </label>
           <div class="password-input-group">
             <input
+              id="chatbot-password"
               type="password"
               class="form-input"
               [(ngModel)]="editPasswordValue"
@@ -132,7 +133,7 @@
 
       <div class="fields-list">
         <div class="integration-field">
-          <label>{{ "editChatbot.chatbotUrl" | translate }}</label>
+          <span class="field-label">{{ "editChatbot.chatbotUrl" | translate }}</span>
           <div class="url-display">
             <code>{{ chatbot().chatbot_url }}</code>
             <button
@@ -150,7 +151,7 @@
           </div>
         </div>
         <div class="integration-field QR">
-          <label>{{ "editChatbot.qrCode" | translate }}</label>
+          <span class="field-label">{{ "editChatbot.qrCode" | translate }}</span>
           <button
             class="btn btn-secondary"
             (click)="showQRModal.emit()"
@@ -298,7 +299,7 @@
       @if (chatbot().api_enabled && chatbot().token) {
       <div class="fields-list">
         <div class="integration-field">
-          <label>{{ "editChatbot.apiEndpoint" | translate }}</label>
+          <span class="field-label">{{ "editChatbot.apiEndpoint" | translate }}</span>
           <div class="url-display">
             <code>{{ apiEndpointUrl() }}</code>
             <button
@@ -316,7 +317,7 @@
           </div>
         </div>
         <div class="integration-field">
-          <label>{{ "editChatbot.apiKey" | translate }}</label>
+          <span class="field-label">{{ "editChatbot.apiKey" | translate }}</span>
           <div class="token-display">
             <code>{{ maskedApiToken() }}</code>
             <button
@@ -405,8 +406,11 @@
       @if (scheduleEnabled()) {
       <div class="fields-list">
         <div class="integration-field">
-          <label>{{ "editChatbot.scheduleFrequency" | translate }}</label>
+          <label for="schedule-frequency">
+            {{ "editChatbot.scheduleFrequency" | translate }}
+          </label>
           <select
+            id="schedule-frequency"
             class="form-input"
             [ngModel]="scheduleFrequency()"
             (ngModelChange)="onScheduleFrequencyChange($event)"
@@ -422,8 +426,11 @@
 
         @if (scheduleFrequency() === 'weekly') {
         <div class="integration-field">
-          <label>{{ "editChatbot.scheduleDayOfWeek" | translate }}</label>
+          <label for="schedule-day-of-week">
+            {{ "editChatbot.scheduleDayOfWeek" | translate }}
+          </label>
           <select
+            id="schedule-day-of-week"
             class="form-input"
             [ngModel]="scheduleDayOfWeek()"
             (ngModelChange)="onScheduleDayOfWeekChange($event)"
@@ -435,8 +442,11 @@
         </div>
         } @else {
         <div class="integration-field">
-          <label>{{ "editChatbot.scheduleDayOfMonth" | translate }}</label>
+          <label for="schedule-day-of-month">
+            {{ "editChatbot.scheduleDayOfMonth" | translate }}
+          </label>
           <select
+            id="schedule-day-of-month"
             class="form-input"
             [ngModel]="scheduleDayOfMonth()"
             (ngModelChange)="onScheduleDayOfMonthChange($event)"
@@ -449,9 +459,12 @@
         }
 
         <div class="integration-field">
-          <label>{{ "editChatbot.scheduleTime" | translate }}</label>
+          <label for="schedule-hour">
+            {{ "editChatbot.scheduleTime" | translate }}
+          </label>
           <div style="display: flex; gap: 0.5rem; align-items: center;">
             <select
+              id="schedule-hour"
               class="form-input"
               [ngModel]="scheduleHour()"
               (ngModelChange)="onScheduleHourChange($event)"
@@ -463,6 +476,7 @@
             <span>:</span>
             <select
               class="form-input"
+              [attr.aria-label]="'editChatbot.scheduleTime' | translate"
               [ngModel]="scheduleMinutePreset()"
               (ngModelChange)="onScheduleMinutePresetChange($event)"
             >

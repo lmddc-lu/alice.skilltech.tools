@@ -174,13 +174,13 @@ interface ChatMessage {
                     <div class="debug-chunk-header">
                       <span class="debug-chunk-id">#{{ chunk.id }}</span>
                       <span class="debug-chunk-file">{{ chunk.file_name | mlang }}</span>
-                      @if (chunk.chunk_index != null) {
+                      @if (chunk.chunk_index !== null && chunk.chunk_index !== undefined) {
                       <span class="debug-chunk-pos"
                         >chunk {{ chunk.chunk_index
-                        }}@if (chunk.total_chunks != null) {/{{ chunk.total_chunks }}}</span
+                        }}@if (chunk.total_chunks !== null && chunk.total_chunks !== undefined) {/{{ chunk.total_chunks }}}</span
                       >
                       }
-                      @if (chunk.score != null) {
+                      @if (chunk.score !== null) {
                       <span class="debug-chunk-score"
                         >score {{ chunk.score | number : '1.3-3' }}</span
                       >
@@ -342,7 +342,11 @@ export class ChatInterfaceComponent {
       if (!id) return;
       if (!this.persistSession()) {
         // Drop any history written under a previous "persist on" setting.
-        try { localStorage.removeItem(this.storageKey(id)); } catch {}
+        try {
+          localStorage.removeItem(this.storageKey(id));
+        } catch (err) {
+          console.warn('Failed to clear chat history:', err);
+        }
         return;
       }
       if (this.compact() || this.historyLoaded) return;
@@ -404,7 +408,15 @@ export class ChatInterfaceComponent {
       const payload = {
         version: ChatInterfaceComponent.STORAGE_VERSION,
         // Debug chunks are transient owner/admin-only data; never persist them.
-        messages: msgs.map(({ debugChunks, ...rest }) => rest),
+        messages: msgs.map(
+          (msg): Omit<ChatMessage, 'debugChunks'> => ({
+            id: msg.id,
+            role: msg.role,
+            content: msg.content,
+            timestamp: msg.timestamp,
+            citations: msg.citations,
+          })
+        ),
       };
       localStorage.setItem(this.storageKey(id), JSON.stringify(payload));
     } catch (err) {
@@ -724,14 +736,14 @@ export class ChatInterfaceComponent {
   }
 
   private async streamChatResponse(
-    messages: Array<{ role: string; content: string }>
+    messages: { role: string; content: string }[]
   ): Promise<void> {
     try {
       const chatbotId = this.chatbotId();
       const url = `${environment.apiBaseUrl}/chatbots/${chatbotId}/chat/stream`;
       const password = this.chatbotPassword();
       const requestBody: {
-        messages: Array<{ role: string; content: string }>;
+        messages: { role: string; content: string }[];
         password?: string;
         debug?: boolean;
       } = { messages };

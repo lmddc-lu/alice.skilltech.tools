@@ -10,7 +10,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Tree, TreeItem, TreeItemGroup } from '@angular/aria/tree';
 import { TranslatePipe } from '@ngx-translate/core';
 
-export type TreeNode = {
+export interface TreeNode {
   name: string;
   value: string;
   icon: string;
@@ -19,7 +19,7 @@ export type TreeNode = {
   children?: TreeNode[];
   expanded?: boolean;
   data?: Record<string, unknown>;
-};
+}
 
 export type PreviewState =
   | { type: 'idle' }
@@ -44,7 +44,7 @@ export class ContentBrowserComponent {
   emptyIcon = input<string>('/icons/file.svg');
   emptyText = input.required<string>();
 
-  close = output<void>();
+  closed = output<void>();
   nodeClick = output<TreeNode>();
 
   selectedValue = signal<string[]>([]);
@@ -75,7 +75,7 @@ export class ContentBrowserComponent {
 
   onOverlayClick(event: MouseEvent): void {
     if (event.target === event.currentTarget) {
-      this.close.emit();
+      this.closed.emit();
     }
   }
 
