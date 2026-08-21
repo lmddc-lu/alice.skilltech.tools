@@ -113,6 +113,7 @@ services:
       - "host.docker.internal:host-gateway"
       - "${EXTRA_HOST_1:-placeholder-1.invalid:127.0.0.1}"
       - "${EXTRA_HOST_2:-placeholder-2.invalid:127.0.0.1}"
+      - "${EXTRA_HOST_3:-placeholder-3.invalid:127.0.0.1}"
     networks:
       - api_net
     ports:
@@ -145,6 +146,7 @@ services:
       - "host.docker.internal:host-gateway"
       - "${EXTRA_HOST_1:-placeholder-1.invalid:127.0.0.1}"
       - "${EXTRA_HOST_2:-placeholder-2.invalid:127.0.0.1}"
+      - "${EXTRA_HOST_3:-placeholder-3.invalid:127.0.0.1}"
     networks:
       - api_net
     ports:
