@@ -1,6 +1,6 @@
 services:
   qdrant:
-      image: qdrant/qdrant:v1.17
+      image: qdrant/qdrant:v1.18
       restart: unless-stopped
       container_name: qdrant-haystack
       ports:
