@@ -759,6 +759,11 @@ export class ChatInterfaceComponent {
         body: JSON.stringify(requestBody),
       });
 
+      if (response.status === 429) {
+        this.failAssistantMessage('chat.errorRateLimited');
+        return;
+      }
+
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
@@ -785,6 +790,12 @@ export class ChatInterfaceComponent {
             const data = line.slice(6);
             try {
               const parsed = JSON.parse(data);
+
+              if (parsed.error) {
+                console.error('Stream error event:', parsed.error);
+                this.failAssistantMessage('chat.errorProcessing');
+                return;
+              }
 
               if (parsed.pii_filtered) {
                 this.piiFiltered.set(true);
@@ -827,13 +838,22 @@ export class ChatInterfaceComponent {
       this.isLoading.set(false);
     } catch (error) {
       console.error('Error streaming chat response:', error);
-      if (this.currentAssistantMessageId) {
-        this.updateAssistantMessage(
-          this.translate.instant('chat.errorProcessing')
-        );
-      }
-      this.isLoading.set(false);
+      this.failAssistantMessage('chat.errorProcessing');
     }
+  }
+
+  // Ends the exchange on an error. A partial answer is kept and the notice
+  // appended: replacing it would discard text the user has already read.
+  private failAssistantMessage(translationKey: string): void {
+    this.isLoading.set(false);
+    if (!this.currentAssistantMessageId) return;
+
+    const notice = this.translate.instant(translationKey);
+    const streamed = this.messages().find(
+      (msg) => msg.id === this.currentAssistantMessageId
+    )?.content;
+
+    this.updateAssistantMessage(streamed ? `${streamed}\n\n${notice}` : notice);
   }
 
   private setCitationsOnAssistantMessage(citations: Citation[]): void {

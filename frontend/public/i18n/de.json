@@ -442,6 +442,7 @@
         "clearConversation": "Unterhaltung löschen",
         "clearConfirm": "Diese Unterhaltung löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
         "errorProcessing": "Entschuldigung, ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+        "errorRateLimited": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
         "piiFilterWarning": "Personenbezogene Daten wurden erkannt und aus Ihrer Nachricht entfernt, bevor sie die KI erreichte. Bitte teilen Sie vorsichtshalber keine persönlichen Informationen in diesem Chat.",
         "dismiss": "Schließen",
         "retrievedChunks": "Abgerufene Textabschnitte (Debug)",

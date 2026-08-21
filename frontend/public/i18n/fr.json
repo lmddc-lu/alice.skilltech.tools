@@ -442,6 +442,7 @@
         "clearConversation": "Effacer la conversation",
         "clearConfirm": "Effacer cette conversation ? Cette action est irréversible.",
         "errorProcessing": "Désolé, une erreur s'est produite. Veuillez réessayer.",
+        "errorRateLimited": "Trop de requêtes. Veuillez patienter un instant avant de réessayer.",
         "piiFilterWarning": "Des données personnelles ont été détectées et supprimées de votre message avant son envoi à l'IA. Par précaution, évitez de partager des informations personnelles dans cette conversation.",
         "dismiss": "Fermer",
         "retrievedChunks": "Extraits récupérés (débogage)",

@@ -442,6 +442,7 @@
         "clearConversation": "Clear conversation",
         "clearConfirm": "Clear this conversation? This cannot be undone.",
         "errorProcessing": "Sorry, an error occurred. Please try again.",
+        "errorRateLimited": "Too many requests. Please wait a moment and try again.",
         "piiFilterWarning": "Personal data was detected and removed from your message before it reached the AI. As a precaution, please avoid sharing personal information in this chat.",
         "dismiss": "Dismiss",
         "retrievedChunks": "Retrieved chunks (debug)",
