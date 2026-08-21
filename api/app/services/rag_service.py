@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from typing import Any, Literal, TypedDict
 
@@ -31,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 # cap concurrent Haystack inference requests; excess waits in queue
 HAYSTACK_INFERENCE_SEMAPHORE = asyncio.Semaphore(4)
+
+HAYHOOKS_STREAM_TIMEOUT = httpx.Timeout(connect=10.0, read=80.0, write=30.0, pool=10.0)
 
 
 async def check_collection_exists(index_name: str) -> bool:
@@ -196,30 +199,70 @@ async def chat_with_hayhooks_stream(
         "embedding_config": embedding_config or wire_embedding_config(),
     }
 
+    request_start = time.monotonic()
     try:
         async with HAYSTACK_INFERENCE_SEMAPHORE:
+            slot_wait = time.monotonic() - request_start
+            if slot_wait > 1.0:
+                logger.warning(
+                    "Inference slot wait: %.1fs (index=%s)", slot_wait, index_name
+                )
+
             async with httpx.AsyncClient() as client:
                 async with client.stream(
-                    "POST", api_url, headers=headers, json=payload, timeout=120.0
+                    "POST",
+                    api_url,
+                    headers=headers,
+                    json=payload,
+                    timeout=HAYHOOKS_STREAM_TIMEOUT,
                 ) as response:
-                    response.raise_for_status()
+                    # The body must be read before raising: .text on an unread
+                    # streamed response raises ResponseNotRead, which would
+                    # mask the actual Hayhooks error in the handler below.
+                    if response.status_code >= 400:
+                        error_body = (await response.aread()).decode(
+                            "utf-8", errors="replace"
+                        )
+                        logger.error(
+                            "Hayhooks returned %s for index=%s: %s",
+                            response.status_code,
+                            index_name,
+                            error_body,
+                        )
+                        raise HTTPException(
+                            status_code=response.status_code,
+                            detail=f"Hayhooks API error: {error_body}",
+                        )
 
+                    first_byte_at: float | None = None
                     async for line in response.aiter_lines():
+                        if first_byte_at is None:
+                            first_byte_at = time.monotonic()
                         if line:
                             yield line.encode() + b"\n"
 
-    except httpx.TimeoutException:
+                    logger.info(
+                        "Hayhooks stream done: first byte %.1fs, total %.1fs (index=%s)",
+                        (first_byte_at or time.monotonic()) - request_start,
+                        time.monotonic() - request_start,
+                        index_name,
+                    )
+
+    except httpx.TimeoutException as e:
+        logger.error(
+            "Hayhooks stream timed out (%s) after %.1fs (index=%s, read budget %ss)",
+            type(e).__name__,
+            time.monotonic() - request_start,
+            index_name,
+            HAYHOOKS_STREAM_TIMEOUT.read,
+        )
         raise HTTPException(status_code=504, detail="Request to Hayhooks timed out")
     except httpx.ConnectError:
         raise HTTPException(
             status_code=503, detail="Could not connect to Hayhooks service"
         )
-    except httpx.HTTPStatusError as e:
-        logger.error(f"Hayhooks API error: {e.response.text}")
-        raise HTTPException(
-            status_code=e.response.status_code,
-            detail=f"Hayhooks API error: {e.response.text}",
-        )
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Unexpected error calling Hayhooks: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal server error")
