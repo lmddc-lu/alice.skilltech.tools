@@ -89,10 +89,12 @@ services:
       networks:
         - api_net
       healthcheck:
+        # health-check/ gates on hayhooks and S3, which come up in a separate
+        # compose project, so the budget spans a cold boot of both stacks.
         test: ["CMD", "curl", "-f", "http://localhost:8000/api/v2/utils/health-check/"]
         interval: 10s
         timeout: 5s
-        retries: 5
+        retries: 12
         start_period: 30s
   api-prod:
     image: ${DOCKER_IMAGE_API?Variable not set}:${TAG-latest}
@@ -135,10 +137,12 @@ services:
     ports: 
       - 8080:8000
     healthcheck:
+      # health-check/ gates on hayhooks and S3, which come up in a separate
+      # compose project, so the budget spans a cold boot of both stacks.
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v2/utils/health-check/"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 12
       start_period: 30s
 
   worker-1: &worker-base
