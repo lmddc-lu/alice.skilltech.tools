@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     # APScheduler's CronTrigger uses this zone (ZoneInfo handles DST).
     SCHEDULER_TIMEZONE: str = "Europe/Luxembourg"
 
+    # Storage backend for the slowapi rate limiter. The compose files point
+    # this at the shared valkey service so all uvicorn workers count together;
+    # memory:// keeps per-process counters and only fits single-process runs
+    # (tests, local scripts).
+    RATELIMIT_STORAGE_URI: str = "memory://"
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def all_cors_origins(self) -> list[str]:

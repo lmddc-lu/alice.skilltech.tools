@@ -61,6 +61,21 @@ services:
       retries: 5
       start_period: 10s
 
+  valkey:
+    container_name: valkey
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    # Holds only rate limit counters, which are ephemeral by design, so
+    # snapshotting is off and there is no data volume.
+    command: valkey-server --save ''
+    networks:
+      - api_net
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   api-prod:
     build:
       context: ./api
@@ -74,10 +89,14 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      valkey:
+        condition: service_healthy
       prestart:
         condition: service_completed_successfully
     env_file: .env
     environment:
+      # Shared rate limit counters across all uvicorn workers.
+      - RATELIMIT_STORAGE_URI=valkey://valkey:6379/0
       - POSTGRES_SERVER=db
       - POSTGRES_USER=${POSTGRES_USER?Variable not set}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD?Variable not set}

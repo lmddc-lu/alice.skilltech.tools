@@ -38,6 +38,21 @@ services:
       - POSTGRES_SERVER=db
       - POSTGRES_USER=${POSTGRES_USER?Variable not set}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD?Variable not set}
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    profiles: [prod, dev]
+    # Holds only rate limit counters, which are ephemeral by design, so
+    # snapshotting is off and there is no data volume.
+    command: valkey-server --save ''
+    networks:
+      - api_net
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   api-dev:
       container_name: api_container_dev
       restart: unless-stopped
@@ -52,11 +67,15 @@ services:
           condition: service_healthy
         rabbitmq:
           condition: service_healthy
+        valkey:
+          condition: service_healthy
         prestart:
           condition: service_completed_successfully
       profiles: [dev]
       env_file: .env
       environment:
+      # Shared rate limit counters across all uvicorn workers.
+      - RATELIMIT_STORAGE_URI=valkey://valkey:6379/0
       - SECRET_KEY=${SECRET_KEY?Variable not set}
       - POSTGRES_SERVER=db
       - POSTGRES_USER=${POSTGRES_USER?Variable not set}
@@ -89,12 +108,16 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      valkey:
+        condition: service_healthy
       prestart:
         condition: service_completed_successfully
     profiles: [prod]
 
     env_file: .env
     environment:
+      # Shared rate limit counters across all uvicorn workers.
+      - RATELIMIT_STORAGE_URI=valkey://valkey:6379/0
       - POSTGRES_SERVER=db
       - POSTGRES_USER=${POSTGRES_USER?Variable not set}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD?Variable not set}
