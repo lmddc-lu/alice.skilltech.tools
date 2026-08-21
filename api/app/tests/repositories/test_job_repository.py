@@ -376,7 +376,7 @@ class TestJobProgress:
         job_repo.start_job(job.id)
 
         with pytest.raises(TypeError):
-            job_repo.update_progress(job.id, "Processing documents...")  # type: ignore[misc]
+            job_repo.update_progress(job.id, "Processing documents...")  # type: ignore[call-arg]
 
     def test_aggregate_progress_update_bumps_timestamp(
         self, db: Session, test_user: User
