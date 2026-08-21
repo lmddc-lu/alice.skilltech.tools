@@ -8,6 +8,15 @@ from minio import Minio
 logger = logging.getLogger(__name__)
 
 
+class StorageListingError(Exception):
+    """A storage listing or stat failed for a reason other than a missing object.
+
+    Sync callers treat "not listed" as "no longer selected" and delete the
+    matching chunks from the vector index, so a transient storage failure
+    must raise instead of degrading to a partial (or empty) result.
+    """
+
+
 def object_etag(obj) -> str | None:
     """Normalized etag of a listed/statted object, or None when absent.
 

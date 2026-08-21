@@ -94,6 +94,18 @@ class SyncStats(TypedDict):
     chunks_created: int
 
 
+class IndexOperationError(Exception):
+    """A Hayhooks document_management call reported failure."""
+
+
+def _unwrap_hayhooks_result(response: dict | None, context: str) -> dict:
+    """Unwrap the Hayhooks ``{"result": ...}`` envelope; raise unless it reports success."""
+    payload = (response or {}).get("result", response) or {}
+    if not payload.get("success", False):
+        raise IndexOperationError(f"{context}: {payload.get('error', 'unknown error')}")
+    return payload
+
+
 def _inventory_key(file_id, filename: str | None) -> str | None:
     """Stable identity of a file in the vector index.
 
@@ -483,7 +495,9 @@ class SyncWorker:
                             file_names=fallback_names or None,
                             index_name=kb_id,
                         )
-                        payload = (result or {}).get("result", result) or {}
+                        payload = _unwrap_hayhooks_result(
+                            result, f"Prune delete failed for index {kb_id}"
+                        )
                         removed = payload.get("total_documents_removed", "?")
                         logger.info(
                             f"Pruned {len(pruned_files)} stale file(s) from index "
@@ -737,12 +751,9 @@ class SyncWorker:
         file without deleting its old chunks would leave stale citations.
         """
         response = client.get_index_inventory(kb_id)
-        payload = (response or {}).get("result", response) or {}
-        if not payload.get("success", False):
-            raise Exception(
-                f"Index inventory failed for {kb_id}: "
-                f"{payload.get('error', 'unknown error')}"
-            )
+        payload = _unwrap_hayhooks_result(
+            response, f"Index inventory failed for {kb_id}"
+        )
 
         inventory: dict[str, dict] = {}
         for entry in payload.get("files", []):
@@ -762,8 +773,9 @@ class SyncWorker:
 
         A forced sync clears these by recreating the collection; an
         incremental sync must delete them explicitly or deselected/deleted
-        files keep surfacing as citations. Best-effort like upstream
-        pruning: a failure must not fail the sync.
+        files keep surfacing as citations. Raises on failure: completing the
+        job while deleted content keeps serving would hide the failure from
+        the user, and the next sync retries the same orphans.
         """
         desired_keys = {
             _inventory_key(f.get("file_id"), f.get("filename")) for f in objects_to_sync
@@ -772,13 +784,7 @@ class SyncWorker:
         if not orphans:
             return
 
-        try:
-            self._delete_indexed_entries(client, kb_id, orphans)
-        except Exception as e:
-            logger.warning(
-                f"Failed to remove {len(orphans)} no-longer-selected file(s) "
-                f"from index {kb_id}: {e}"
-            )
+        self._delete_indexed_entries(client, kb_id, orphans)
 
     def _delete_indexed_entries(
         self, client: HaystackClient, kb_id: str, entries: list[dict]
@@ -797,12 +803,7 @@ class SyncWorker:
             file_names=file_names or None,
             index_name=kb_id,
         )
-        payload = (result or {}).get("result", result) or {}
-        if payload.get("success") is False:
-            raise Exception(
-                f"Index delete failed for {kb_id}: "
-                f"{payload.get('error', 'unknown error')}"
-            )
+        payload = _unwrap_hayhooks_result(result, f"Index delete failed for {kb_id}")
         removed = payload.get("total_documents_removed", "?")
         logger.info(
             f"Removed {len(entries)} no-longer-selected file(s) from index "
@@ -1001,7 +1002,9 @@ class SyncWorker:
             file_names=[filename] if not file_id else None,
             index_name=kb_id,
         )
-        payload = (result or {}).get("result", result) or {}
+        payload = _unwrap_hayhooks_result(
+            result, f"Stale-chunk delete failed for {filename} in index {kb_id}"
+        )
         removed = payload.get("total_documents_removed", "?")
         logger.info(
             f"Replaced stale chunks for changed file {filename} in index "

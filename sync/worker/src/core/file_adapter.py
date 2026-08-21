@@ -10,9 +10,11 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from minio.error import S3Error
+
 from core.source_adapter import SourceAdapter
 from core.source_types import SourceType
-from storage.minio_client import object_etag
+from storage.minio_client import StorageListingError, object_etag
 
 logger = logging.getLogger(__name__)
 
@@ -78,34 +80,40 @@ class FileSourceAdapter(SourceAdapter):
                 file_id = None
                 filename = Path(file_path).name
                 mime_type = None
-            try:
-                stat = self._stat_object(file_path)
-                if stat is not None:
-                    objects.append(
-                        {
-                            "path": Path(file_path),
-                            "file_id": file_id,
-                            "filename": filename,
-                            "mime_type": mime_type,
-                            "content_etag": object_etag(stat),
-                        }
-                    )
-                    logger.info(f"Added FILE datasource file: {file_path}")
-                else:
-                    logger.warning(f"File not found: {file_path}")
-            except Exception as e:
-                logger.error(f"Error processing file {file_path}: {e}")
+            stat = self._stat_object(file_path)
+            if stat is not None:
+                objects.append(
+                    {
+                        "path": Path(file_path),
+                        "file_id": file_id,
+                        "filename": filename,
+                        "mime_type": mime_type,
+                        "content_etag": object_etag(stat),
+                    }
+                )
+                logger.info(f"Added FILE datasource file: {file_path}")
+            else:
+                logger.warning(f"File not found: {file_path}")
         return objects
 
     def _file_exists(self, file_path: str) -> bool:
         return self._stat_object(file_path) is not None
 
     def _stat_object(self, file_path: str):
-        """Stat of the storage object, or None when it does not exist."""
+        """Stat of the storage object, or None when it does not exist.
+
+        Only a confirmed-missing object maps to None: collect_files drops
+        None entries and the sync then deletes their chunks from the index,
+        so any other storage failure must raise instead.
+        """
         try:
             return self.storage.client.stat_object(
                 bucket_name=self.config.bucket_name, object_name=file_path
             )
-        except Exception as e:
-            logger.debug(f"File does not exist: {file_path} - Error: {e}")
-            return None
+        except S3Error as e:
+            if e.code == "NoSuchKey":
+                logger.debug(f"File does not exist: {file_path}")
+                return None
+            raise StorageListingError(
+                f"Failed to stat storage object {file_path}: {e}"
+            ) from e

@@ -29,7 +29,7 @@ from core.source_adapter import SourceAdapter
 from core.source_types import SourceType
 from core.storage_paths import get_datasource_path
 from core.url_validation import UrlValidationError
-from storage.minio_client import object_etag
+from storage.minio_client import StorageListingError, object_etag
 
 logger = logging.getLogger(__name__)
 
@@ -1120,7 +1120,13 @@ class MoodleSourceAdapter(SourceAdapter):
                 f"({skipped_stale} stale object(s) skipped)"
             )
         except Exception as e:
-            logger.error(f"Error listing course {course_id} files: {e}")
+            # a partial listing must fail the job: the sync deletes indexed
+            # chunks for anything absent from this list, so degrading here
+            # would silently wipe the course from the index
+            raise StorageListingError(
+                f"Failed to list storage objects for course {course_id} "
+                f"under {course_path}: {e}"
+            ) from e
         return objects
 
     def _load_text_content_manifest(self, course_path: str) -> dict:
