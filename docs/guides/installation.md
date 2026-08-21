@@ -90,16 +90,10 @@ Once it is up, the main stack's Hayhooks health check should pass.
 
 By default Docling detects mathematical formulas but does not decode them - they appear as `<!-- formula-not-decoded -->` placeholders in the parsed text. Enabling formula enrichment runs Docling's CodeFormula model to convert each formula into LaTeX. This adds an extra model pass per formula, so leave it off unless your documents are formula-heavy.
 
-To enable it:
+The model itself is already baked into the `docling` image (see `services/docling/Dockerfile`), so enabling it is a config change:
 
 1. Set `DOCLING_DO_FORMULA_ENRICHMENT=true` in `services/.env`.
-2. Download the CodeFormula model into Docling's model cache. The `docling_models` named volume persists it across restarts, so this is a one-time step:
-
-   ```bash
-   docker exec docling docling-tools models download code_formula
-   ```
-
-3. Recreate the services that read the flag so it takes effect:
+2. Recreate the services that read the flag so it takes effect:
 
    ```bash
    docker compose -f docker-compose-full-gpu.yml up -d --force-recreate docling hayhooks-ingestion

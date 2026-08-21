@@ -33,7 +33,9 @@ services:
 
 
   docling:
-    image: ghcr.io/docling-project/docling-serve-cu130:v1.27.0
+    build:
+      context: ./docling
+      dockerfile: Dockerfile.gpu
     container_name: docling
     restart: unless-stopped
     ports:
@@ -60,12 +62,6 @@ services:
       - DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT=600
       - DOCLING_SERVE_MAX_NUM_PAGES=2000
       - DOCLING_SERVE_MAX_FILE_SIZE=209715200    # 200 MB
-    volumes:
-      # Persist the model artifacts cache. An empty named volume is seeded from
-      # the image's pre-baked models on first start; the CodeFormula model
-      # (needed for do_formula_enrichment) is added via docling-tools and then
-      # survives image updates.
-      - docling_models:/opt/app-root/src/.cache/docling/models
     deploy:
       resources:
         reservations:
@@ -220,7 +216,6 @@ volumes:
   qdrant_data:
   valkey_data:
   pii_model_cache:
-  docling_models:
 
 configs:
   qdrant_config:
