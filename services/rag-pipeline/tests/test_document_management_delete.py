@@ -119,3 +119,22 @@ def test_delete_requires_at_least_one_selector():
 
     assert result["success"] is False
     assert "No file_ids" in result["error"]
+
+
+class _BrokenStore(_FakeStore):
+    """Store whose per-file lookups fail (e.g. Qdrant connection error)."""
+
+    def filter_documents(self, filters=None):
+        raise ConnectionError("qdrant unreachable")
+
+
+def test_per_file_failure_fails_the_call():
+    """Callers key stale-chunk replacement and orphan cleanup on success,
+    so per-file errors must not report success with leftover chunks."""
+    delete_documents = _delete_documents()
+
+    result = delete_documents(_BrokenStore([]), file_ids=["f-1"])
+
+    assert result["success"] is False
+    assert "qdrant unreachable" in result["error"]
+    assert result["errors"] and len(result["errors"]) == 1

@@ -292,9 +292,13 @@ def delete_documents(
                 errors.append(error_msg)
                 logger.error(error_msg)
 
+        # per-file failures must fail the whole call: callers key correctness
+        # decisions (stale-chunk replacement, orphan cleanup) on this flag,
+        # and a "success" with leftover chunks would hide the failure
         return {
-            "success": True,
+            "success": not errors,
             "action": "delete",
+            "error": "; ".join(errors) if errors else None,
             "total_documents_removed": removed_count,
             "index_name": index_name or default_index,
             "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
