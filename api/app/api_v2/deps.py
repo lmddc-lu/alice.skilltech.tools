@@ -58,7 +58,7 @@ async def get_current_user(
     try:
         data = decode_token(token)
 
-        if not data or "id" not in data:
+        if not data or data.get("type") != "access" or "id" not in data:
             raise HTTPException(status_code=401, detail="Invalid token")
 
         user = user_repo.get(UUID(data["id"]))

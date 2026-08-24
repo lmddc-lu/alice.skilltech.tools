@@ -1,18 +1,17 @@
 import logging
 from typing import Any
 
-from faststream.rabbit.fastapi import RabbitRouter
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.api_v2.deps import MoodleServiceDep, UserDep
-from app.core.config import settings
 from app.models.enums import UserRole
 from app.models.schemas import MoodleCourseInfo
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-router = RabbitRouter(settings.RABBITMQ_URL, tags=["moodle"])
+router = APIRouter(tags=["moodle"])
 
 
 class MoodleConnectionTest(BaseModel):
