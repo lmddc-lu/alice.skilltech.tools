@@ -1,0 +1,76 @@
+// Tab bar sitting on the dark hero band, switching between the dashboard
+// tabs.
+:host {
+  display: block;
+}
+
+// In the onboarding state the hero card with its create button is the only
+// content, so the tabs are hidden.
+:host-context(.no-chatbots) {
+  display: none;
+}
+
+.dashboard-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 1rem;
+  background-color: #232323;
+}
+
+.dashboard-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px 14px;
+  font-size: 0.9rem;
+  line-height: 20px;
+  font-weight: 500;
+  position: relative;
+  z-index: 1;
+  color: rgba(255, 250, 240, 0.7);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+
+  img,
+  svg {
+    flex-shrink: 0;
+  }
+
+  // The chatbot icon is a dark SVG, so flip it to light for the dark band.
+  img {
+    filter: invert(1);
+    opacity: 0.7;
+  }
+
+  &:hover {
+    color: #fffaf0;
+
+    img {
+      opacity: 1;
+    }
+  }
+
+  &.active {
+    color: #fffaf0;
+    font-weight: 600;
+    border-bottom-color: var(--primary-color);
+
+    img {
+      opacity: 1;
+    }
+  }
+}
+
+// Narrow phones: tighter tabs so all three fit the screen width. Wider tabs
+// would widen the page past the screen and push bottom-sticky content off it.
+@media (max-width: 480px) {
+  .dashboard-tabs {
+    gap: 0;
+  }
+
+  .dashboard-tab {
+    padding: 12px 10px 14px;
+  }
+}

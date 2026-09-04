@@ -977,20 +977,6 @@ OVERVIEW & CHATBOT LIST
       }
     }
     
-    .row {
-      display: flex;
-      
-      img {
-        width: 21px;
-        padding-bottom: 28px;
-        margin-right: 20px;
-      }
-      
-      h2 {
-        margin-bottom: 2rem;
-      }
-    }
-    
     .chatbot-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));

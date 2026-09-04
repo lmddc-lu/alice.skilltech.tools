@@ -6,36 +6,30 @@ classifier is unit-tested without touching MinIO.
 
 from __future__ import annotations
 
-import json
 import uuid
 
 from sqlmodel import Session
 
+from app.core.config import settings
 from app.models.enums import (
     ChatbotPersonaType,
     JobFileState,
     JobStatus,
     JobType,
-    SourceType,
 )
 from app.models.tables import (
     Chatbot,
-    DataSource,
     Job,
     JobFile,
     KnowledgeBase,
-    KnowledgeBaseDatasourceLink,
-    UploadedFile,
     User,
 )
 from app.services.orphan_detection import (
     _classify_s3_object,
     detect_all,
-    find_orphan_datasources,
     find_orphan_job_files,
     find_orphan_knowledge_bases,
     find_stuck_jobs,
-    find_unselected_uploaded_files,
 )
 
 # ---------------------------------------------------------------------------
@@ -64,51 +58,6 @@ def _make_chatbot(db: Session, user: User, kb: KnowledgeBase) -> Chatbot:
     return chatbot
 
 
-def _make_datasource(db: Session, user: User) -> DataSource:
-    ds = DataSource(name="ds", source_type=SourceType.FILE.value, owner_id=user.id)
-    db.add(ds)
-    db.commit()
-    db.refresh(ds)
-    return ds
-
-
-def _link(
-    db: Session,
-    kb: KnowledgeBase,
-    ds: DataSource,
-    selected_file_ids: list[uuid.UUID] | None = None,
-) -> KnowledgeBaseDatasourceLink:
-    selection_payload = (
-        json.dumps([f"file:{fid}" for fid in selected_file_ids])
-        if selected_file_ids
-        else ""
-    )
-    link = KnowledgeBaseDatasourceLink(
-        knowledge_base_id=kb.id,
-        datasource_id=ds.id,
-        selection=selection_payload,
-    )
-    db.add(link)
-    db.commit()
-    return link
-
-
-def _make_uploaded_file(db: Session, ds: DataSource) -> UploadedFile:
-    uf = UploadedFile(
-        datasource_id=ds.id,
-        original_filename="x.pdf",
-        stored_filename="x.pdf",
-        file_size=10,
-        mime_type="application/pdf",
-        file_hash="h",
-        storage_path=f"u@e/ns/datasources/{ds.id}/uploads/x.pdf",
-    )
-    db.add(uf)
-    db.commit()
-    db.refresh(uf)
-    return uf
-
-
 # ---------------------------------------------------------------------------
 # DB detector tests
 # ---------------------------------------------------------------------------
@@ -130,36 +79,6 @@ def test_kb_without_chatbot_is_orphan(db: Session, test_user: User) -> None:
     report = find_orphan_knowledge_bases(db)
     assert report.count == 1
     assert str(kb.id) in report.sample_ids
-
-
-def test_datasource_linked_to_kb_is_not_orphan(db: Session, test_user: User) -> None:
-    kb = _make_kb(db, test_user)
-    _make_chatbot(db, test_user, kb)
-    ds = _make_datasource(db, test_user)
-    _link(db, kb, ds)
-    assert find_orphan_datasources(db).is_empty()
-
-
-def test_datasource_with_no_link_is_orphan(db: Session, test_user: User) -> None:
-    ds = _make_datasource(db, test_user)
-    report = find_orphan_datasources(db)
-    assert report.count == 1
-    assert str(ds.id) in report.sample_ids
-
-
-def test_unselected_uploaded_file_is_orphan(db: Session, test_user: User) -> None:
-    """File in a live datasource but not in any KB selection is dead weight."""
-    kb = _make_kb(db, test_user)
-    _make_chatbot(db, test_user, kb)
-    ds = _make_datasource(db, test_user)
-    selected = _make_uploaded_file(db, ds)
-    unselected = _make_uploaded_file(db, ds)
-    _link(db, kb, ds, selected_file_ids=[selected.id])
-
-    report = find_unselected_uploaded_files(db)
-    assert report.count == 1
-    assert str(unselected.id) in report.sample_ids
-    assert str(selected.id) not in report.sample_ids
 
 
 def test_stuck_pending_job_with_missing_kb(db: Session, test_user: User) -> None:
@@ -247,57 +166,61 @@ def test_moodle_jobfile_external_id_is_not_orphan(db: Session, test_user: User) 
 # ---------------------------------------------------------------------------
 
 
-def test_classifier_recognises_known_file() -> None:
-    ds_id = str(uuid.uuid4())
-    path = f"u@e.com/ns/datasources/{ds_id}/uploads/x.pdf"
+def _user_base() -> str:
+    return f"{settings.APP_S3_NAMESPACE}/users/{uuid.uuid4()}"
+
+
+def test_classifier_recognises_known_library_file() -> None:
+    path = f"{_user_base()}/library/{uuid.uuid4()}.pdf"
     assert (
         _classify_s3_object(
             path,
             file_paths={path},
-            avatar_paths=set(),
-            datasource_ids={ds_id},
+            asset_paths=set(),
+            datasource_ids=set(),
+            export_job_ids=set(),
         )
         is None
     )
 
 
-def test_classifier_flags_unknown_file_in_live_datasource() -> None:
-    ds_id = str(uuid.uuid4())
-    path = f"u@e.com/ns/datasources/{ds_id}/uploads/leaked.pdf"
+def test_classifier_flags_untracked_library_file() -> None:
+    path = f"{_user_base()}/library/leaked.pdf"
     assert (
         _classify_s3_object(
             path,
             file_paths=set(),
-            avatar_paths=set(),
-            datasource_ids={ds_id},
+            asset_paths=set(),
+            datasource_ids=set(),
+            export_job_ids=set(),
         )
         == "s3.orphan_uploaded_file"
     )
 
 
-def test_classifier_accepts_moodle_subpath_under_live_datasource() -> None:
-    """Moodle sync caches under datasources/{id}/moodle/, not tracked in
+def test_classifier_accepts_sync_cache_under_live_connection() -> None:
+    """Moodle sync caches under connections/{id}/, not tracked in
     UploadedFile so we only verify the datasource is alive."""
     ds_id = str(uuid.uuid4())
     path = (
-        f"u@e.com/ns/datasources/{ds_id}/moodle/"
+        f"{_user_base()}/connections/{ds_id}/moodle/"
         "https_x.eu/course_11/section_1/activity_296/file_19983_x.docx"
     )
     assert (
         _classify_s3_object(
             path,
             file_paths=set(),
-            avatar_paths=set(),
+            asset_paths=set(),
             datasource_ids={ds_id},
         )
         is None
     )
 
 
-def test_classifier_flags_moodle_subpath_under_dead_datasource() -> None:
+def test_classifier_flags_sync_cache_under_dead_connection() -> None:
     """Dead datasource means the whole prefix is orphaned."""
     path = (
-        "u@e.com/ns/datasources/00000000-0000-0000-0000-000000000000/"
+        f"{_user_base()}/connections/00000000-0000-0000-0000-000000000000/"
         "moodle/https_x.eu/course_1/file_1.pdf"
     )
     assert (
@@ -308,19 +231,24 @@ def test_classifier_flags_moodle_subpath_under_dead_datasource() -> None:
     )
 
 
-def test_classifier_flags_dead_datasource_dir() -> None:
+def test_classifier_recognises_tracked_file_on_legacy_path() -> None:
+    """A tracked storage_path is never an orphan, whatever its layout:
+    what UploadedFile records is what file_streaming serves."""
     path = "u@e.com/ns/datasources/00000000-0000-0000-0000-000000000000/uploads/x.pdf"
     assert (
         _classify_s3_object(
-            path, file_paths=set(), avatar_paths=set(), datasource_ids=set()
+            path,
+            file_paths={path},
+            asset_paths=set(),
+            datasource_ids=set(),
+            export_job_ids=set(),
         )
-        == "s3.orphan_datasource_dir"
+        is None
     )
 
 
 def test_classifier_flags_orphan_avatar() -> None:
-    cb_id = uuid.uuid4()
-    path = f"u@e.com/ns/chatbots/{cb_id}/avatar/old.png"
+    path = f"{_user_base()}/chatbots/{uuid.uuid4()}/avatar/old.png"
     assert (
         _classify_s3_object(
             path, file_paths=set(), avatar_paths=set(), datasource_ids=set()
@@ -330,8 +258,7 @@ def test_classifier_flags_orphan_avatar() -> None:
 
 
 def test_classifier_recognises_known_avatar() -> None:
-    cb_id = uuid.uuid4()
-    path = f"u@e.com/ns/chatbots/{cb_id}/avatar/current.png"
+    path = f"{_user_base()}/chatbots/{uuid.uuid4()}/avatar/current.png"
     assert (
         _classify_s3_object(
             path, file_paths=set(), avatar_paths={path}, datasource_ids=set()
@@ -340,13 +267,43 @@ def test_classifier_recognises_known_avatar() -> None:
     )
 
 
-def test_classifier_flags_unknown_layout() -> None:
+def test_classifier_recognises_known_header_logo() -> None:
+    path = f"{_user_base()}/chatbots/{uuid.uuid4()}/header-logo/current.svg"
     assert (
         _classify_s3_object(
             "u@e.com/ns/wat/something/else.bin",
             file_paths=set(),
             avatar_paths=set(),
             datasource_ids=set(),
+            export_job_ids=set(),
+        )
+        is None
+    )
+
+
+def test_classifier_flags_unknown_section() -> None:
+    assert (
+        _classify_s3_object(
+            f"{_user_base()}/wat/something/else.bin",
+            file_paths=set(),
+            asset_paths=set(),
+            datasource_ids=set(),
+            export_job_ids=set(),
+        )
+        == "s3.unknown_path"
+    )
+
+
+def test_classifier_flags_legacy_layout() -> None:
+    """Untracked old-layout leftovers surface for manual review."""
+    assert (
+        _classify_s3_object(
+            "u@e.com/alice/datasources/00000000-0000-0000-0000-000000000000/"
+            "uploads/x.pdf",
+            file_paths=set(),
+            asset_paths=set(),
+            datasource_ids=set(),
+            export_job_ids=set(),
         )
         == "s3.unknown_path"
     )
@@ -357,7 +314,7 @@ def test_classifier_flags_short_path() -> None:
         _classify_s3_object(
             "too/short",
             file_paths=set(),
-            avatar_paths=set(),
+            asset_paths=set(),
             datasource_ids=set(),
         )
         == "s3.unknown_path"

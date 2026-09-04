@@ -8,9 +8,7 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from app.core.config import settings
-from app.core.storage import StorageManager
 from app.models.enums import KnowledgeBaseStatus, SourceType, SyncErrorCode
-from app.models.schemas import KnowledgeBaseResponse
 from app.models.tables import (
     Chatbot,
     DataSource,
@@ -25,6 +23,7 @@ from app.services.index_manifest import (
     wire_embedding_config,
 )
 from app.services.rag_service import delete_knowledge_by_local_id
+from app.services.selection_service import SelectionService
 
 logger = logging.getLogger(__name__)
 
@@ -36,19 +35,14 @@ class KnowledgebaseService:
         self.session = session
         self.kb_repo = KnowledgeBaseRepository(session)
 
-    def create_knowledgebase(
-        self, name: str, description: str, user: User
-    ) -> KnowledgeBaseResponse:
-        return self.kb_repo.create_knowledge_base(
-            name=name,
-            description=description,
-            user_id=user.id,
-        )
-
     def delete_knowledgebase_with_validation(
         self, kb_id: str, user: User
     ) -> dict[str, Any]:
-        """Delete a KB plus its vector index, linked datasources, and S3 files."""
+        """Delete a KB, its datasource links, and its vector index.
+
+        Datasources and uploaded files are library items owned by the
+        user and survive the KB: only the links to them are removed.
+        """
         try:
             kb_uuid = UUID(kb_id)
         except ValueError:
@@ -82,66 +76,13 @@ class KnowledgebaseService:
                 },
             )
 
-        storage_manager = StorageManager()
-
+        # link rows are removed by the ORM with the KB (many-to-many
+        # secondary table); counted here for the response only
         kb_links = self.session.exec(
             select(KnowledgeBaseDatasourceLink).where(
                 KnowledgeBaseDatasourceLink.knowledge_base_id == kb_uuid
             )
         ).all()
-
-        total_files_deleted = 0
-        all_s3_errors = []
-        datasources_deleted = []
-
-        for link in kb_links:
-            datasource = self.session.get(DataSource, link.datasource_id)
-            if not datasource:
-                continue
-
-            datasource_id = str(datasource.id)
-
-            owner_email = datasource.owner.email if datasource.owner else user.email
-
-            files_deleted, s3_errors = storage_manager.delete_datasource_files(
-                user_email=owner_email, datasource_id=datasource_id
-            )
-
-            total_files_deleted += files_deleted
-            if s3_errors:
-                all_s3_errors.extend(s3_errors)
-
-            logger.info(
-                f"Deleted {files_deleted} S3 files for datasource {datasource_id}"
-            )
-
-            uploaded_files = self.session.exec(
-                select(UploadedFile).where(UploadedFile.datasource_id == datasource.id)
-            ).all()
-            for uploaded_file in uploaded_files:
-                self.session.delete(uploaded_file)
-
-            self.session.delete(link)
-
-            if datasource.moodle_config:
-                for course in datasource.moodle_config.moodle_courses:
-                    self.session.delete(course)
-                self.session.delete(datasource.moodle_config)
-
-            if datasource.nextcloud_config:
-                self.session.delete(datasource.nextcloud_config)
-
-            self.session.delete(datasource)
-            datasources_deleted.append(datasource_id)
-
-            logger.info(
-                f"Deleted datasource {datasource_id} ({datasource.source_type})"
-            )
-
-        if all_s3_errors:
-            logger.warning(
-                f"Some S3 files could not be deleted for knowledge base {kb_id}: {all_s3_errors}"
-            )
 
         deleted_index = False
         vector_index_error: str | None = None
@@ -170,163 +111,41 @@ class KnowledgebaseService:
             "knowledge_base_id": kb_id,
             "deleted_index": deleted_index,
             "vector_index_error": vector_index_error,
-            "datasources_deleted": datasources_deleted,
-            "datasources_count": len(datasources_deleted),
-            "s3_files_deleted": total_files_deleted,
-            "s3_errors": all_s3_errors if all_s3_errors else None,
+            "links_deleted": len(kb_links),
         }
 
-    def get_knowledgebase_linked_chatbots(
-        self, kb_id: str, user: User
-    ) -> dict[str, Any]:
-        """All chatbots linked to a specific KB."""
-        try:
-            kb_uuid = UUID(kb_id)
-        except ValueError:
-            raise HTTPException(
-                status_code=400, detail="Invalid knowledge base ID format"
+    def knowledge_base_has_content(self, kb_id: UUID) -> bool:
+        """True when any datasource link carries a non-empty selection."""
+        links = self.session.exec(
+            select(KnowledgeBaseDatasourceLink).where(
+                KnowledgeBaseDatasourceLink.knowledge_base_id == kb_id
             )
+        ).all()
+        return any(SelectionService.parse_selections(link.selection) for link in links)
 
-        knowledge_base = self.kb_repo.get(kb_uuid)
+    def clear_knowledgebase_index(self, kb_id: UUID) -> bool:
+        """Drop a KB's vector index after its last selection was removed.
+
+        Resets the manifest so the next build stamps fresh, and returns
+        whether the index deletion was confirmed. State is reset even when
+        the index delete fails: with no selections left, chat is blocked
+        by the no-content guard, so stale chunks can never surface.
+        """
+        knowledge_base = self.kb_repo.get(kb_id)
         if not knowledge_base:
             raise HTTPException(status_code=404, detail="Knowledge base not found")
 
-        if knowledge_base.user_id != user.id:
-            raise HTTPException(
-                status_code=403,
-                detail="You don't have permission to access this knowledge base",
-            )
-
-        linked_chatbots = self.session.exec(
-            select(Chatbot).where(Chatbot.knowledge_base_id == kb_uuid)
-        ).all()
-
-        chatbot_info = []
-        for chatbot in linked_chatbots:
-            chatbot_info.append(
-                {
-                    "id": str(chatbot.id),
-                    "name": chatbot.name,
-                    "description": chatbot.description,
-                    "persona": chatbot.persona,
-                }
-            )
-
-        return {
-            "knowledge_base_id": kb_id,
-            "knowledge_base_name": knowledge_base.name,
-            "linked_chatbots": chatbot_info,
-            "chatbot_count": len(chatbot_info),
-            "can_delete": len(chatbot_info) == 0,
-        }
-
-    def update_knowledgebase_sources(
-        self, kb_id: str, sources: dict[str, list[str]], user: User
-    ) -> dict[str, Any]:
-        """Update datasources and their selections for a KB."""
+        deleted_index = False
         try:
-            kb_uuid = UUID(kb_id)
-        except ValueError:
-            raise HTTPException(
-                status_code=400, detail="Invalid knowledge base ID format"
-            )
+            deleted_index = delete_knowledge_by_local_id(str(kb_id))
+        except Exception as e:
+            logger.error(f"Failed to delete vector index {kb_id}: {e}")
 
-        kb = self.kb_repo.get(kb_uuid)
-        if not kb:
-            raise HTTPException(status_code=404, detail="Knowledge base not found")
-
-        if kb.user_id != user.id:
-            raise HTTPException(
-                status_code=403,
-                detail="You don't have permission to modify this knowledge base",
-            )
-
-        datasources = self.kb_repo.get_datasources(kb_uuid)
-        datasource_map = {str(ds.id): ds for ds in datasources}
-
-        def validate_selection(selection: str) -> bool:
-            if selection.startswith("course:"):
-                parts = selection.split(":")
-                return len(parts) == 2 and bool(parts[1].strip())
-            elif selection.startswith("file:"):
-                parts = selection.split(":")
-                return len(parts) == 2 and bool(parts[1].strip())
-            elif ":" in selection:
-                parts = selection.split(":")
-                return len(parts) == 2 and all(p.strip() for p in parts)
-            return False
-
-        existing_links = self.session.exec(
-            select(KnowledgeBaseDatasourceLink).where(
-                KnowledgeBaseDatasourceLink.knowledge_base_id == kb_uuid
-            )
-        ).all()
-
-        for link in existing_links:
-            if str(link.datasource_id) not in sources:
-                self.session.delete(link)
-
-        for source_id, selections in sources.items():
-            if source_id not in datasource_map:
-                logger.warning(f"Datasource {source_id} not found, skipping")
-                continue
-
-            invalid_selections = [s for s in selections if not validate_selection(s)]
-            if invalid_selections:
-                logger.warning(f"Invalid selections found: {invalid_selections}")
-                selections = [s for s in selections if validate_selection(s)]
-
-            self.kb_repo.add_datasource(
-                knowledge_base_id=kb_uuid,
-                datasource_id=datasource_map[source_id].id,
-                selection=selections,
-            )
-
+        knowledge_base.index_manifest = None
+        knowledge_base.status = KnowledgeBaseStatus.READY
+        knowledge_base.last_sync_error = None
         self.session.commit()
-
-        return {
-            "message": "Knowledge base sources updated successfully",
-            "knowledge_base_id": kb_id,
-            "updated_sources": sources,
-        }
-
-    def get_knowledgebase_sources(self, kb_id: str, user: User) -> dict[str, Any]:
-        """Current datasources and selections for a KB."""
-        try:
-            kb_uuid = UUID(kb_id)
-        except ValueError:
-            raise HTTPException(
-                status_code=400, detail="Invalid knowledge base ID format"
-            )
-
-        kb = self.kb_repo.get(kb_uuid)
-        if not kb:
-            raise HTTPException(status_code=404, detail="Knowledge base not found")
-
-        if kb.user_id != user.id:
-            raise HTTPException(
-                status_code=403,
-                detail="You don't have permission to access this knowledge base",
-            )
-
-        links = self.session.exec(
-            select(KnowledgeBaseDatasourceLink).where(
-                KnowledgeBaseDatasourceLink.knowledge_base_id == kb_uuid
-            )
-        ).all()
-
-        sources = {}
-        for link in links:
-            try:
-                files = json.loads(link.selection) if link.selection else []
-                sources[str(link.datasource_id)] = files
-            except json.JSONDecodeError:
-                sources[str(link.datasource_id)] = []
-
-        return {
-            "knowledge_base_id": kb_id,
-            "sources": sources,
-        }
+        return deleted_index
 
     def prepare_haystack_sync(
         self,
@@ -404,6 +223,7 @@ class KnowledgebaseService:
             datasource_info = {
                 "datasource_id": str(datasource.id),
                 "source_type": datasource.source_type,
+                "owner_id": str(datasource.owner_id),
                 "owner_email": datasource_owner_email,
                 "owner_role": datasource_owner_role,
                 "selected_files": selected_files,
@@ -422,16 +242,12 @@ class KnowledgebaseService:
                                 uploaded_file
                                 and uploaded_file.datasource_id == datasource.id
                             ):
-                                if uploaded_file.storage_path:
-                                    storage_path = uploaded_file.storage_path
-                                else:
-                                    from app.core.storage import get_file_storage_path
-
-                                    storage_path = get_file_storage_path(
-                                        user_email=datasource_owner_email,
-                                        datasource_id=str(datasource.id),
-                                        stored_filename=uploaded_file.stored_filename,
+                                if not uploaded_file.storage_path:
+                                    raise ValueError(
+                                        f"UploadedFile {uploaded_file.id} has no "
+                                        "storage_path recorded"
                                     )
+                                storage_path = uploaded_file.storage_path
                                 resolved_files.append(
                                     {
                                         "path": storage_path,
@@ -492,6 +308,7 @@ class KnowledgebaseService:
             "knowledge_base_id": str(knowledge_base.id),
             "knowledge_base_name": knowledge_base.name,
             "knowledge_base_description": knowledge_base.description or "",
+            "owner_id": str(user.id),
             "owner_email": user.email,
             "haystack_url": settings.HAYSTACK_INGESTION_URL,
             "datasources": datasources_data,

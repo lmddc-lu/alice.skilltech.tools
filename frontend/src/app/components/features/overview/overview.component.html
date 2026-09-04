@@ -8,12 +8,18 @@
       ><br />{{ "overview.helpYouCreate" | translate }}
     </p>
   }
-  <button
-    class="add"
-    [routerLink]="['/dashboard/new']"
-    [innerHTML]="'chatbots.addNew' | translate"
-  ></button>
-</div>
+</app-dashboard-hero>
+
 <div class="overview">
-  <app-chatbot-list></app-chatbot-list>
+  @switch (activeTab()) {
+    @case ('chatbots') {
+      <app-chatbot-list></app-chatbot-list>
+    }
+    @case ('library') {
+      <app-library-browser [picker]="null" />
+    }
+    @case ('sessions') {
+      <app-session-list></app-session-list>
+    }
+  }
 </div>

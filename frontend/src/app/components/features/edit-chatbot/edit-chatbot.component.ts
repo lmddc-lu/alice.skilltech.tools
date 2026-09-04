@@ -49,8 +49,8 @@ const DEFAULT_ACCENT_COLOR = '#ffbc15';
     FormsModule,
     TranslatePipe,
     ChatInterfaceComponent,
-    MoodleCoursesModalComponent,
-    FileManagerModalComponent,
+    AddSourcesModalComponent,
+    ContentSourcesComponent,
     QrCodeModalComponent,
     MoodleContentBrowserComponent,
     FileContentBrowserComponent,
@@ -211,30 +211,10 @@ export class EditChatbotComponent implements OnInit {
   recentlyUpdated = signal(false);
   coursesCount = signal(0);
 
-  useCustomAvatar = signal(false);
-  avatarPreviewUrl = signal<string | null>(null);
-  isUploadingAvatar = signal(false);
-  avatarError = signal<string | null>(null);
-
-  hasCustomAvatarImage = computed(() => {
-    if (this.avatarPreviewUrl()) return true;
-    return this.useCustomAvatar() && !!this.chatbot()?.avatar_url;
-  });
-
-  customAvatarUrl = computed(
-    () => this.avatarPreviewUrl() ?? this.chatbot()?.avatar_url ?? null
-  );
-
-  // Branding editing state (admin only). The accent colour defaults to the
-  // built-in look so the picker always shows a concrete value.
-  accentColorValue = signal(DEFAULT_ACCENT_COLOR);
-  headerLogoPreviewUrl = signal<string | null>(null);
-  isUploadingHeaderLogo = signal(false);
-  brandingError = signal<string | null>(null);
-
-  customHeaderLogoUrl = computed(
-    () => this.headerLogoPreviewUrl() ?? this.chatbot()?.header_logo_url ?? null
-  );
+  // Add-sources picker state; the refresh counter tells the content-sources
+  // section to re-fetch the links after a change.
+  showAddSources = signal(false);
+  sourcesRefresh = signal(0);
 
   personaCards = signal<PersonaCard[]>([
     {
@@ -263,20 +243,6 @@ export class EditChatbotComponent implements OnInit {
     },
   ]);
 
-  hasMoodleCourses = computed(() => {
-    const types = this.chatbot()?.datasource_types ?? [];
-    return types.includes('MOODLE');
-  });
-
-  hasFilesDatasource = computed(() => {
-    const types = this.chatbot()?.datasource_types ?? [];
-    return types.includes('FILE');
-  });
-
-  linkedCoursesCount = computed(() => {
-    return this.linkedCourses().length;
-  });
-
   statusConfig = computed(() => {
     const status = this.chatbot()?.status;
     switch (status) {
@@ -294,10 +260,6 @@ export class EditChatbotComponent implements OnInit {
     }
   });
 
-  handleModalClose(): void {
-    this.isModalOpen.set(false);
-  }
-
   handleMoodleContentBrowserClose(): void {
     this.showMoodleContentBrowser.set(false);
   }
@@ -310,27 +272,25 @@ export class EditChatbotComponent implements OnInit {
     this.showFileManager.set(false);
   }
 
-  handleFilesSaved(): void {
-    this.showFileManager.set(false);
-    const chatbot = this.chatbot();
-    if (chatbot) {
-      this.loadChatbot(chatbot.id);
-    }
+  handleUrlContentBrowserClose(): void {
+    this.showUrlContentBrowser.set(false);
   }
 
+  openAddSources(): void {
+    this.showAddSources.set(true);
+  }
 
-  handleCoursesSaved(): void {
-    this.isModalOpen.set(false);
-    this.recentlyUpdated.set(true);
+  handleSourcesSaved(): void {
+    this.showAddSources.set(false);
+    this.refreshSources();
+  }
 
+  private refreshSources(): void {
     const chatbot = this.chatbot();
     if (chatbot) {
       this.loadChatbot(chatbot.id);
     }
-
-    setTimeout(() => {
-      this.recentlyUpdated.set(false);
-    }, 5000);
+    this.sourcesRefresh.update((v) => v + 1);
   }
 
   handleChatbotChange(updatedChatbot: ChatbotItem): void {

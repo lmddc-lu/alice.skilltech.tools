@@ -464,7 +464,8 @@
         "files": "Dateien",
         "cancel": "Ofbriechen",
         "saving": "Gëtt gespäichert...",
-        "saveChanges": "Ännerunge späicheren"
+        "saveChanges": "Ännerunge späicheren",
+        "activities": "Aktivitéiten"
     },
     "contentBrowser": {
         "loadingStructure": "Struktur gëtt gelueden...",

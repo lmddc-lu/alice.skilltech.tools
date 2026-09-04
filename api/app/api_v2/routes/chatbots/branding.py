@@ -25,20 +25,6 @@ from .router import router
 logger = logging.getLogger(__name__)
 
 
-# GIFs excluded to avoid animated logos in the chat header
-_LOGO_ALLOWED_MIME_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-    "image/svg+xml": ".svg",
-}
-_LOGO_MAX_BYTES = 5 * 1024 * 1024
-
-
-def _build_header_logo_storage_path(chatbot_id: UUID, stored_filename: str) -> str:
-    return f"instance/branding/chatbots/{chatbot_id}/header-logo/{stored_filename}"
-
-
 @router.post("/chatbots/{chatbot_id}/header-logo")
 @limiter.limit("10/minute")
 async def upload_chatbot_header_logo(

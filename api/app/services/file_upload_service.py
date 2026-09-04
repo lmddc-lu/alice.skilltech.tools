@@ -88,7 +88,7 @@ class FileUploadManager:
         upload_file: UploadFile,
         upload_request: FileUploadRequest,
     ) -> UploadedFileResponse:
-        """Upload and process a file. Storage path is {user_email}/datasources/{datasource_id}/uploads/{filename}."""
+        """Upload and process a file. Storage path is {namespace}/users/{user_id}/library/{file_id}{ext}."""
         datasource_repo = DataSourceRepository(session)
         file_repo = UploadedFileRepository(session)
 
@@ -122,16 +122,21 @@ class FileUploadManager:
             or "application/octet-stream"
         )
 
-        storage_path = get_file_storage_path(
-            user_email=user.email,
-            datasource_id=str(datasource_id),
-            stored_filename=stored_filename,
+        # the object is named by the row id, so generate it up front
+        file_id = uuid.uuid4()
+        extension = self.file_extension(upload_file.filename)
+        stored_filename = f"{file_id}{extension}"
+        storage_path = get_library_file_path(
+            user_id=user.id,
+            file_id=file_id,
+            extension=extension,
         )
 
         uploaded_file = None
         try:
             uploaded_file = file_repo.create(
                 {
+                    "id": file_id,
                     "datasource_id": datasource_id,
                     "original_filename": upload_file.filename,
                     "stored_filename": stored_filename,
@@ -241,17 +246,14 @@ class FileUploadManager:
                 status_code=403, detail="You don't have permission to delete this file"
             )
 
+        if not uploaded_file.storage_path:
+            raise HTTPException(
+                status_code=500,
+                detail=f"UploadedFile {file_id} has no storage_path recorded",
+            )
+
         try:
-            if uploaded_file.storage_path:
-                self.storage.delete_file(uploaded_file.storage_path)
-            else:
-                # fallback when storage_path wasn't recorded
-                storage_path = get_file_storage_path(
-                    user_email=user.email,
-                    datasource_id=str(uploaded_file.datasource_id),
-                    stored_filename=uploaded_file.stored_filename,
-                )
-                self.storage.delete_file(storage_path)
+            self.storage.delete_file(uploaded_file.storage_path)
 
             file_repo.delete(file_id)
 
@@ -390,18 +392,22 @@ class FileUploadManager:
             raise HTTPException(status_code=400, detail="Text exceeds 100MB limit")
 
         file_hash = self.calculate_file_hash(file_bytes)
-        stored_filename = self.generate_stored_filename(base_name)
         mime_type = "text/plain"
-        storage_path = get_file_storage_path(
-            user_email=user.email,
-            datasource_id=str(datasource_id),
-            stored_filename=stored_filename,
+
+        # the object is named by the row id, so generate it up front
+        file_id = uuid.uuid4()
+        stored_filename = f"{file_id}.txt"
+        storage_path = get_library_file_path(
+            user_id=user.id,
+            file_id=file_id,
+            extension=".txt",
         )
 
         uploaded_file = None
         try:
             uploaded_file = file_repo.create(
                 {
+                    "id": file_id,
                     "datasource_id": datasource_id,
                     "original_filename": base_name,
                     "stored_filename": stored_filename,

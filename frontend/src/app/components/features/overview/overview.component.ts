@@ -5,12 +5,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChatbotListComponent } from '../../shared/components/chatbot-list/chatbot-list.component';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/core/auth.service';
 import { ChatbotService } from '../../../services/chatbot/chatbot.service';
+
+// Dashboard tabs; the active one comes from the route's `tab` data.
+export type { DashboardTab };
 
 @Component({
   selector: 'app-overview',
@@ -22,8 +25,13 @@ import { ChatbotService } from '../../../services/chatbot/chatbot.service';
 export class OverviewComponent {
   private authService = inject(AuthService);
   private chatbotService = inject(ChatbotService);
+  private route = inject(ActivatedRoute);
 
-  readonly user_name = computed(() => this.authService.userInfo()?.name ?? '');
+  readonly activeTab = toSignal(
+    this.route.data.pipe(map((data) => data['tab'] as DashboardTab)),
+    { requireSync: true }
+  );
+
   readonly loadingChatbots = signal(true);
   readonly chatbotsCount = signal(0);
 

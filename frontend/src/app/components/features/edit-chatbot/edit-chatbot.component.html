@@ -601,84 +601,31 @@
               </div>
               </div>
 
-              } @if(hasFilesDatasource()){
-              <div
-                class="content-management-item"
-                [class.has-warning]="hasFailedFiles()"
-              >
-                <div class="item-info">
-                  <div class="big files">
-                    <img src="/icons/file_white.svg" alt="" />
-                  </div>
-                  <div class="row">
-                    <h4>{{ "editChatbot.additionalFiles" | translate }}</h4>
-                    <p>
-                      <strong>{{ files().length }}</strong>
-                      {{ "editChatbot.filesUploaded" | translate }}
-                    </p>
-                    @if (hasFailedFiles()) {
-                      <button
-                        type="button"
-                        class="files-failed-warning"
-                        (click)="manageFiles()"
-                      >
-                        <span
-                          class="files-failed-icon warning-mask-icon"
-                          aria-hidden="true"
-                        ></span>
-                        <span class="files-failed-text">
-                          {{ 'editChatbot.failedFilesWarning' | translate: { count: failedFiles().length } }}
-                        </span>
-                      </button>
-                    }
-                  </div>
-                </div>
-                <div class="item-actions">
-                <button
-                  class="btn"
-                  [class.btn-secondary]="!hasFailedFiles()"
-                  [class.btn-warning]="hasFailedFiles()"
-                  (click)="manageFiles()"
-                >
-                  <img
-                    src="/icons/icon_file.svg"
-                    alt="Files"
-                    width="15"
-                    height="15"
-                  />
-                  {{ (hasFailedFiles() ? 'editChatbot.reviewFailedFiles' : 'editChatbot.manageFiles') | translate }}
-                </button>
-                <button
-                  class="btn btn-secondary"
-                  (click)="showFileContentBrowser.set(true)"
-                  [disabled]="isProcessing()"
-                >
-                  <img
-                    src="/icons/scan-preview.svg"
-                    alt="Browse"
-                    width="16"
-                    height="16"
-                  />
-                  {{ "editChatbot.browseContent" | translate }}
-                </button>
-                </div>
-              </div>
-              }
-              <label class="force-ocr-option">
-                <input
-                  type="checkbox"
-                  [checked]="chatbot()!.force_ocr"
-                  (change)="toggleForceOcr($any($event.target).checked)"
-                  [disabled]="isSynchronising()"
-                />
-                <span class="force-ocr-label">{{ "editChatbot.forceOcr" | translate }}</span>
-                <span class="info-tooltip">
-                  <img src="/icons/info.svg" alt="Info" width="14" height="14" />
-                  <span class="tooltip-text">{{ "editChatbot.forceOcrHint" | translate }}</span>
-                </span>
-              </label>
-            </div>
-          </section>
+          <app-content-sources
+            class="toc-target"
+            id="content-sources"
+            [class.is-active]="openSection() === 'content-sources'"
+            [chatbotId]="chatbot()!.id"
+            [files]="files()"
+            [forceOcr]="chatbot()!.force_ocr"
+            [disabled]="isProcessing() || isSynchronising()"
+            [refreshToken]="sourcesRefresh()"
+            [lastSync]="chatbot()!.last_sync"
+            [schedule]="chatbot()!.reindex_schedule"
+            [processing]="isProcessing()"
+            [synchronising]="isSynchronising()"
+            [cancelling]="isCancelling()"
+            [syncError]="syncError()"
+            [lastSyncError]="chatbot()!.last_sync_error"
+            [indexUpgradeAvailable]="chatbot()!.index_upgrade_available"
+            (manageSources)="openAddSources()"
+            (browseFiles)="showFileContentBrowser.set(true)"
+            (browseMoodle)="showMoodleContentBrowser.set(true)"
+            (browseUrls)="openUrlContentBrowser($event)"
+            (forceOcrChange)="toggleForceOcr($event)"
+            (synchronize)="confirmSynchronize()"
+            (cancelSync)="cancelIndexing()"
+          />
 
           <app-chatbot-settings
             [chatbot]="chatbot()!"

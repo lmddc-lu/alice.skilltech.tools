@@ -78,12 +78,7 @@
       
       <div class="step-content">
         
-        @switch (getCurrentStepId()) { @case ('sourceType') {
-          <app-source-type-step
-          [data]="wizardData()"
-          (dataChange)="updateWizardData($event)"
-          />
-        } @case ('basicInfo') {
+        @switch (getCurrentStepId()) { @case ('basicInfo') {
           <app-basic-info-step
           [data]="wizardData()"
           (dataChange)="updateWizardData($event)"
@@ -103,11 +98,6 @@
           />
         } @case ('configuration') {
           <app-chatbot-config-step
-          [data]="wizardData()"
-          (dataChange)="updateWizardData($event)"
-          />
-        } @case ('additionalFiles') {
-          <app-file-upload-step
           [data]="wizardData()"
           (dataChange)="updateWizardData($event)"
           />

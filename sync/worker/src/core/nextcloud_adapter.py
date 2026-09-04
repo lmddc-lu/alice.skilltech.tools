@@ -32,7 +32,7 @@ class NextCloudSourceAdapter(SourceAdapter):
     def ensure_content(
         self,
         datasource: dict,
-        owner_email: str,
+        owner_id: str,
         selected_files: list,
         force: bool,
     ) -> tuple[int, list[str]]:

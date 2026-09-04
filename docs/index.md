@@ -8,9 +8,10 @@ back to the source.
 
 ## How it works
 
-**Educators** log in via OIDC, create a chatbot, pick a persona, and attach
-a knowledge base by uploading files or syncing a Moodle course. They then
-share the chatbot via a URL (public, password-protected, or SSO-only).
+**Educators** log in via OIDC, create a chatbot, and pick a persona. Files
+and Moodle connections live in a personal library, so the same content can
+be linked to several chatbots. They then share the chatbot via a URL
+(public, password-protected, or SSO-only).
 
 **Learners** open the URL and chat. Each answer is grounded in the
 knowledge base and returned with citations to the source documents.

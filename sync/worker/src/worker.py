@@ -294,11 +294,11 @@ class SyncWorker:
 
                 datasource_id = message["datasource_id"]
                 source_type = SourceType.parse(message.get("source_type"))
-                owner_email = message.get("owner_email")
+                owner_id = message.get("owner_id")
                 force = message.get("force", False)
 
-                if not owner_email:
-                    raise ValueError("owner_email is required in metadata sync message")
+                if not owner_id:
+                    raise ValueError("owner_id is required in metadata sync message")
 
                 courses_metadata = self._get_adapter(source_type).sync_metadata(
                     message, force
@@ -360,12 +360,12 @@ class SyncWorker:
 
                 datasource_id = message["datasource_id"]
                 source_type = SourceType.parse(message.get("source_type"))
-                owner_email = message.get("owner_email")
+                owner_id = message.get("owner_id")
                 selected_files = message.get("selected_files", [])
                 force = message.get("force", False)
 
-                if not owner_email:
-                    raise ValueError("owner_email is required in content sync message")
+                if not owner_id:
+                    raise ValueError("owner_id is required in content sync message")
 
                 files_downloaded = self._get_adapter(source_type).sync_content(
                     message, selected_files, force
@@ -441,7 +441,7 @@ class SyncWorker:
                 kb_id = message["knowledge_base_id"]
                 kb_name = message["knowledge_base_name"]
                 kb_description = message["knowledge_base_description"]
-                owner_email = message.get("owner_email")
+                owner_id = message.get("owner_id")
                 datasources = message["datasources"]
                 haystack_url = message["haystack_url"]
                 force = message.get("force", False)
@@ -450,8 +450,8 @@ class SyncWorker:
                 # API recorded; absent => pipeline falls back to its own env.
                 embedding_config = message.get("embedding_config")
 
-                if not owner_email:
-                    raise ValueError("owner_email is required in ingestion message")
+                if not owner_id:
+                    raise ValueError("owner_id is required in ingestion message")
 
                 self._publish_progress(job_id, message="Starting ingestion")
 
@@ -510,9 +510,7 @@ class SyncWorker:
                             f"Failed to prune stale documents from index {kb_id}: {e}"
                         )
 
-                objects_to_sync = self._collect_datasource_files(
-                    datasources, owner_email
-                )
+                objects_to_sync = self._collect_datasource_files(datasources, owner_id)
                 n_files = len(objects_to_sync) if objects_to_sync else 0
                 self._publish_progress(
                     job_id,
@@ -1165,8 +1163,8 @@ class SyncWorker:
         return True
 
     def _ensure_content_available(
-        self, datasources: list[dict], owner_email: str, force: bool = False
-    ) -> tuple[int, list[dict]]:
+        self, datasources: list[dict], owner_id: str, force: bool = False
+    ) -> tuple[int, list[PrunedFile], list[CourseResult]]:
         """Ensure selected content is in storage; dispatches per SourceAdapter.
 
         Returns (files_downloaded, pruned). pruned is a list of
@@ -1185,7 +1183,7 @@ class SyncWorker:
                 continue
             selected_files = datasource.get("selected_files", [])
             datasource_id = datasource.get("datasource_id")
-            ds_owner_email = datasource.get("owner_email", owner_email)
+            ds_owner_id = datasource.get("owner_id", owner_id)
 
             if not selected_files:
                 logger.info(f"No selected files for datasource {datasource_id}")
@@ -1201,7 +1199,7 @@ class SyncWorker:
         return total_downloaded, pruned_records
 
     def _collect_datasource_files(
-        self, datasources: list[dict], owner_email: str
+        self, datasources: list[dict], owner_id: str
     ) -> list[dict]:
         """Collect files by dispatching to source adapters.
 
@@ -1229,7 +1227,7 @@ class SyncWorker:
                 f"(type: {source_type.name})"
             )
             objects_to_sync.extend(
-                self._get_adapter(source_type).collect_files(datasource, owner_email)
+                self._get_adapter(source_type).collect_files(datasource, owner_id)
             )
 
         logger.info(f"Total files collected for sync: {len(objects_to_sync)}")

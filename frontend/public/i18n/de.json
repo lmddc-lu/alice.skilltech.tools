@@ -464,7 +464,8 @@
         "files": "Dateien",
         "cancel": "Abbrechen",
         "saving": "Wird gespeichert...",
-        "saveChanges": "Änderungen speichern"
+        "saveChanges": "Änderungen speichern",
+        "activities": "Aktivitäten"
     },
     "contentBrowser": {
         "loadingStructure": "Struktur wird geladen...",

@@ -3,13 +3,15 @@
 Read-only: identifies orphans but never deletes. Callers decide what to
 do with the report.
 
+Datasources and uploaded files are user-library items: existing without
+a knowledge-base link or selection is their normal state, so they are
+never reported as orphans.
+
 Categories:
-- DB: knowledge bases, datasources, uploaded files, jobs, job files
-  with no valid parent reference. Usually from a swallowed exception in
-  `delete_chatbot` or `update_chatbot_files`.
+- DB: knowledge bases, jobs, and job files with no valid parent
+  reference. Usually from a swallowed exception in `delete_chatbot`.
 - S3: objects in the bucket not referenced by any DB row. Usually from
-  a failed S3 delete in
-  `KnowledgebaseService.delete_knowledgebase_with_validation`.
+  a failed S3 delete when removing a library file or datasource.
 
 Vector store (Qdrant via Hayhooks) orphans are out of scope. Hayhooks
 has no list-collections endpoint today.
@@ -24,14 +26,14 @@ from typing import TYPE_CHECKING
 
 from sqlmodel import Session, select
 
-from app.models.enums import JobStatus
+from app.core.config import settings
+from app.models.enums import JobStatus, JobType
 from app.models.tables import (
     Chatbot,
     DataSource,
     Job,
     JobFile,
     KnowledgeBase,
-    KnowledgeBaseDatasourceLink,
     UploadedFile,
 )
 from app.services.selection_service import SelectionService
@@ -86,50 +88,6 @@ def find_orphan_knowledge_bases(session: Session) -> OrphanReport:
     for kb in session.exec(select(KnowledgeBase)).all():
         if kb.id not in referenced_kb_ids:
             report.add(str(kb.id))
-    return report
-
-
-def find_orphan_datasources(session: Session) -> OrphanReport:
-    """DataSource rows not linked to any KnowledgeBase.
-
-    Usually from update_chatbot_files creating a FILE datasource (and
-    committing) while the subsequent uploads fail.
-    """
-    report = OrphanReport(
-        category="db.orphan_datasources",
-        description="DataSource rows with no KnowledgeBaseDatasourceLink",
-    )
-    linked_ds_ids: set = set(
-        session.exec(select(KnowledgeBaseDatasourceLink.datasource_id)).all()
-    )
-    for ds in session.exec(select(DataSource)).all():
-        if ds.id not in linked_ds_ids:
-            report.add(str(ds.id))
-    return report
-
-
-def find_unselected_uploaded_files(session: Session) -> OrphanReport:
-    """UploadedFile rows not present in any KB link's selection.
-
-    A file is in active use only if its datasource is linked to a KB
-    AND its id appears in that link's selection JSON. Anything else was
-    uploaded, then replaced or removed, but the row was never deleted.
-    """
-    report = OrphanReport(
-        category="db.unselected_uploaded_files",
-        description=(
-            "UploadedFile rows whose id is not referenced by any "
-            "KnowledgeBaseDatasourceLink selection"
-        ),
-    )
-    selected_file_ids: set = set()
-    for link in session.exec(select(KnowledgeBaseDatasourceLink)).all():
-        selections = SelectionService.parse_selections(link.selection)
-        for file_uuid in SelectionService.extract_file_ids(selections):
-            selected_file_ids.add(file_uuid)
-    for uploaded in session.exec(select(UploadedFile)).all():
-        if uploaded.id not in selected_file_ids:
-            report.add(str(uploaded.id))
     return report
 
 
@@ -202,8 +160,10 @@ def _iter_known_s3_paths(session: Session) -> tuple[set[str], set[str], set[str]
     file_paths: set[str] = {
         sp for sp in session.exec(select(UploadedFile.storage_path)).all() if sp
     }
-    avatar_paths: set[str] = {
+    asset_paths: set[str] = {
         ap for ap in session.exec(select(Chatbot.avatar_storage_path)).all() if ap
+    } | {
+        lp for lp in session.exec(select(Chatbot.header_logo_storage_path)).all() if lp
     }
     datasource_ids: set[str] = {
         str(ds_id) for ds_id in session.exec(select(DataSource.id)).all()
@@ -214,43 +174,45 @@ def _iter_known_s3_paths(session: Session) -> tuple[set[str], set[str], set[str]
 def _classify_s3_object(
     object_name: str,
     file_paths: set[str],
-    avatar_paths: set[str],
+    asset_paths: set[str],
     datasource_ids: set[str],
 ) -> str | None:
     """Return the orphan category for object_name or None if known.
 
     Path layout (see app.core.storage):
-    - {email}/{namespace}/datasources/{ds_id}/uploads/{filename}: FILE
-      datasources, tracked in UploadedFile
-    - {email}/{namespace}/datasources/{ds_id}/<other>/...: Moodle /
+    - {namespace}/users/{user_id}/library/{file_id}{ext}: library files,
+      tracked in UploadedFile.storage_path
+    - {namespace}/users/{user_id}/connections/{ds_id}/...: Moodle /
       NextCloud sync caches, not in UploadedFile
     - {email}/{namespace}/chatbots/{chatbot_id}/avatar/{filename}: avatars
 
-    For non-uploads/ subpaths under a live datasource we only verify
-    the datasource itself still exists (Moodle file ids are external
-    numeric ids stored only in the source system).
+    For sync-cache objects under a live connection we only verify the
+    datasource itself still exists (Moodle file ids are external numeric
+    ids stored only in the source system).
     """
+    # tracked storage paths win over directory heuristics
+    if object_name in file_paths:
+        return None
+
     parts = object_name.split("/")
-    # need at least: email / namespace / kind / id / ... / filename
-    if len(parts) < 5:
+    # need at least: namespace / users / user_id / section / filename
+    if len(parts) < 5 or parts[0] != settings.APP_S3_NAMESPACE or parts[1] != "users":
         return "s3.unknown_path"
 
-    kind = parts[2]
-    if kind == "datasources":
-        ds_id = parts[3]
+    section = parts[3]
+    if section == "library":
+        # library/ is tracked per-file in DB and file_paths already
+        # cleared the known ones
+        return "s3.orphan_uploaded_file"
+    if section == "connections":
+        ds_id = parts[4]
         if ds_id not in datasource_ids:
             return "s3.orphan_datasource_dir"
-        subdir = parts[4]
-        if subdir == "uploads":
-            # uploads/ is the only subpath tracked per-file in DB
-            if object_name in file_paths:
-                return None
-            return "s3.orphan_uploaded_file"
         # Moodle/NextCloud sync cache; existence managed externally
         return None
-    if kind == "chatbots":
-        # avatar_storage_path already pins the live ones
-        if object_name in avatar_paths:
+    if section == "chatbots":
+        # avatar/header-logo columns already pin the live ones
+        if object_name in asset_paths:
             return None
         return "s3.orphan_avatar"
     return "s3.unknown_path"
@@ -269,13 +231,13 @@ def find_s3_orphans(
         "s3.orphan_datasource_dir": OrphanReport(
             category="s3.orphan_datasource_dir",
             description=(
-                "S3 objects under datasources/{id}/ where {id} is not a live DataSource"
+                "S3 objects under connections/{id}/ where {id} is not a live DataSource"
             ),
         ),
         "s3.orphan_uploaded_file": OrphanReport(
             category="s3.orphan_uploaded_file",
             description=(
-                "S3 objects under a live datasource but not referenced by "
+                "S3 objects under library/ not referenced by "
                 "any UploadedFile.storage_path"
             ),
         ),
@@ -288,8 +250,8 @@ def find_s3_orphans(
         "s3.unknown_path": OrphanReport(
             category="s3.unknown_path",
             description=(
-                "S3 objects whose path doesn't match the datasources/ or "
-                "chatbots/ layout. Surface for manual review."
+                "S3 objects whose path doesn't match the "
+                "{namespace}/users/ layout. Surface for manual review."
             ),
         ),
     }
@@ -319,8 +281,6 @@ def detect_all(
     """
     reports: list[OrphanReport] = [
         find_orphan_knowledge_bases(session),
-        find_orphan_datasources(session),
-        find_unselected_uploaded_files(session),
         find_stuck_jobs(session),
         find_orphan_job_files(session),
     ]

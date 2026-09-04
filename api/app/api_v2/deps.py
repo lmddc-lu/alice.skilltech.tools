@@ -13,7 +13,6 @@ from app.repositories.user import UserRepository
 from app.services.access_service import AccessService
 from app.services.chatbot_service import ChatbotService
 from app.services.datasource_service import DatasourceService
-from app.services.file_service import FileService
 from app.services.knowledgebase_service import KnowledgebaseService
 from app.services.moodle_service import MoodleService
 from app.services.selection_service import SelectionService
@@ -161,10 +160,6 @@ def get_knowledgebase_service(session: SessionDep) -> KnowledgebaseService:
     return KnowledgebaseService(session)
 
 
-def get_file_service() -> FileService:
-    return FileService()
-
-
 def get_moodle_service() -> MoodleService:
     return MoodleService()
 
@@ -182,5 +177,4 @@ DatasourceServiceDep = Annotated[DatasourceService, Depends(get_datasource_servi
 KnowledgebaseServiceDep = Annotated[
     KnowledgebaseService, Depends(get_knowledgebase_service)
 ]
-FileServiceDep = Annotated[FileService, Depends(get_file_service)]
 MoodleServiceDep = Annotated[MoodleService, Depends(get_moodle_service)]

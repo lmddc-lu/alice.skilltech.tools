@@ -1,0 +1,358 @@
+<section class="edit-section content-sources">
+  <div class="section-header sources-header">
+    <h2><span class="section-icon" style="--section-icon: url(/icons/book-open.svg)" aria-hidden="true"></span>{{ 'editChatbot.contentSources' | translate }}</h2>
+    @if (hasSources()) {
+    <button
+      type="button"
+      class="btn btn-secondary-yellow"
+      (click)="manageSources.emit()"
+      [disabled]="disabled()"
+    >
+      {{ 'editChatbot.addSources' | translate }}
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="21" x2="4" y2="14"/>
+        <line x1="4" y1="10" x2="4" y2="3"/>
+        <line x1="12" y1="21" x2="12" y2="12"/>
+        <line x1="12" y1="8" x2="12" y2="3"/>
+        <line x1="20" y1="21" x2="20" y2="16"/>
+        <line x1="20" y1="12" x2="20" y2="3"/>
+        <line x1="1" y1="14" x2="7" y2="14"/>
+        <line x1="9" y1="8" x2="15" y2="8"/>
+        <line x1="17" y1="16" x2="23" y2="16"/>
+      </svg>
+    </button>
+    }
+  </div>
+
+  <div id="sources-content" class="section-content">
+    <p class="sources-hint">{{ 'editChatbot.contentSourcesHint' | translate }}</p>
+
+    @if (sourcesError()) {
+    <div class="sources-alert" role="alert">
+      <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+      <span>{{ sourcesError() }}</span>
+    </div>
+    }
+
+    @if (loadingSources() && !hasSources()) {
+    <div class="sources-status" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <span>{{ 'editChatbot.loadingFiles' | translate }}</span>
+    </div>
+    } @else if (!hasSources()) {
+    <div class="sources-empty">
+      <div class="empty-tile" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+        </svg>
+      </div>
+      <p class="empty-title">{{ 'editChatbot.sourcesEmptyTitle' | translate }}</p>
+      <p class="empty-hint">{{ 'editChatbot.sourcesEmptyHint' | translate }}</p>
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="manageSources.emit()"
+        [disabled]="disabled()"
+      >
+        {{ 'editChatbot.addSources' | translate }}
+      </button>
+    </div>
+    } @else {
+    <div class="source-summary">
+      @if (regularFiles().length > 0) {
+      <!-- the chevron opens the picker; its hit area covers the whole row -->
+      <div class="summary-row" [class.disabled]="disabled()">
+        <div class="source-tile">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+        </div>
+        <div class="summary-info">
+          <span class="summary-label">{{ 'editChatbot.sourcesFilesGroup' | translate }}</span>
+          <span class="summary-meta">
+            {{ 'editChatbot.sourcesFilesSummary' | pluralKey: regularFiles().length | translate: {
+              count: regularFiles().length,
+              size: formatFileSize(regularFilesSize())
+            } }}
+          </span>
+          <span class="summary-names">{{ namesPreview(fileNames()) }}</span>
+        </div>
+        <!-- only failures are worth a pill; the counts are in the meta line -->
+        @if (regularFileStates().failed > 0) {
+        <div class="summary-states">
+          <span class="state-pill state-error">
+            <span class="state-dot" aria-hidden="true"></span>
+            {{ 'editChatbot.sourcesFailed' | translate: { count: regularFileStates().failed } }}
+          </span>
+        </div>
+        }
+        <button
+          type="button"
+          class="summary-open"
+          [title]="fileNames().join(', ')"
+          (click)="browseFiles.emit()"
+          [attr.aria-label]="('editChatbot.browseContent' | translate) + ' – ' + ('editChatbot.sourcesFilesGroup' | translate)"
+          [disabled]="disabled()"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 6 15 12 9 18"/>
+          </svg>
+        </button>
+      </div>
+      }
+
+      @if (textEntries().length > 0) {
+      <!-- the chevron opens the picker; its hit area covers the whole row -->
+      <div class="summary-row" [class.disabled]="disabled()">
+        <div class="source-tile text-entry">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+          </svg>
+        </div>
+        <div class="summary-info">
+          <span class="summary-label">{{ 'library.textEntries' | translate }}</span>
+          <span class="summary-meta">
+            {{ 'editChatbot.sourcesTextSummary' | pluralKey: textEntries().length | translate: { count: textEntries().length } }}
+          </span>
+          <span class="summary-names">{{ namesPreview(textNames()) }}</span>
+        </div>
+        <!-- only failures are worth a pill; the counts are in the meta line -->
+        @if (textEntryStates().failed > 0) {
+        <div class="summary-states">
+          <span class="state-pill state-error">
+            <span class="state-dot" aria-hidden="true"></span>
+            {{ 'editChatbot.sourcesFailed' | translate: { count: textEntryStates().failed } }}
+          </span>
+        </div>
+        }
+        <button
+          type="button"
+          class="summary-open"
+          [title]="textNames().join(', ')"
+          (click)="browseFiles.emit()"
+          [attr.aria-label]="('editChatbot.browseContent' | translate) + ' – ' + ('library.textEntries' | translate)"
+          [disabled]="disabled()"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 6 15 12 9 18"/>
+          </svg>
+        </button>
+      </div>
+      }
+
+      @if (linkedConnections().length > 0) {
+      <!-- the chevron opens the picker; its hit area covers the whole row -->
+      <div class="summary-row" [class.disabled]="disabled()">
+        <div class="source-tile moodle">
+          <img src="/icons/moodle.svg" alt="" width="18" height="18" />
+        </div>
+        <div class="summary-info">
+          <span class="summary-label">{{ 'editChatbot.sourcesMoodleGroup' | translate }}</span>
+          <span class="summary-meta">
+            {{ 'editChatbot.sourcesMoodleConnections' | pluralKey: linkedConnections().length | translate: { count: linkedConnections().length } }}
+            ·
+            {{ 'editChatbot.sourcesMoodleCourses' | pluralKey: selectedCourseCount() | translate: { count: selectedCourseCount() } }}
+          </span>
+          <span class="summary-names">{{ namesPreview(moodleNames()) }}</span>
+        </div>
+        <!-- only failures are worth a pill; the counts are in the meta line -->
+        @if (failedMoodleFiles().length > 0) {
+        <div class="summary-states">
+          <span class="state-pill state-error">
+            <span class="state-dot" aria-hidden="true"></span>
+            {{ 'editChatbot.sourcesFailed' | translate: { count: failedMoodleFiles().length } }}
+          </span>
+        </div>
+        }
+        <button
+          type="button"
+          class="summary-open"
+          [title]="moodleNames().join(', ')"
+          (click)="browseMoodle.emit()"
+          [attr.aria-label]="('editChatbot.browseContent' | translate) + ' – ' + ('editChatbot.sourcesMoodleGroup' | translate)"
+          [disabled]="disabled()"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 6 15 12 9 18"/>
+          </svg>
+        </button>
+      </div>
+      }
+
+      @if (linkedUrls().length > 0) {
+      <!-- the chevron opens the picker; its hit area covers the whole row -->
+      <div class="summary-row" [class.disabled]="disabled()">
+        <div class="source-tile url">
+          <img src="/icons/globe.svg" alt="" width="18" height="18" />
+        </div>
+        <div class="summary-info">
+          <span class="summary-label">{{ 'library.urls' | translate }}</span>
+          <span class="summary-meta">
+            {{ 'editChatbot.sourcesUrlsSummary' | pluralKey: linkedUrls().length | translate: { count: linkedUrls().length } }}
+          </span>
+          <span class="summary-names">{{ namesPreview(urlNames()) }}</span>
+        </div>
+        <!-- only failures are worth a pill; the counts are in the meta line -->
+        @if (urlStates().failed > 0) {
+        <div class="summary-states">
+          <span class="state-pill state-error">
+            <span class="state-dot" aria-hidden="true"></span>
+            {{ 'editChatbot.sourcesFailed' | translate: { count: urlStates().failed } }}
+          </span>
+        </div>
+        }
+        <button
+          type="button"
+          class="summary-open"
+          [title]="urlNames().join(', ')"
+          (click)="browseUrls.emit(linkedUrls())"
+          [attr.aria-label]="('editChatbot.browseContent' | translate) + ' – ' + ('library.urls' | translate)"
+          [disabled]="disabled()"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 6 15 12 9 18"/>
+          </svg>
+        </button>
+      </div>
+      }
+
+      @if (linkedConnections().length > 0 && failedMoodleFiles().length > 0) {
+      <div class="summary-failures" role="alert">
+        @for (file of failedMoodleFiles(); track file.id) {
+        <div class="failure-row">
+          <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+          <span class="failure-name" [title]="file.filename | mlang">{{ file.filename | mlang }}</span>
+          <span class="failure-error">{{ moodleFileErrorText(file) }}</span>
+        </div>
+        }
+      </div>
+      }
+
+      @if (failedUrls().length > 0) {
+      <div class="summary-failures" role="alert">
+        @for (row of failedUrls(); track row.id) {
+        <div class="failure-row">
+          <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+          <span class="failure-name" [title]="row.url">{{ row.name }}</span>
+          <span class="failure-error">{{ row.text }}</span>
+        </div>
+        }
+      </div>
+      }
+
+      @if (failedFiles().length > 0) {
+      <div class="summary-failures" role="alert">
+        @for (file of failedFiles(); track file.id) {
+        <div class="failure-row">
+          <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+          <span class="failure-name" [title]="file.filename">{{ file.filename }}</span>
+          <span class="failure-error">{{ fileErrorText(file) }}</span>
+        </div>
+        }
+      </div>
+      }
+    </div>
+
+    @if (showFreshness()) {
+    <div class="sources-freshness" [class.processing]="processing()">
+      <div class="freshness-info">
+        <span class="freshness-title">
+          <span class="clock-icon" aria-hidden="true"></span>
+          @if (lastSync(); as at) {
+          {{ 'editChatbot.freshnessAsOf' | translate: {
+            time: (at | localizedDate: ('chatbots.lastUpdatedFormat' | translate))
+          } }}
+          } @else {
+          {{ 'editChatbot.freshnessNever' | translate }}
+          }
+        </span>
+        @if (processing()) {
+        <span class="freshness-hint">{{ 'editChatbot.freshnessUpdating' | translate }}</span>
+        } @else {
+        @for (reason of updateReasons(); track reason) {
+        <span class="freshness-reason">{{ reason | translate }}</span>
+        }
+        @if (hasDynamicSources()) {
+        <span class="freshness-hint">{{ 'editChatbot.freshnessDynamicHint' | translate }}</span>
+        @if (schedule().enabled) {
+        <span class="freshness-hint">
+          @if (schedule().frequency === 'monthly') {
+          {{ 'editChatbot.freshnessMonthly' | translate: {
+            day: schedule().day_of_month,
+            time: scheduleTime()
+          } }}
+          } @else {
+          {{ 'editChatbot.freshnessWeekly' | translate: {
+            day: (scheduleDayKey() | translate),
+            time: scheduleTime()
+          } }}
+          }
+        </span>
+        }
+        }
+        }
+        @if (syncError()) {
+        <span class="freshness-error" role="alert">{{ syncError()! | translate }}</span>
+        }
+      </div>
+      @if (processing()) {
+      <button
+        type="button"
+        class="btn btn-secondary freshness-cancel"
+        (click)="cancelSync.emit()"
+        [disabled]="cancelling()"
+      >
+        @if (cancelling()) {
+        <span class="loading-spinner small" aria-hidden="true"></span>
+        {{ 'editChatbot.cancelling' | translate }}
+        } @else {
+        {{ 'editChatbot.cancelUpdate' | translate }}
+        <img src="/icons/x.svg" alt="" width="16" height="16" />
+        }
+      </button>
+      } @else {
+      <button
+        type="button"
+        class="btn btn-secondary"
+        (click)="synchronize.emit()"
+        [disabled]="synchronising()"
+      >
+        {{ 'editChatbot.updateChatbot' | translate }}
+        @if (synchronising()) {
+        <span class="loading-spinner small" aria-hidden="true"></span>
+        } @else {
+        <img src="/icons/refresh2.svg" alt="" width="16" height="16" />
+        }
+      </button>
+      }
+    </div>
+    }
+    }
+
+    <!-- applies to how files are read, so it stays with the sources;
+         folded away because scanned files are already read without it -->
+    <details class="advanced-options">
+      <summary>
+        {{ 'editChatbot.advancedOptions' | translate }}
+        @if (forceOcr()) {
+        <span class="advanced-options-summary">· {{ 'editChatbot.forceOcrOn' | translate }}</span>
+        }
+      </summary>
+      <label class="force-ocr-option">
+        <input
+          type="checkbox"
+          class="st2"
+          [checked]="forceOcr()"
+          (change)="onForceOcrToggle($any($event.target))"
+          [disabled]="disabled()"
+          aria-describedby="force-ocr-hint"
+        />
+        <span class="force-ocr-label">{{ 'editChatbot.forceOcr' | translate }}</span>
+      </label>
+      <p class="force-ocr-hint" id="force-ocr-hint">{{ 'editChatbot.forceOcrHint' | translate }}</p>
+    </details>
+  </div>
+</section>

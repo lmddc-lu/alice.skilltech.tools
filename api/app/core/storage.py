@@ -1,37 +1,77 @@
 import logging
+import uuid
 from datetime import timedelta
 
 from minio import Minio
+from minio.commonconfig import CopySource
 from minio.error import S3Error
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+# S3 layout. Every prefix is a lifecycle unit and every object name is a
+# DB id, so a GDPR erasure is one users/{user_id}/ prefix delete and
+# reconciliation is exact key <-> row matching:
+# - {namespace}/users/{user_id}/library/{file_id}{ext}: library files,
+#   tracked per-object in UploadedFile.storage_path
+# - {namespace}/users/{user_id}/connections/{datasource_id}/...: Moodle /
+#   NextCloud sync caches, rebuilt by the worker on sync
+# - {namespace}/users/{user_id}/connections/{datasource_id}/urls/{url_id}/...:
+#   markdown of the fetched pages of one library web page (LibraryUrl id)
+#   and their manifest, rewritten by the worker on every fetch
+# - {namespace}/users/{user_id}/chatbots/{chatbot_id}/avatar/{asset}: and
+#   .../header-logo/{asset}: chatbot assets, tracked in Chatbot columns
+# - {namespace}/users/{user_id}/exports/{job_id}.zip: exported chatbot
+#   archives, tracked by their export Job and deleted by the retention sweep
 
-def sanitize_email_for_path(email: str) -> str:
-    """Convert email to a safe path component."""
-    if not email:
-        raise ValueError("Email cannot be empty")
-    return email
+
+def get_user_base_path(user_id: uuid.UUID) -> str:
+    return f"{settings.APP_S3_NAMESPACE}/users/{user_id}"
 
 
-def get_user_base_path(user_email: str) -> str:
-    return f"{sanitize_email_for_path(user_email)}/{settings.APP_S3_NAMESPACE}"
+def get_library_file_path(
+    user_id: uuid.UUID, file_id: uuid.UUID, extension: str
+) -> str:
+    return f"{get_user_base_path(user_id)}/library/{file_id}{extension}"
 
 
-def get_datasource_path(user_email: str, datasource_id: str) -> str:
-    return f"{get_user_base_path(user_email)}/datasources/{datasource_id}"
-
-
-def get_datasource_uploads_path(user_email: str, datasource_id: str) -> str:
-    return f"{get_datasource_path(user_email, datasource_id)}/uploads"
+def get_connection_path(user_id: uuid.UUID, datasource_id: uuid.UUID) -> str:
+    return f"{get_user_base_path(user_id)}/connections/{datasource_id}"
 
 
 def get_file_storage_path(
     user_email: str, datasource_id: str, stored_filename: str
 ) -> str:
-    return f"{get_datasource_uploads_path(user_email, datasource_id)}/{stored_filename}"
+    """Prefix holding the fetched pages of one library web page.
+
+    Mirrored by get_library_url_path in sync/worker/src/core/storage_paths.py;
+    the worker writes here and the API deletes from here.
+    """
+    return f"{get_connection_path(user_id, datasource_id)}/urls/{url_id}"
+
+
+def get_chatbot_avatar_path(
+    user_id: uuid.UUID, chatbot_id: uuid.UUID, stored_filename: str
+) -> str:
+    return (
+        f"{get_user_base_path(user_id)}/chatbots/{chatbot_id}/avatar/{stored_filename}"
+    )
+
+
+def get_chatbot_header_logo_path(
+    user_id: uuid.UUID, chatbot_id: uuid.UUID, stored_filename: str
+) -> str:
+    return (
+        f"{get_user_base_path(user_id)}/chatbots/{chatbot_id}/header-logo/"
+        f"{stored_filename}"
+    )
+
+
+def get_export_path(user_id: uuid.UUID, job_id: uuid.UUID) -> str:
+    """Key of the archive an export job builds. The worker receives it in
+    the export message and never builds it itself."""
+    return f"{get_user_base_path(user_id)}/exports/{job_id}.zip"
 
 
 def build_chatbot_avatar_url(
@@ -120,6 +160,20 @@ class StorageManager:
             logger.error(f"Failed to download file {storage_path}: {e}")
             return False
 
+    def copy_file(self, source_path: str, dest_path: str) -> bool:
+        """Server-side copy of an object within the bucket."""
+        try:
+            self.client.copy_object(
+                bucket_name=self.bucket_name,
+                object_name=dest_path,
+                source=CopySource(self.bucket_name, source_path),
+            )
+            logger.info(f"Copied file: {source_path} -> {dest_path}")
+            return True
+        except S3Error as e:
+            logger.error(f"Failed to copy file {source_path} to {dest_path}: {e}")
+            return False
+
     def delete_file(self, storage_path: str) -> bool:
         try:
             self.client.remove_object(
@@ -163,15 +217,15 @@ class StorageManager:
 
         return files_deleted, errors
 
-    def delete_datasource_files(
-        self, user_email: str, datasource_id: str
+    def delete_connection_files(
+        self, user_id: uuid.UUID, datasource_id: uuid.UUID
     ) -> tuple[int, list[str]]:
-        prefix = f"{get_datasource_path(user_email, datasource_id)}/"
+        prefix = f"{get_connection_path(user_id, datasource_id)}/"
         return self.delete_prefix(prefix)
 
-    def delete_user_files(self, user_email: str) -> tuple[int, list[str]]:
+    def delete_user_files(self, user_id: uuid.UUID) -> tuple[int, list[str]]:
         """Delete ALL files for a user (use with caution!)."""
-        prefix = f"{get_user_base_path(user_email)}/"
+        prefix = f"{get_user_base_path(user_id)}/"
         return self.delete_prefix(prefix)
 
     def list_files(self, prefix: str, recursive: bool = True) -> list[str]:

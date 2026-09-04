@@ -184,7 +184,7 @@ class DatasourceService:
         return await self.get_datasource(datasource_id)
 
     async def delete_datasource(self, datasource_id: UUID, user: User) -> bool:
-        """Delete a datasource, its config, and all uploaded files."""
+        """Delete a datasource, its config, and its synced storage objects."""
         datasource = self.ds_repo.get(datasource_id)
         if not datasource:
             raise HTTPException(status_code=404, detail="Datasource not found")
@@ -258,6 +258,7 @@ class DatasourceService:
             "operation": "sync_metadata",
             "datasource_id": str(datasource_id),
             "source_type": datasource.source_type,
+            "owner_id": str(user.id),
             "owner_email": user.email,
             "owner_role": user.role,
             "force": force,
@@ -457,6 +458,7 @@ class DatasourceService:
             "operation": "sync_content",
             "datasource_id": str(datasource_id),
             "source_type": datasource.source_type,
+            "owner_id": str(user.id),
             "owner_email": user.email,
             "owner_role": user.role,
             "selected_files": selected_files,

@@ -12,41 +12,16 @@ import {
   ReindexSchedule,
   ReindexResponse,
   TextEntryContentResponse,
-  TextEntryDraft,
 } from '../../interfaces/chatbot-i';
 import { environment } from '../../../environments/environment';
 
-export interface CreateFromFilesData {
+export interface CreateChatbotData {
   name: string;
   description?: string;
   chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom';
   customPersona?: string;
   promptSuggestions?: string[];
   citeSources?: boolean;
-  files: File[];
-  textEntries?: TextEntryDraft[];
-  forceOcr?: boolean;
-}
-
-export interface CreateFromMoodleData {
-  name: string;
-  description?: string;
-  chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom';
-  customPersona?: string;
-  promptSuggestions?: string[];
-  citeSources?: boolean;
-  moodleUrl: string;
-  moodleToken: string;
-  courseIds: string[];
-  files?: File[];
-  textEntries?: TextEntryDraft[];
-  forceOcr?: boolean;
-}
-
-export interface StagedTextEntryPayload {
-  title: string;
-  content: string;
-  file_id_to_replace?: string;
 }
 
 export interface ChatbotFilesResponse {
@@ -56,13 +31,12 @@ export interface ChatbotFilesResponse {
   failed_ingestion_count: number;
 }
 
-export interface DeleteChatbotResponse {
-  message: string;
-  chatbot_id: string;
+export interface ChatbotMoodleSourceLink {
+  datasource_id: string;
+  course_ids: string[];
 }
 
-export interface UpdateFilesResponse {
-  message: string;
+export interface ChatbotSources {
   chatbot_id: string;
   files_added: {
     id: string;
@@ -103,44 +77,24 @@ export class ChatbotService {
       body
     );
   }
-  createChatbot(chatbot: Partial<ChatbotI>): Observable<ChatbotItem> {
-    return this.http.post<ChatbotItem>(this.baseUrl, chatbot);
+  createChatbot(data: CreateChatbotData): Observable<ChatbotItem> {
+    return this.http.post<ChatbotItem>(this.baseUrl, {
+      name: data.name,
+      description: data.description || null,
+      persona_type: data.chatbotType,
+      custom_persona:
+        data.chatbotType === 'custom' && data.customPersona
+          ? data.customPersona
+          : null,
+      prompt_suggestions: data.promptSuggestions,
+      opening_question: data.openingQuestion,
+      cite_sources: data.citeSources ?? true,
+    });
   }
 
-  createChatbotFromFiles(data: CreateFromFilesData): Observable<ChatbotItem> {
-    const formData = new FormData();
-
-    formData.append('name', data.name);
-
-    if (data.description) {
-      formData.append('description', data.description);
-    }
-
-    formData.append('persona_type', data.chatbotType);
-    if (data.chatbotType === 'custom' && data.customPersona) {
-      formData.append('persona', data.customPersona);
-    }
-    formData.append('cite_sources', String(data.citeSources ?? true));
-
-    if (data.promptSuggestions?.length) {
-      formData.append('prompt_suggestions', JSON.stringify(data.promptSuggestions));
-    }
-
-    data.files.forEach((file) => {
-      formData.append('files', file);
-    });
-
-    if (data.textEntries?.length) {
-      formData.append('text_entries', JSON.stringify(data.textEntries));
-    }
-
-    if (data.forceOcr) {
-      formData.append('force_ocr', 'true');
-    }
-
-    return this.http.post<ChatbotItem>(
-      `${this.baseUrl}/create-from-files`,
-      formData
+  getSources(chatbotId: string): Observable<ChatbotSources> {
+    return this.http.get<ChatbotSources>(
+      `${this.baseUrl}/${chatbotId}/sources`
     );
   }
 
@@ -245,24 +199,6 @@ export class ChatbotService {
   listFiles(chatbotId: string): Observable<ChatbotFilesResponse> {
     return this.http.get<ChatbotFilesResponse>(
       `${this.baseUrl}/${chatbotId}/files`
-    );
-  }
-
-  uploadFiles(chatbotId: string, files: File[]): Observable<ChatbotFile[]> {
-    const formData = new FormData();
-    files.forEach((file) => {
-      formData.append('files', file);
-    });
-
-    return this.http.post<ChatbotFile[]>(
-      `${this.baseUrl}/${chatbotId}/add-files`,
-      formData
-    );
-  }
-
-  deleteFile(chatbotId: string, fileId: string): Observable<void> {
-    return this.http.delete<void>(
-      `${this.baseUrl}/${chatbotId}/files/${fileId}`
     );
   }
 

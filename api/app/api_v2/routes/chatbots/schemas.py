@@ -53,10 +53,13 @@ class ChatRequest(BaseModel):
     debug: bool = False
 
 
-class UpdateMoodleCoursesRequest(BaseModel):
+class ChatbotMoodleSourceLink(BaseModel):
+    datasource_id: UUID = Field(
+        description="A Moodle connection from the user's library"
+    )
     course_ids: list[str] = Field(
-        default_factory=list,
-        description="Complete list of course IDs to be linked (e.g., ['3', '5', '7'])",
+        description="Complete list of course IDs selected on this connection "
+        "(e.g., ['3', '5', '7']). An empty list unlinks the connection."
     )
 
 

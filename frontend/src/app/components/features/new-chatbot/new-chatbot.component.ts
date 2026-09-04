@@ -11,7 +11,6 @@ import { HttpClient } from '@angular/common/http';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BasicInfoStepComponent } from '../steps/basic-info-step/basic-info-step.component';
 import { ChatbotConfigStepComponent } from '../steps/chatbot-config-step/chatbot-config-step.component';
-import { CourseSelectionStepComponent } from '../steps/course-selection-step/course-selection-step.component';
 import { ReviewConfirmStepComponent } from '../steps/review-confirm-step/review-confirm-step.component';
 import { SourceTypeStepComponent } from '../steps/source-type-step/source-type-step.component';
 import { FileUploadStepComponent } from '../steps/file-upload-step/file-upload-step.component';
@@ -19,79 +18,13 @@ import { ChatbotService } from '../../../services/chatbot/chatbot.service';
 import { firstValueFrom } from 'rxjs';
 
 export interface WizardData {
-  sourceType: 'moodle' | 'files';
-
   name: string;
   description: string;
-
-  moodleUrl: string;
-  moodleToken: string;
-  connectionVerified: boolean;
-  courses: MoodleCourse[];
-  selectedCourses: string[];
-
-  uploadedFiles: UploadedFileInfo[];
-  textEntries: WizardTextEntry[];
-  forceOcr: boolean;
 
   chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom';
   customPersona: string;
   promptSuggestions: string[];
   citeSources: boolean;
-
-  contentTypes: {
-    pdf: boolean;
-    presentations: boolean;
-    web: boolean;
-    forums: boolean;
-    scorm: boolean;
-    glossaries: boolean;
-    books: boolean;
-    wiki: boolean;
-  };
-
-  selectedContent: SelectedContent[];
-}
-
-export interface UploadedFileInfo {
-  id: string;
-  file: File;
-  name: string;
-  size: number;
-  type: string;
-  uploadProgress: number;
-  status: 'pending' | 'uploading' | 'completed' | 'error';
-  error?: string;
-}
-
-export interface WizardTextEntry {
-  id: string;
-  title: string;
-  content: string;
-}
-
-export interface MoodleCourse {
-  id: number;
-  fullname: string;
-  name: string;
-  shortname: string;
-  category: string;
-  description?: string;
-  course_url?: string;
-}
-
-export interface SelectedContent {
-  courseId: string;
-  courseName: string;
-  items: ContentItem[];
-}
-
-export interface ContentItem {
-  id: string;
-  name: string;
-  type: string;
-  size?: number;
-  selected: boolean;
 }
 
 interface WizardStep {
@@ -102,6 +35,31 @@ interface WizardStep {
   icon: string;
 }
 
+// Data sources are linked afterwards from the library, in the edit panel.
+const WIZARD_STEPS: WizardStep[] = [
+  {
+    id: 'basicInfo',
+    number: 1,
+    label: 'newChatbot.stepLabels.2',
+    description: 'newChatbot.stepDescriptions.2',
+    icon: 'session-chatbot.svg',
+  },
+  {
+    id: 'configuration',
+    number: 2,
+    label: 'newChatbot.stepLabels.5',
+    description: 'newChatbot.stepDescriptions.5',
+    icon: 'chatbot-persona.svg',
+  },
+  {
+    id: 'review',
+    number: 3,
+    label: 'newChatbot.stepLabels.6',
+    description: 'newChatbot.stepDescriptions.6',
+    icon: 'session-review.svg',
+  },
+];
+
 @Component({
   selector: 'app-new-chatbot',
   templateUrl: './new-chatbot.component.html',
@@ -109,7 +67,6 @@ interface WizardStep {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     BasicInfoStepComponent,
-    CourseSelectionStepComponent,
     ChatbotConfigStepComponent,
     ReviewConfirmStepComponent,
     SourceTypeStepComponent,
@@ -119,7 +76,6 @@ interface WizardStep {
 })
 export class NewChatbotComponent {
   private router = inject(Router);
-  private http = inject(HttpClient);
   private chatbotService = inject(ChatbotService);
   private translate = inject(TranslateService);
 
@@ -128,57 +84,15 @@ export class NewChatbotComponent {
   reviewConfirmed = signal(false);
 
   wizardData = signal<WizardData>({
-    sourceType: 'moodle',
     name: '',
     description: '',
-    moodleUrl: '',
-    moodleToken: '',
-    connectionVerified: false,
-    courses: [],
-    selectedCourses: [],
-    uploadedFiles: [],
-    textEntries: [],
-    forceOcr: false,
     chatbotType: 'assistant',
     customPersona: '',
     promptSuggestions: [],
     citeSources: true,
-    contentTypes: {
-      pdf: true,
-      presentations: true,
-      web: true,
-      forums: false,
-      scorm: false,
-      glossaries: false,
-      books: false,
-      wiki: false,
-    },
-    selectedContent: [],
   });
 
-  private getMoodleSteps(): WizardStep[] {
-    return [
-      {
-        id: 'sourceType',
-        number: 1,
-        label: 'newChatbot.stepLabels.1',
-        description: 'newChatbot.stepDescriptions.1',
-        icon: 'icon-moodle-step-1.svg',
-      },
-      {
-        id: 'basicInfo',
-        number: 2,
-        label: 'newChatbot.stepLabels.2',
-        description: 'newChatbot.stepDescriptions.2',
-        icon: 'icon-moodle-step-2.svg',
-      },
-      {
-        id: 'courseSelection',
-        number: 3,
-        label: 'newChatbot.stepLabels.3',
-        description: 'newChatbot.stepDescriptions.3',
-        icon: 'icon-moodle-step-3.svg',
-      },
+  visibleSteps = computed(() => WIZARD_STEPS);
 
       {
         id: 'additionalFiles',
@@ -252,20 +166,17 @@ export class NewChatbotComponent {
   });
 
   getCurrentStepId = computed(() => {
-    const steps = this.visibleSteps();
-    const step = steps.find((s) => s.number === this.currentStep());
-    return step?.id || 'sourceType';
+    const step = WIZARD_STEPS.find((s) => s.number === this.currentStep());
+    return step?.id || 'basicInfo';
   });
 
   stepTitle = computed(() => {
-    const steps = this.visibleSteps();
-    const step = steps.find((s) => s.number === this.currentStep());
+    const step = WIZARD_STEPS.find((s) => s.number === this.currentStep());
     return step?.label || '';
   });
 
   stepDescription = computed(() => {
-    const steps = this.visibleSteps();
-    const step = steps.find((s) => s.number === this.currentStep());
+    const step = WIZARD_STEPS.find((s) => s.number === this.currentStep());
     return step?.description || '';
   });
 
@@ -274,38 +185,13 @@ export class NewChatbotComponent {
     const data = this.wizardData();
 
     switch (stepId) {
-      case 'sourceType':
-        return !!data.sourceType;
-
       case 'basicInfo':
-        if (data.sourceType === 'moodle') {
-          return (
-            data.name.trim() !== '' &&
-            data.moodleUrl.trim() !== '' &&
-            data.moodleToken.trim() !== '' &&
-            data.connectionVerified
-          );
-        } else {
-          return data.name.trim() !== '';
-        }
-
-      case 'fileUpload': {
-        const hasText = (data.textEntries || []).some(
-          (t) => t.content.trim().length > 0
-        );
-        const hasCompletedFiles =
-          data.uploadedFiles.length > 0 &&
-          data.uploadedFiles.every((f) => f.status === 'completed');
-        return hasText || hasCompletedFiles;
-      }
-
-      case 'courseSelection':
-        return data.selectedCourses.length > 0;
+        return data.name.trim() !== '';
 
       case 'configuration':
         return true;
 
-      case 'additionalFiles':
+      case 'review':
         return true;
 
       case 'review':
@@ -352,9 +238,7 @@ export class NewChatbotComponent {
     this.wizardData.update((data) => ({ ...data, ...partialData }));
   }
 
-  onReviewConfirmedChange(confirmed: boolean): void {
-    this.reviewConfirmed.set(confirmed);
-  }
+
   async submitChatbot(): Promise<void> {
     if (!this.canProceed() || this.isProcessing()) return;
 
@@ -363,9 +247,18 @@ export class NewChatbotComponent {
     try {
       const data = this.wizardData();
 
-      const textEntries = (data.textEntries || [])
-        .filter((t) => t.content.trim().length > 0)
-        .map((t) => ({ title: t.title, content: t.content }));
+      const created = await firstValueFrom(
+        this.chatbotService.createChatbot({
+          name: data.name,
+          description: data.description,
+          chatbotType: data.chatbotType,
+          customPersona:
+            data.chatbotType === 'custom' ? data.customPersona : undefined,
+          promptSuggestions: compactSuggestions(data.promptSuggestions),
+          openingQuestion: compactText(data.openingQuestion),
+          citeSources: data.citeSources,
+        })
+      );
 
       if (data.sourceType === 'files') {
         const completedFiles = data.uploadedFiles

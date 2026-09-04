@@ -464,7 +464,8 @@
         "files": "fichiers",
         "cancel": "Annuler",
         "saving": "Enregistrement...",
-        "saveChanges": "Enregistrer les modifications"
+        "saveChanges": "Enregistrer les modifications",
+        "activities": "activités"
     },
     "contentBrowser": {
         "loadingStructure": "Chargement de la structure...",
@@ -544,7 +545,7 @@
         "titlePlaceholder": "Donnez un titre court à votre texte",
         "contentLabel": "Contenu",
         "contentPlaceholder": "Collez ou saisissez le texte à faire apprendre au chatbot…",
-        "hint": "Ce texte sera traité et indexé comme un fichier téléversé.",
+        "hint": "Ce texte sera traité et indexé comme un fichier envoyé.",
         "cancel": "Annuler",
         "save": "Enregistrer",
         "saving": "Enregistrement…",

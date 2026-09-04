@@ -81,7 +81,7 @@ export class MoodleContentBrowserComponent {
         return {
           name: this.mlang(course.course_name),
           value: `course:${course.course_id}`,
-          icon: '/icons/logo_moodle.svg',
+          icon: '/icons/moodle.svg',
           type: 'course',
           meta: this.mlang(course.category),
           data: { courseId: course.course_id },
@@ -98,7 +98,7 @@ export class MoodleContentBrowserComponent {
       courses.map((course) => ({
         name: this.mlang(course.course_name),
         value: `course:${course.course_id}`,
-        icon: '/icons/logo_moodle.svg',
+        icon: '/icons/moodle.svg',
         type: 'course',
         meta: this.mlang(course.category),
         data: { courseId: course.course_id },

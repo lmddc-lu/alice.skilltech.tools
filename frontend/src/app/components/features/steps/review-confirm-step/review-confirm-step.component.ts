@@ -35,32 +35,9 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
                   >
                 </div>
               </div>
-              @if (data().sourceType === 'moodle') {
-              <div class="review-item">
-                <span class="item-label">{{
-                  'newChatbot.review.moodleUrl' | translate
-                }}</span>
-                <span class="item-value">{{ data().moodleUrl }}</span>
-              </div>
-              <div class="review-item">
-                <span class="item-label">{{
-                  'newChatbot.review.connectionStatus' | translate
-                }}</span>
-                <span class="item-value status-verified">
-                  <img
-                    src="/icons/check-circle.svg"
-                    alt="Verified"
-                    width="16"
-                    height="16"
-                  />
-                  {{ 'newChatbot.review.verified' | translate }}
-                </span>
-              </div>
-              }
             </div>
           </div>
 
-          @if (data().sourceType === 'moodle') {
           <div class="review-section">
             <h4 class="section-title">
               {{ 'newChatbot.review.courseSelection' | translate }}
@@ -81,72 +58,6 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
                 }
               </div>
             </div>
-          </div>
-          }
-
-          @if (reviewItemsTotal() > 0) {
-          <div class="review-section">
-            <h4 class="section-title">
-              @if (data().sourceType === 'moodle') { Additional Files } @else {
-              {{ 'newChatbot.review.uploadedFiles' | translate }}
-              }
-            </h4>
-            <div class="review-items">
-              <div class="review-item">
-                <span class="item-label">{{
-                  'newChatbot.review.totalFiles' | translate
-                }}</span>
-                <span class="item-value"
-                  >{{ reviewItemsTotal() }}
-                  {{ 'newChatbot.review.files' | translate }}</span
-                >
-              </div>
-              <div class="review-item">
-                <span class="item-label">{{
-                  'newChatbot.review.totalSize' | translate
-                }}</span>
-                <span class="item-value">{{
-                  formatSize(uploadedFilesSize())
-                }}</span>
-              </div>
-
-              <div class="file-preview-list">
-                @for (entry of (data().textEntries || []).slice(0, 5); track entry.id) {
-                <div class="file-preview-item">
-                  <img src="/icons/file.svg" alt="Text" width="16" height="16" />
-                  <span class="file-name">
-                    {{ entry.title || ('textEntry.untitled' | translate) }}
-                  </span>
-                  <span class="file-size">{{ entry.content.length }} chars</span>
-                </div>
-                }
-                @for (file of data().uploadedFiles.slice(0, 5); track file.name)
-                {
-                <div class="file-preview-item">
-                  <img
-                    [src]="getFileIcon(file.type)"
-                    alt="File"
-                    width="16"
-                    height="16"
-                  />
-                  <span class="file-name">{{ file.name }}</span>
-                  <span class="file-size">{{ formatSize(file.size) }}</span>
-                </div>
-                } @if (reviewItemsTotal() > 10) {
-                <div class="file-preview-more">
-                  +{{ reviewItemsTotal() - 10 }}
-                  {{ 'newChatbot.review.moreFiles' | translate }}
-                </div>
-                }
-              </div>
-            </div>
-          </div>
-          }
-
-          <div class="review-section">
-            <h4 class="section-title">
-              {{ 'newChatbot.review.configuration' | translate }}
-            </h4>
             <div class="review-items">
               <div class="review-item">
                 <div class="avatar">
@@ -179,47 +90,6 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
               </div>
             </div>
           </div>
-
-          @if (data().sourceType === 'moodle' && data().uploadedFiles.length >
-          0) {
-          <div class="review-section">
-            <h4 class="section-title">Content Summary</h4>
-            <div class="review-items">
-              <div class="content-summary-grid">
-                <div class="summary-card">
-                  <div class="summary-icon moodle">
-                    <img
-                      src="/icons/package.svg"
-                      alt="Moodle"
-                      width="24"
-                      height="24"
-                    />
-                  </div>
-                  <div class="summary-info">
-                    <div class="summary-value">{{ totalSelectedItems() }}</div>
-                    <div class="summary-label">Moodle Content Items</div>
-                  </div>
-                </div>
-                <div class="summary-card">
-                  <div class="summary-icon files">
-                    <img
-                      src="/icons/file.svg"
-                      alt="Files"
-                      width="24"
-                      height="24"
-                    />
-                  </div>
-                  <div class="summary-info">
-                    <div class="summary-value">
-                      {{ data().uploadedFiles.length }}
-                    </div>
-                    <div class="summary-label">Additional Files</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          }
         </div>
 
         @if (!isProcessing()) {
@@ -228,30 +98,10 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
             <img src="/icons/info.svg" alt="Info" width="20" height="20" />
           </div>
           <div class="notice-content">
-            <h5>{{ 'newChatbot.review.processingTitle' | translate }}</h5>
+            <h5>{{ 'newChatbot.review.sourcesNoticeTitle' | translate }}</h5>
             <p>
-              {{ 'newChatbot.review.processingDescription' | translate }}
+              {{ 'newChatbot.review.sourcesNoticeDescription' | translate }}
             </p>
-            <ul>
-              @if (data().sourceType === 'moodle') {
-              <li>{{ 'newChatbot.review.processingStep1' | translate }}</li>
-              <li>{{ 'newChatbot.review.processingStep2' | translate }}</li>
-              @if (data().uploadedFiles.length > 0) {
-              <li>
-                Processing {{ data().uploadedFiles.length }} additional files
-              </li>
-              } } @else {
-              <li>
-                {{ 'newChatbot.review.processingStep1Files' | translate }}
-              </li>
-              <li>
-                {{ 'newChatbot.review.processingStep2Files' | translate }}
-              </li>
-              }
-              <li>
-                {{ 'newChatbot.review.processingStep3Files' | translate }}
-              </li>
-            </ul>
           </div>
         </div>
         } @else {

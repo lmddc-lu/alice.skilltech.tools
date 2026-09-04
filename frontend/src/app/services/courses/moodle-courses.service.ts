@@ -7,19 +7,6 @@ import {
   FileParsedContent,
 } from '../../interfaces/chatbot-i';
 
-export interface UpdateCoursesResponse {
-  message: string;
-  chatbot_id: string;
-  courses_added: string[];
-  courses_removed: string[];
-  total_added: number;
-  total_removed: number;
-  current_courses: string[];
-  total_courses: number;
-  reindexing: boolean;
-  reindex_error?: string;
-}
-
 @Injectable({
   providedIn: 'root',
 })
@@ -30,25 +17,6 @@ export class MoodleCoursesService {
 
     return this.http.get<MoodleCoursesData>(
       `/api/v2/chatbots/${chatbotId}/moodle-courses`
-    );
-  }
-
-  updateCourseSelection(
-    chatbotId: string,
-    selectionKeys: string[]
-  ): Observable<UpdateCoursesResponse> {
-    // Selection key format: "course:course_id".
-    const courseIds = selectionKeys.map((key) => {
-      const parts = key.split(':');
-      return parts[parts.length - 1];
-    });
-
-
-    return this.http.patch<UpdateCoursesResponse>(
-      `/api/v2/chatbots/${chatbotId}/moodle-courses`,
-      {
-        course_ids: courseIds,
-      }
     );
   }
 

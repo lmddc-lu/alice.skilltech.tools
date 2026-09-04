@@ -21,24 +21,6 @@ from .router import router
 logger = logging.getLogger(__name__)
 
 
-# GIFs excluded to avoid animated avatars in chat UI
-_AVATAR_ALLOWED_MIME_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-}
-_AVATAR_MAX_BYTES = 5 * 1024 * 1024
-
-
-def _build_avatar_storage_path(
-    user_email: str, chatbot_id: UUID, stored_filename: str
-) -> str:
-    return (
-        f"{get_user_base_path(user_email)}/chatbots/{chatbot_id}/avatar/"
-        f"{stored_filename}"
-    )
-
-
 @router.post("/chatbots/{chatbot_id}/avatar")
 @limiter.limit("10/minute")
 async def upload_chatbot_avatar(

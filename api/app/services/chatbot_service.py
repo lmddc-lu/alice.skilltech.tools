@@ -142,21 +142,28 @@ class ChatbotService:
                 linked_ids.update(SelectionService.extract_course_ids(selections))
         return linked_ids
 
-    def _parse_prompt_suggestions(self, raw: str | None) -> list[str] | None:
-        if not raw:
-            return None
-        try:
-            parsed = json.loads(raw)
-            if isinstance(parsed, list):
-                return [str(s) for s in parsed]
-        except (json.JSONDecodeError, TypeError):
-            pass
-        return None
-
-    def _parse_datasource_types(self, datasource_types: str | None) -> list[str]:
-        if not datasource_types:
-            return []
-        return [t.strip() for t in datasource_types.split(",") if t.strip()]
+    def _get_datasource_types(self, knowledge_base_id: UUID) -> list[SourceTypeName]:
+        """Kinds of the KB's links that carry a non-empty selection."""
+        types: set[SourceTypeName] = set()
+        for link in self.get_knowledge_base_links(knowledge_base_id):
+            if not SelectionService.parse_selections(link.selection):
+                continue
+            datasource = self.session.get(DataSource, link.datasource_id)
+            if datasource is None:
+                continue
+            try:
+                types.add(SourceTypeName(SourceType(datasource.source_type).name))
+            except ValueError:
+                # a datasource of a source type this build no longer knows
+                # can still be linked; it has no name to report
+                logger.warning(
+                    "Skipping unknown datasource source_type",
+                    extra={
+                        "datasource_id": str(datasource.id),
+                        "source_type": datasource.source_type,
+                    },
+                )
+        return sorted(types)
 
     def _build_file_infos(self, selections: list[str]) -> list[dict[str, Any]]:
         files = []

@@ -1,27 +1,23 @@
-"""Moodle-specific chatbot endpoints: course selection and content lookup."""
+"""Moodle-specific chatbot read endpoints: linked courses and content lookup.
+
+Course selection is managed via ``PUT /chatbots/{id}/sources``.
+"""
 
 import logging
 from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, Query
-from sqlmodel import select
 
-from app.api_v2.deps import ChatbotServiceDep, MoodleServiceDep, SessionDep, UserDep
-from app.models.enums import SourceType
+from app.api_v2.deps import ChatbotServiceDep, UserDep
 from app.models.schemas import (
     ChatbotMoodleCoursesResponse,
     MoodleCourseStructureResponse,
 )
-from app.models.tables import DataSource, KnowledgeBaseDatasourceLink
-from app.repositories.chatbot import ChatbotRepository
 from app.services.access_service import AccessService
-from app.services.indexing_service import IndexingService
 from app.services.rag_service import get_file_parsed_content
-from app.services.selection_service import SelectionService
 
 from .router import router
-from .schemas import UpdateMoodleCoursesRequest
 
 logger = logging.getLogger(__name__)
 
@@ -31,15 +27,13 @@ def get_chatbot_moodle_courses(
     chatbot_id: str,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
-    moodle_service: MoodleServiceDep,
 ) -> ChatbotMoodleCoursesResponse:
-    """Get Moodle courses linked to the chatbot, separated into linked and available."""
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid chatbot ID format")
+    """Get Moodle courses linked to the chatbot, separated into linked and available.
 
-    chatbot = chatbot_service.get_chatbot(chatbot_uuid)
+    Served from the synced course metadata; refreshing from Moodle is done via
+    ``POST /library/moodle/{id}/courses/refresh`` on the owning connection.
+    """
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -63,132 +57,9 @@ def get_chatbot_moodle_courses(
             message="No Moodle datasources linked to this chatbot",
         )
 
-    logger.info(f"Refreshing Moodle courses for chatbot {chatbot_id}")
-    for datasource_id in moodle_datasource_ids:
-        try:
-            moodle_service.refresh_datasource_courses(
-                chatbot_service.session, datasource_id
-            )
-        except Exception as e:
-            logger.error(f"Failed to refresh datasource {datasource_id}: {e}")
-
     return chatbot_service.build_moodle_courses_response(
         chatbot, moodle_datasource_ids, linked_course_ids
     )
-
-
-@router.patch("/chatbots/{chatbot_id}/moodle-courses")
-async def update_chatbot_moodle_courses(
-    chatbot_id: str,
-    request: UpdateMoodleCoursesRequest,
-    session: SessionDep,
-    user: UserDep,
-) -> dict[str, Any]:
-    """Update Moodle courses for a chatbot's knowledge base."""
-    chatbot_repo = ChatbotRepository(session)
-    indexing_service = IndexingService(router.broker)
-
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid chatbot ID format")
-
-    chatbot = chatbot_repo.get(chatbot_uuid)
-    if not chatbot:
-        raise HTTPException(status_code=404, detail="Chatbot not found")
-
-    AccessService.verify_ownership(chatbot, user)
-
-    kb_links = list(
-        session.exec(
-            select(KnowledgeBaseDatasourceLink).where(
-                KnowledgeBaseDatasourceLink.knowledge_base_id
-                == chatbot.knowledge_base_id
-            )
-        ).all()
-    )
-
-    if not kb_links:
-        raise HTTPException(
-            status_code=404, detail="No datasources found for this chatbot"
-        )
-
-    courses_added = []
-    courses_removed = []
-    moodle_datasource_found = False
-
-    new_course_selections = set(
-        SelectionService.build_course_selections(request.course_ids)
-    )
-
-    for link in kb_links:
-        datasource = session.get(DataSource, link.datasource_id)
-        if not datasource or datasource.source_type != SourceType.MOODLE:
-            continue
-
-        moodle_datasource_found = True
-
-        selections = SelectionService.parse_selections(link.selection)
-        current_course_selections = set(
-            SelectionService.filter_course_selections(selections)
-        )
-
-        to_add = new_course_selections - current_course_selections
-        to_remove = current_course_selections - new_course_selections
-
-        courses_added = SelectionService.extract_course_ids(list(to_add))
-        courses_removed = SelectionService.extract_course_ids(list(to_remove))
-
-        if courses_added:
-            logger.info(f"Adding courses to chatbot {chatbot_id}: {courses_added}")
-        if courses_removed:
-            logger.info(
-                f"Removing courses from chatbot {chatbot_id}: {courses_removed}"
-            )
-
-        non_course_selections = SelectionService.filter_non_course_selections(
-            selections
-        )
-        updated_selections = non_course_selections + list(new_course_selections)
-
-        link.selection = SelectionService.serialize_selections(updated_selections)
-        session.commit()
-
-    if not moodle_datasource_found:
-        raise HTTPException(
-            status_code=404, detail="No Moodle datasources found for this chatbot"
-        )
-
-    response = {
-        "message": "Moodle course selection updated successfully",
-        "chatbot_id": str(chatbot.id),
-        "courses_added": courses_added,
-        "courses_removed": courses_removed,
-        "total_added": len(courses_added),
-        "total_removed": len(courses_removed),
-        "current_courses": request.course_ids,
-        "total_courses": len(request.course_ids),
-        "reindexing": False,
-    }
-
-    if courses_added or courses_removed:
-        # incremental: added courses are ingested; removed courses' files
-        # are deleted from the index by the worker's orphan cleanup
-        success, error = await indexing_service.trigger_reindex_safe(
-            session=session,
-            knowledge_base_id=chatbot.knowledge_base_id,
-            user=user,
-            force=False,
-        )
-        response["reindexing"] = success
-        if success:
-            response["message"] = (
-                "Moodle course selection updated and re-indexing started"
-            )
-        if error:
-            response["reindex_error"] = error
-
-    return response
 
 
 @router.get("/chatbots/{chatbot_id}/moodle-courses/{course_id}/structure")

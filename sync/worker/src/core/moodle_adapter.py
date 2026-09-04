@@ -27,7 +27,7 @@ from core.moodle_export_client import (
 )
 from core.source_adapter import SourceAdapter
 from core.source_types import SourceType
-from core.storage_paths import get_datasource_path
+from core.storage_paths import get_connection_path
 from core.url_validation import UrlValidationError
 from storage.minio_client import StorageListingError, object_etag
 
@@ -288,7 +288,7 @@ class MoodleSourceAdapter(SourceAdapter):
         moodle_domain = message.get("moodle_domain")
         moodle_token = message.get("moodle_token")
         datasource_id = message["datasource_id"]
-        owner_email = message["owner_email"]
+        owner_id = message["owner_id"]
         allow_private = message.get("owner_role") == "admin"
 
         if not moodle_domain or not moodle_token:
@@ -296,7 +296,7 @@ class MoodleSourceAdapter(SourceAdapter):
 
         logger.info(f"Starting Moodle content sync for domain: {moodle_domain}")
         logger.info(
-            f"Owner email: {owner_email}, Selections to process: {len(selected_files)}"
+            f"Owner id: {owner_id}, Selections to process: {len(selected_files)}"
         )
 
         self.test_connection(
@@ -427,7 +427,7 @@ class MoodleSourceAdapter(SourceAdapter):
         course: dict,
         temp_dir: Path,
         datasource_id: str,
-        owner_email: str,
+        owner_id: str,
         moodle_domain: str,
     ) -> list[dict]:
         """Extract section/activity text content as HTML files.
@@ -590,7 +590,7 @@ class MoodleSourceAdapter(SourceAdapter):
         course_id: str,
         temp_dir: Path,
         datasource_id: str,
-        owner_email: str,
+        owner_id: str,
         moodle_domain: str,
     ) -> tuple[int, list[dict]]:
         """Download all files from a course and upload the manifest.
@@ -615,7 +615,7 @@ class MoodleSourceAdapter(SourceAdapter):
             # manifest maps S3 filenames to metadata (source_url, display name)
             # for both attached files and extracted text content
             domain_clean = _clean_moodle_domain(moodle_domain)
-            base_path = get_datasource_path(owner_email, datasource_id)
+            base_path = get_connection_path(owner_id, datasource_id)
             course_path = f"{base_path}/moodle/{domain_clean}/course_{course_id}"
             # snapshot the existing manifest before it's overwritten so we can
             # recover the stable file_id of any object we prune (used for
@@ -699,7 +699,7 @@ class MoodleSourceAdapter(SourceAdapter):
                 course,
                 temp_dir,
                 datasource_id,
-                owner_email,
+                owner_id,
                 moodle_domain,
             )
 
@@ -838,7 +838,7 @@ class MoodleSourceAdapter(SourceAdapter):
 
     def _course_file_storage_path(
         self,
-        owner_email: str,
+        owner_id: str,
         datasource_id: str,
         moodle_domain: str,
         course_id: str,
@@ -848,7 +848,7 @@ class MoodleSourceAdapter(SourceAdapter):
         filename: str,
     ) -> str:
         domain_clean = _clean_moodle_domain(moodle_domain)
-        base_path = get_datasource_path(owner_email, datasource_id)
+        base_path = get_connection_path(owner_id, datasource_id)
         return (
             f"{base_path}/moodle/{domain_clean}/course_{course_id}/"
             f"section_{section_num}/activity_{activity_id}/"
@@ -875,7 +875,7 @@ class MoodleSourceAdapter(SourceAdapter):
     def ensure_content(
         self,
         datasource: dict,
-        owner_email: str,
+        owner_id: str,
         selected_files: list[str],
         force: bool,
     ) -> tuple[int, list[dict]]:
@@ -944,8 +944,8 @@ class MoodleSourceAdapter(SourceAdapter):
         self,
         client: MoodleExportClient,
         datasource_id: str,
-        owner_email: str,
-        course_selection: str,
+        owner_id: str,
+        course_id: str,
         moodle_domain: str,
         force: bool,
     ) -> list[str]:
@@ -981,7 +981,7 @@ class MoodleSourceAdapter(SourceAdapter):
                 return []
 
             domain_clean = _clean_moodle_domain(moodle_domain)
-            base_path = get_datasource_path(owner_email, datasource_id)
+            base_path = get_connection_path(owner_id, datasource_id)
             course_path = f"{base_path}/moodle/{domain_clean}/course_{course_id}"
             manifest = self._load_text_content_manifest(course_path)
 
@@ -1008,7 +1008,7 @@ class MoodleSourceAdapter(SourceAdapter):
                     course,
                     Path(text_temp_dir),
                     datasource_id,
-                    owner_email,
+                    owner_id,
                     moodle_domain,
                 )
                 for item in text_items:
@@ -1060,7 +1060,7 @@ class MoodleSourceAdapter(SourceAdapter):
             logger.warning(f"Error checking course {course_id}, will re-download: {e}")
             return [course_selection]
 
-    def collect_files(self, datasource: dict, owner_email: str) -> list[dict]:
+    def collect_files(self, datasource: dict, owner_id: str) -> list[dict]:
         """Enumerate files for ingestion under this Moodle datasource.
 
         Always returns path/filename/mime_type; adds source_url/file_id
@@ -1068,7 +1068,7 @@ class MoodleSourceAdapter(SourceAdapter):
         """
         selected_files = datasource.get("selected_files", [])
         datasource_id = datasource.get("datasource_id")
-        ds_owner_email = datasource.get("owner_email", owner_email)
+        ds_owner_id = datasource.get("owner_id", owner_id)
 
         if not selected_files:
             logger.warning(f"No selected files for datasource {datasource_id}")

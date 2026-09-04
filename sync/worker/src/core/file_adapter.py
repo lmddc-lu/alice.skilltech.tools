@@ -29,7 +29,7 @@ class FileSourceAdapter(SourceAdapter):
     def ensure_content(
         self,
         datasource: dict,
-        owner_email: str,
+        owner_id: str,
         selected_files: list,
         force: bool,
     ) -> tuple[int, list[str]]:
@@ -59,7 +59,7 @@ class FileSourceAdapter(SourceAdapter):
         )
         return 0, []
 
-    def collect_files(self, datasource: dict, owner_email: str) -> list[dict]:
+    def collect_files(self, datasource: dict, owner_id: str) -> list[dict]:
         """Turn the selection list into ingestion entries.
 
         Accepts dict entries (file_id / filename / mime_type) or plain string
