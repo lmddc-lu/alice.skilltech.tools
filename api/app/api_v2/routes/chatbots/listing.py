@@ -11,6 +11,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
+from sqlmodel import Session, col, select
 
 from app.api_v2.deps import (
     ChatbotServiceDep,
@@ -25,12 +26,53 @@ from app.models.schemas import (
     DetailedChatbotResponse,
     PublicChatbotResponse,
 )
+from app.models.tables import DataSource, KnowledgeBaseDatasourceLink
 from app.repositories.chatbot import ChatbotRepository
 from app.repositories.knowledge_base import KnowledgeBaseRepository
 from app.services.access_service import AccessService
 
 from .router import router
 from .schemas import ChatbotAccessRequest
+
+
+class _SourceCounts:
+    """Sources linked to a knowledge base, counted by kind."""
+
+    def __init__(self) -> None:
+        self.files = 0
+        self.courses = 0
+        self.urls = 0
+
+
+def _source_counts(
+    session: Session, knowledge_base_ids: list[UUID]
+) -> dict[UUID, _SourceCounts]:
+    """Files, Moodle courses and web pages linked to each knowledge base, in one query."""
+    rows = session.exec(
+        select(
+            KnowledgeBaseDatasourceLink.knowledge_base_id,
+            DataSource.source_type,
+            KnowledgeBaseDatasourceLink.selection,
+        )
+        .join(
+            DataSource,
+            col(DataSource.id) == KnowledgeBaseDatasourceLink.datasource_id,
+        )
+        .where(
+            col(KnowledgeBaseDatasourceLink.knowledge_base_id).in_(knowledge_base_ids),
+        )
+    ).all()
+    counts: dict[UUID, _SourceCounts] = {}
+    for knowledge_base_id, source_type, selection in rows:
+        selections = SelectionService.parse_selections(selection)
+        entry = counts.setdefault(knowledge_base_id, _SourceCounts())
+        if source_type == SourceType.FILE:
+            entry.files += len(SelectionService.extract_file_ids(selections))
+        elif source_type == SourceType.MOODLE:
+            entry.courses += len(SelectionService.extract_course_ids(selections))
+        elif source_type == SourceType.URL:
+            entry.urls += len(SelectionService.extract_url_ids(selections))
+    return counts
 
 
 @router.get("/chatbots")

@@ -1,0 +1,88 @@
+@let current = entry();
+<!-- line 1: address (projected) · state · page count, details in the tooltip -->
+<span class="fetch-line">
+  <span class="fetch-url"><ng-content /></span>
+  <span class="fetch-sep" aria-hidden="true">·</span>
+  <span [class]="'fetch-status status-' + current.fetch_status">
+    <span class="status-dot" aria-hidden="true"></span>
+    @switch (current.fetch_status) {
+      @case ('fetching') {
+        {{ 'library.urlStatus.fetching' | translate }}
+      }
+      @case ('pending') {
+        {{ 'library.urlStatus.pending' | translate }}
+      }
+      @case ('ready') {
+        {{ 'library.urlStatus.readyShort' | translate }}
+      }
+      @case ('failed') {
+        <span [title]="current.failure_detail ?? ''">
+          {{ 'library.urlFailure.' + (current.failure_reason ?? 'fetch_failed') | translate }}
+        </span>
+      }
+    }
+  </span>
+  <!-- a single page says nothing the address doesn't already -->
+  @if (current.pages.length > 1) {
+  <span class="fetch-sep" aria-hidden="true">·</span>
+  <span
+    class="fetch-pages"
+    [title]="(current.crawl_depth > 0 ? 'library.urlStatus.pagesDetailCrawl' : 'library.urlStatus.pagesDetail') | translate: {
+      usable: usablePages().length,
+      chars: kiloChars(),
+      depth: current.crawl_depth,
+      max: current.max_pages
+    }"
+  >{{ 'library.urlStatus.pageCount' | pluralKey: current.pages.length | translate: { count: current.pages.length } }}</span>
+  }
+</span>
+
+<!-- line 2: when it was refreshed and changed -->
+<span class="fetch-line secondary">
+  @if (current.fetch_status === 'failed' && current.pages.length > 0) {
+  <span>{{ 'library.urlStatus.previousKeptShort' | translate }}</span>
+  }
+  @if (current.last_fetched_at; as fetched) {
+  <span
+    class="fetch-date"
+    [title]="fetched | localizedDate: ('chatbots.lastUpdatedShortFormat' | translate)"
+  >
+    <span class="clock-icon" aria-hidden="true"></span>
+    @if (fetched | relativeTime: now(); as ago) {
+    {{ 'library.urlStatus.refreshedRelative' | translate: { time: ago } }}
+    } @else {
+    {{ 'library.urlStatus.refreshedOn' | translate: {
+      time: (fetched | localizedDate: ('chatbots.lastUpdatedShortFormat' | translate))
+    } }}
+    }
+  </span>
+  }
+  @if (showChanged() && current.last_changed_at; as changed) {
+  <span [title]="changed | localizedDate: ('chatbots.lastUpdatedShortFormat' | translate)">
+    @if (changed | relativeTime: now(); as ago) {
+    {{ 'library.urlStatus.changedRelative' | translate: { time: ago } }}
+    } @else {
+    {{ 'library.urlStatus.changedAt' | translate: {
+      time: (changed | localizedDate: ('chatbots.lastUpdatedShortFormat' | translate))
+    } }}
+    }
+  </span>
+  }
+</span>
+
+<!-- line 3: unusable pages, then the pages link (projected) -->
+<span class="fetch-line actions">
+  @if (current.fetch_status === 'ready' && failedPages().length > 0) {
+  <span class="fetch-warning">
+    <span class="warning-mask-icon" aria-hidden="true"></span>
+    {{ 'library.urlStatus.unusablePages' | pluralKey: failedPages().length | translate: { count: failedPages().length } }}
+  </span>
+  }
+  <ng-content select="[fetchAction]" />
+</span>
+
+@if (current.fetch_status === 'failed') {
+<span class="fetch-hint">
+  {{ 'library.urlFailureHint.' + (current.failure_reason ?? 'fetch_failed') | translate }}
+</span>
+}

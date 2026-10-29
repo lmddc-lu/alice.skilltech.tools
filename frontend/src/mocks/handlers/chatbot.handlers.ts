@@ -22,29 +22,16 @@ function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
 }
 
-function fileFromUpload(file: File, pending = true): ChatbotFile {
+// a library file freshly linked to a chatbot, waiting for ingestion
+function fileFromLibrary(file: LibraryFile): ChatbotFile {
   return {
-    id: uid('file'),
-    filename: file.name,
+    id: file.id,
+    filename: file.filename,
     size: file.size,
-    mime_type: file.type || 'application/octet-stream',
-    upload_date: new Date().toISOString(),
-    status: pending ? 'processing' : 'uploaded',
-    ingestion_state: pending ? ('pending' as JobFileState) : ('ingested' as JobFileState),
-    ingestion_error: null,
-    ingestion_error_code: null,
-  };
-}
-
-function fileFromTextEntry(title: string): ChatbotFile {
-  return {
-    id: uid('file-text'),
-    filename: title,
-    size: 1024,
-    mime_type: 'text/plain',
-    upload_date: new Date().toISOString(),
+    mime_type: file.mime_type,
+    upload_date: file.upload_date,
     status: 'uploaded',
-    is_free_text: true,
+    is_free_text: file.is_free_text,
     ingestion_state: 'pending' as JobFileState,
     ingestion_error: null,
     ingestion_error_code: null,
@@ -169,7 +156,18 @@ async function buildStateFromFormData(
 
 export const chatbotHandlers = [
   http.get(base, () => {
-    const items = mockStore.listChatbots().map(toChatbotI);
+    // the mock keeps one shared source selection for every chatbot
+    const counts = {
+      files: chatbotSourcesState.file_ids.length,
+      courses: chatbotSourcesState.moodle.reduce(
+        (sum, link) => sum + link.course_ids.length,
+        0
+      ),
+      urls: chatbotSourcesState.url_ids.length,
+    };
+    const items = mockStore
+      .listChatbots()
+      .map((item) => toChatbotI(item, counts));
     return HttpResponse.json(items);
   }),
 

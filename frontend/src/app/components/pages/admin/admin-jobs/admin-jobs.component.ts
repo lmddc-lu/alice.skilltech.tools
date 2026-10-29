@@ -6,6 +6,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { LocalizedDatePipe } from '../../../../core/localized-date.pipe';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -131,7 +132,7 @@ import {
                   {{ job.status }}
                 </span>
               </td>
-              <td>{{ job.created_at | date : 'short' }}</td>
+              <td>{{ job.created_at | localizedDate : 'short' }}</td>
               <td>{{ formatDuration(job.duration_seconds) }}</td>
               <td>
                 @if (job.progress) {

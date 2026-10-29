@@ -68,7 +68,7 @@ interface ChatMessage {
       [class.compact]="compact()"
       [style.--primary-color]="accentColor() || null"
     >
-      @if (!compact()) {
+      <!-- also in the editor preview (compact), so the owner sees the logo -->
       <div class="chat-header">
         <img
           [src]="effectiveHeaderLogoUrl()"
@@ -90,8 +90,8 @@ interface ChatMessage {
           <img src="/icons/trash.svg" alt="" width="18" height="18" />
         </button>
         <app-language-selector></app-language-selector>
+        }
       </div>
-      }
 
       <div class="chat-messages" #messagesContainer>
         @if (messages().length === 0) {
@@ -289,12 +289,7 @@ interface ChatMessage {
             type="button"
             aria-label="Send message"
           >
-            <img
-              src="/icons/arrow-right.svg"
-              alt="Send"
-              width="20"
-              height="20"
-            />
+            <span class="send-icon" aria-hidden="true"></span>
           </button>
         </div>
       </div>
@@ -438,6 +433,8 @@ export class ChatInterfaceComponent {
     this.currentAssistantMessageId = null;
     this.piiFiltered.set(false);
     this.piiWarningDismissed.set(false);
+    // the preview keeps no history: leave the public chat's saved one alone
+    if (this.compact()) return;
     try {
       localStorage.removeItem(this.storageKey(this.chatbotId()));
     } catch (err) {
@@ -453,7 +450,7 @@ export class ChatInterfaceComponent {
   promptSuggestions = input<string[]>([]);
   // Falls back to the persona's bundled avatar when null/undefined.
   avatarUrl = input<string | null>(null);
-  // Instance-admin branding. Null values fall back to the default look.
+  // Owner-set branding. Null values fall back to the default look.
   accentColor = input<string | null>(null);
   headerLogoUrl = input<string | null>(null);
   // When false, conversation is in-memory only and wiped on reload.
@@ -465,23 +462,8 @@ export class ChatInterfaceComponent {
   // preview window enables it; the backend still verifies owner/admin rights.
   showDebugChunks = input<boolean>(false);
 
-  private personaAvatarUrl = computed(() => {
-    switch (this.personaType()) {
-      case 'assistant':
-        return '/icons/avatar3.png';
-      case 'teacher':
-        return '/icons/avatar1.png';
-      case 'studycompanion':
-        return '/icons/avatar2.png';
-      case 'custom':
-        return '/icons/avatar4.png';
-      default:
-        return '/icons/avatar3.png';
-    }
-  });
-
   effectiveAvatarUrl = computed(
-    () => this.avatarUrl() ?? this.personaAvatarUrl(),
+    () => this.avatarUrl() ?? personaAvatarUrl(this.personaType()),
   );
 
   // Falls back to the default product logo when no custom header logo is set.

@@ -38,6 +38,15 @@ class UrlValidationError(ValueError):
     """Raised when a URL fails SSRF validation."""
 
 
+class UnresolvableHostError(UrlValidationError):
+    """The hostname does not resolve (no such domain, or DNS unavailable)."""
+
+
+class PrivateAddressError(UrlValidationError):
+    """The URL is a literal IP or resolves to a private/reserved address
+    that is not allowed."""
+
+
 @dataclass(frozen=True)
 class ValidatedUrl:
     """Pass to make_pinned_session to lock the TCP connect to the validated IP."""
@@ -140,11 +149,11 @@ def validate_moodle_url(
                 is_literal_ip=True,
             )
         if not allow_private_networks:
-            raise UrlValidationError(
+            raise PrivateAddressError(
                 f"URL uses a literal IP ({literal_ip}). Reaching internal "
                 "networks requires admin privileges."
             )
-        raise UrlValidationError(
+        raise PrivateAddressError(
             f"URL uses a literal IP ({literal_ip}) which is not in any "
             "MOODLE_ALLOWED_NETWORKS entry. Set MOODLE_ALLOWED_NETWORKS "
             "to a comma-separated CIDR list to opt in."
@@ -155,10 +164,10 @@ def validate_moodle_url(
             hostname, port, socket.AF_UNSPEC, socket.SOCK_STREAM
         )
     except socket.gaierror as e:
-        raise UrlValidationError(f"Cannot resolve hostname: {hostname} ({e})")
+        raise UnresolvableHostError(f"Cannot resolve hostname: {hostname} ({e})")
 
     if not resolved:
-        raise UrlValidationError(f"Cannot resolve hostname: {hostname}")
+        raise UnresolvableHostError(f"Cannot resolve hostname: {hostname}")
 
     # validate every answer, not just the pinned one. mixed public/private
     # answers must be rejected unless the hostname is allowlisted.
@@ -170,11 +179,11 @@ def validate_moodle_url(
         ip_in_networks = any(ip in net for net in networks)
         if _is_blocked_ip(ip) and not (hostname_allowed or ip_in_networks):
             if not allow_private_networks:
-                raise UrlValidationError(
+                raise PrivateAddressError(
                     f"URL resolves to a private/reserved IP ({ip}). "
                     "Reaching internal networks requires admin privileges."
                 )
-            raise UrlValidationError(
+            raise PrivateAddressError(
                 f"URL resolves to a private/reserved IP ({ip}). "
                 "If this is intentional, add the hostname to "
                 "MOODLE_ALLOWED_DOMAINS or the IP's network to "

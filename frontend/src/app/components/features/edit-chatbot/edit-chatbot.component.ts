@@ -1,7 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -9,7 +13,7 @@ import {
 } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChatbotItem, ChatbotFile, ChatbotPersonaType, ChatbotStatus, JobFile, JobPhase, JobProgress, MoodleCourseInfo } from '../../../interfaces/chatbot-i';
 import { ChatbotService } from '../../../services/chatbot/chatbot.service';
@@ -22,6 +26,12 @@ import { QrCodeModalComponent } from '../../shared/components/qr-code-modal/qr-c
 import { MoodleContentBrowserComponent } from '../../shared/components/moodle-content-browser/moodle-content-browser.component';
 import { FileContentBrowserComponent } from '../../shared/components/file-content-browser/file-content-browser.component';
 import { ChatbotSettingsComponent } from './chatbot-settings/chatbot-settings.component';
+import { ContentSourcesComponent } from './content-sources/content-sources.component';
+import {
+  PendingReindex,
+  ReindexConfirmDialogComponent,
+} from '../../shared/components/reindex-confirm-dialog/reindex-confirm-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { MlangPipe } from '../../../core/mlang.pipe';
 
 interface PersonaCard {
@@ -30,18 +40,6 @@ interface PersonaCard {
   descriptionKey: string;
   avatar: string;
 }
-
-const AVATAR_ACCEPTED_MIME = ['image/png', 'image/jpeg', 'image/webp'];
-const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
-
-const HEADER_LOGO_ACCEPTED_MIME = [
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-  'image/svg+xml',
-];
-const HEADER_LOGO_MAX_BYTES = 5 * 1024 * 1024;
-const DEFAULT_ACCENT_COLOR = '#ffbc15';
 
 @Component({
   selector: 'app-edit-chatbot',
@@ -55,6 +53,8 @@ const DEFAULT_ACCENT_COLOR = '#ffbc15';
     MoodleContentBrowserComponent,
     FileContentBrowserComponent,
     ChatbotSettingsComponent,
+    ReindexConfirmDialogComponent,
+    ConfirmDialogComponent,
     MlangPipe,
 ],
   templateUrl: './edit-chatbot.component.html',
@@ -63,14 +63,42 @@ const DEFAULT_ACCENT_COLOR = '#ffbc15';
 })
 export class EditChatbotComponent implements OnInit {
   private route = inject(ActivatedRoute);
+  private injector = inject(Injector);
+  private customPersonaInput =
+    viewChild<ElementRef<HTMLTextAreaElement>>('customPersonaInput');
+  // The sticky header grows with the sync progress block: its height places
+  // the side menu and the section scroll offset below it.
+  private editHeader = viewChild<ElementRef<HTMLElement>>('editHeader');
+  editHeaderHeight = signal(0);
+  private destroyRef = inject(DestroyRef);
+  private clearSavedTimer = this.destroyRef.onDestroy(() =>
+    clearTimeout(this.justSavedTimer)
+  );
+
+  // Left-hand table of contents: one entry per section, in page order.
+  readonly tocSections = [
+    { id: 'section-basic', label: 'editChatbot.basicInformation', icon: 'info' },
+    { id: 'section-appearance', label: 'editChatbot.appearance', icon: 'palette' },
+    { id: 'content-sources', label: 'editChatbot.contentSources', icon: 'book-open' },
+    { id: 'section-settings', label: 'editChatbot.settings', icon: 'settings' },
+  ];
+  // The section shown with the side menu (wide screen, no preview): one at a
+  // time, picked in the menu. Without the menu every section shows.
+  openSection = signal(this.tocSections[0].id);
+  // red dot on "Content sources" in the menu, so an error isn't missed
+  sourcesNeedAttention = computed(
+    () => this.hasFailedFiles() || !!this.syncErrorKey()
+  );
+
+  // field whose save just succeeded: shows a short "Saved" confirmation
+  justSaved = signal<
+    'name' | 'description' | 'persona' | 'openingQuestion' | 'suggestions' | null
+  >(null);
+  private justSavedTimer?: ReturnType<typeof setTimeout>;
   private router = inject(Router);
   private chatbotService = inject(ChatbotService);
-  private authService = inject(AuthService);
   private moodleService = inject(MoodleCoursesService);
   private translate = inject(TranslateService);
-
-  // Branding controls are reserved for instance admins.
-  readonly isAdmin = this.authService.isAdmin;
 
   private static readonly POLL_INTERVAL_MS = 3000;
 
@@ -151,6 +179,8 @@ export class EditChatbotComponent implements OnInit {
 
   isSynchronising = signal(false);
   isCancelling = signal(false);
+  // update of the chatbot waiting for the user to confirm it
+  pendingReindex = signal<PendingReindex | null>(null);
   isDeleting = signal(false);
   // Recoverable sync/delete errors. The page-level `error` signal is fatal
   // (hides the UI), so inline these instead.
@@ -221,25 +251,25 @@ export class EditChatbotComponent implements OnInit {
       id: 'assistant',
       titleKey: 'editChatbot.personaAssistant',
       descriptionKey: 'editChatbot.personaAssistantDescription',
-      avatar: '/icons/avatar3.png',
+      avatar: personaAvatarUrl('assistant'),
     },
     {
       id: 'teacher',
       titleKey: 'editChatbot.personaTeacher',
       descriptionKey: 'editChatbot.personaTeacherDescription',
-      avatar: '/icons/avatar1.png',
+      avatar: personaAvatarUrl('teacher'),
     },
     {
       id: 'studycompanion',
       titleKey: 'editChatbot.personaStudyCompanion',
       descriptionKey: 'editChatbot.personaStudyCompanionDescription',
-      avatar: '/icons/avatar2.png',
+      avatar: personaAvatarUrl('studycompanion'),
     },
     {
       id: 'custom',
       titleKey: 'editChatbot.personaCustom',
       descriptionKey: 'editChatbot.personaCustomDescription',
-      avatar: '/icons/avatar4.png',
+      avatar: personaAvatarUrl('custom'),
     },
   ]);
 
@@ -314,6 +344,12 @@ export class EditChatbotComponent implements OnInit {
       next: (chatbot) => {
         this.chatbot.set(chatbot);
         this.initializeEditValues(chatbot);
+        if (this.route.snapshot.fragment === 'sources') {
+          this.openSection.set('content-sources');
+          afterNextRender(() => this.revealContentSources(), {
+            injector: this.injector,
+          });
+        }
         this.loading.set(false);
         if (chatbot.status === ChatbotStatus.PROCESSING) {
           // Polling fires every 3s via the constructor effect; kick one
@@ -329,6 +365,41 @@ export class EditChatbotComponent implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  // Side menu click: shows that section, from its top.
+  selectSection(event: Event, id: string): void {
+    event.preventDefault();
+    this.openSection.set(id);
+    // every section starts at the same place under the header: back to the
+    // top of the panel (scrolling to the section would push a long one, like
+    // Settings, further down than the others)
+    afterNextRender(
+      () => document.querySelector('.edit-panel')?.scrollTo({ top: 0 }),
+      { injector: this.injector }
+    );
+  }
+
+  // Reached from a chatbot card's file count: scroll to the content sources
+  // and flash them once.
+  private revealContentSources(): void {
+    const section = document.getElementById('content-sources');
+    if (!section) return;
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    section.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    section.classList.add('section-highlight');
+    // other animations inside the section bubble up too; wait for ours
+    const onEnd = (event: AnimationEvent) => {
+      if (event.animationName !== 'section-highlight') return;
+      section.classList.remove('section-highlight');
+      section.removeEventListener('animationend', onEnd);
+    };
+    section.addEventListener('animationend', onEnd);
   }
 
   private loadFiles(chatbotId: string): void {
@@ -385,6 +456,13 @@ export class EditChatbotComponent implements OnInit {
     this.editNameValue.set(this.chatbot()?.name || '');
   }
 
+  // Shows the "Saved" confirmation next to a field for two seconds.
+  private flashSaved(field: NonNullable<ReturnType<typeof this.justSaved>>): void {
+    clearTimeout(this.justSavedTimer);
+    this.justSaved.set(field);
+    this.justSavedTimer = setTimeout(() => this.justSaved.set(null), 2000);
+  }
+
   saveName(): void {
     const newName = this.editNameValue().trim();
     const chatbot = this.chatbot();
@@ -396,6 +474,7 @@ export class EditChatbotComponent implements OnInit {
           next: (updatedChatbot) => {
             this.chatbot.set(updatedChatbot);
             this.isEditingName.set(false);
+            this.flashSaved('name');
           },
           error: (err) => {
             console.error('Error updating name:', err);
@@ -425,6 +504,7 @@ export class EditChatbotComponent implements OnInit {
           next: (updatedChatbot) => {
             this.chatbot.set(updatedChatbot);
             this.isEditingDescription.set(false);
+            this.flashSaved('description');
           },
           error: (err) => {
             console.error('Error updating description:', err);
@@ -440,6 +520,24 @@ export class EditChatbotComponent implements OnInit {
 
   selectPersonaCard(cardId: ChatbotPersonaType): void {
     this.selectedPersonaCard.set(cardId);
+    if (cardId !== 'custom') {
+      // a preset has nothing more to fill in: save it right away, dropping
+      // any unsaved edit of the custom prompt (the stored one is kept)
+      this.editPersonaValue.set(this.originalPersona());
+      if (cardId !== this.originalPersonaCardId()) this.savePersona();
+      return;
+    }
+    // the textarea only renders once "custom" is selected: focus it then,
+    // caret at the end of the stored prompt
+    afterNextRender(
+      () => {
+        const textarea = this.customPersonaInput()?.nativeElement;
+        if (!textarea) return;
+        textarea.focus();
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      },
+      { injector: this.injector }
+    );
   }
 
   startEditingPersona(): void {
@@ -460,6 +558,7 @@ export class EditChatbotComponent implements OnInit {
             this.originalPersona.set(newPersona);
             this.originalPersonaCardId.set(newPersonaType);
             this.isEditingPersona.set(false);
+            this.flashSaved('persona');
           },
           error: (err) => {
             console.error('Error updating persona:', err);
@@ -517,6 +616,7 @@ export class EditChatbotComponent implements OnInit {
           this.chatbot.set(updatedChatbot);
           this.editSuggestionsValue.set(updatedChatbot.prompt_suggestions ?? []);
           this.isEditingSuggestions.set(false);
+          this.flashSaved('suggestions');
         },
         error: (err) => {
           console.error('Error updating prompt suggestions:', err);
@@ -561,154 +661,18 @@ export class EditChatbotComponent implements OnInit {
       });
   }
 
-  toggleCustomAvatar(enabled: boolean): void {
-    this.avatarError.set(null);
-    this.useCustomAvatar.set(enabled);
-
-    if (!enabled) {
-      this.avatarPreviewUrl.set(null);
-      const chatbot = this.chatbot();
-      // Only call the server when an avatar is actually persisted; toggling
-      // without ever uploading stays client-side.
-      if (chatbot?.avatar_storage_path) {
-        this.chatbotService.deleteAvatar(chatbot.id).subscribe({
-          next: (updated) => this.chatbot.set(updated),
-          error: (err) => {
-            console.error('Error removing avatar:', err);
-            this.useCustomAvatar.set(true);
-            this.avatarError.set('editChatbot.avatarRemoveFailed');
-          },
-        });
-      }
-    }
-  }
-
-  onAvatarFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-
-    this.avatarError.set(null);
-
-    if (!AVATAR_ACCEPTED_MIME.includes(file.type)) {
-      this.avatarError.set('editChatbot.avatarInvalidType');
-      return;
-    }
-    if (file.size > AVATAR_MAX_BYTES) {
-      this.avatarError.set('editChatbot.avatarTooLarge');
-      return;
-    }
-
+  confirmSynchronize(): void {
     const chatbot = this.chatbot();
     if (!chatbot) return;
-
-    const reader = new FileReader();
-    reader.onload = () => this.avatarPreviewUrl.set(reader.result as string);
-    reader.readAsDataURL(file);
-
-    this.isUploadingAvatar.set(true);
-    this.chatbotService.uploadAvatar(chatbot.id, file).subscribe({
-      next: (updated) => {
-        this.chatbot.set(updated);
-        this.useCustomAvatar.set(true);
-        this.avatarPreviewUrl.set(null);
-        this.isUploadingAvatar.set(false);
-      },
-      error: (err) => {
-        console.error('Error uploading avatar:', err);
-        this.avatarPreviewUrl.set(null);
-        this.avatarError.set('editChatbot.avatarUploadFailed');
-        this.isUploadingAvatar.set(false);
-      },
+    this.pendingReindex.set({
+      chatbotNames: [chatbot.name],
+      run: () => this.synchronizeChatbot(),
     });
   }
 
-  onAccentColorChange(color: string): void {
-    this.accentColorValue.set(color);
-    this.saveBrandingColors();
-  }
-
-  private saveBrandingColors(): void {
-    const chatbot = this.chatbot();
-    if (!chatbot) return;
-
-    this.brandingError.set(null);
-    this.chatbotService
-      .updateChatbot(chatbot.id, {
-        accent_color: this.accentColorValue(),
-      })
-      .subscribe({
-        next: (updated) => this.chatbot.set(updated),
-        error: (err) => {
-          console.error('Error saving branding colors:', err);
-          this.brandingError.set('editChatbot.brandingSaveFailed');
-        },
-      });
-  }
-
-  onHeaderLogoFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-
-    this.brandingError.set(null);
-
-    if (!HEADER_LOGO_ACCEPTED_MIME.includes(file.type)) {
-      this.brandingError.set('editChatbot.headerLogoInvalidType');
-      return;
-    }
-    if (file.size > HEADER_LOGO_MAX_BYTES) {
-      this.brandingError.set('editChatbot.headerLogoTooLarge');
-      return;
-    }
-
-    const chatbot = this.chatbot();
-    if (!chatbot) return;
-
-    const reader = new FileReader();
-    reader.onload = () => this.headerLogoPreviewUrl.set(reader.result as string);
-    reader.readAsDataURL(file);
-
-    this.isUploadingHeaderLogo.set(true);
-    this.chatbotService.uploadHeaderLogo(chatbot.id, file).subscribe({
-      next: (updated) => {
-        this.chatbot.set(updated);
-        this.headerLogoPreviewUrl.set(null);
-        this.isUploadingHeaderLogo.set(false);
-      },
-      error: (err) => {
-        console.error('Error uploading header logo:', err);
-        this.headerLogoPreviewUrl.set(null);
-        this.brandingError.set('editChatbot.headerLogoUploadFailed');
-        this.isUploadingHeaderLogo.set(false);
-      },
-    });
-  }
-
-  removeHeaderLogo(): void {
-    const chatbot = this.chatbot();
-    if (!chatbot?.header_logo_storage_path) {
-      this.headerLogoPreviewUrl.set(null);
-      return;
-    }
-
-    this.brandingError.set(null);
-    this.chatbotService.deleteHeaderLogo(chatbot.id).subscribe({
-      next: (updated) => {
-        this.chatbot.set(updated);
-        this.headerLogoPreviewUrl.set(null);
-      },
-      error: (err) => {
-        console.error('Error removing header logo:', err);
-        this.brandingError.set('editChatbot.headerLogoRemoveFailed');
-      },
-    });
-  }
-
-  manageFiles(): void {
-    this.showFileManager.set(true);
+  runPendingReindex(pending: PendingReindex): void {
+    this.pendingReindex.set(null);
+    pending.run();
   }
 
   synchronizeChatbot(): void {
@@ -761,14 +725,15 @@ export class EditChatbotComponent implements OnInit {
     this.showPreview.update((show) => !show);
   }
 
+  confirmDelete(): void {
+    if (!this.chatbot() || this.isDeleting()) return;
+    this.showDeleteConfirm.set(true);
+  }
+
   deleteChatbot(): void {
+    this.showDeleteConfirm.set(false);
     const chatbot = this.chatbot();
     if (!chatbot || this.isDeleting()) return;
-
-    const confirmDelete = confirm(
-      this.translate.instant('editChatbot.confirmDeleteMessage', { name: chatbot.name })
-    );
-    if (!confirmDelete) return;
 
     this.isDeleting.set(true);
     this.actionError.set(null);

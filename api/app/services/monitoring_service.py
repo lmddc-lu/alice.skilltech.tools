@@ -273,8 +273,7 @@ class MonitoringService:
         if deferred and not progress_message:
             n = len(deferred["waiting_for_datasources"])
             progress_message = (
-                f"Waiting on Moodle metadata refresh ({n} datasource"
-                f"{'s' if n != 1 else ''})"
+                f"Waiting on source refresh ({n} datasource{'s' if n != 1 else ''})"
             )
         return {
             "id": str(job.id),

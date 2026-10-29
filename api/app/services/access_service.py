@@ -86,20 +86,15 @@ class AccessService:
         user: User | None,
         password: str | None = None,
     ) -> None:
-        """Like verify_access but tailored to chat. Raises 401/403 if denied."""
+        """verify_access plus the enabled flag. Raises 401/403 if denied.
+
+        A disabled chatbot only answers its owner, so the editor preview keeps
+        working while the bot is switched off for everyone else."""
         if user and chatbot.owner_id == user.id:
             return
 
-        if chatbot.access_level == ChatbotAccessLevel.PRIVATE:
-            if not user:
-                raise HTTPException(
-                    status_code=401,
-                    detail="Authentication required for private chatbots",
-                )
-            raise HTTPException(
-                status_code=403,
-                detail="You don't have access to this private chatbot",
-            )
+        if not chatbot.enabled:
+            raise HTTPException(status_code=403, detail="Chatbot is disabled")
 
         elif chatbot.access_level == ChatbotAccessLevel.PASSWORD:
             if chatbot.password_hash and password:

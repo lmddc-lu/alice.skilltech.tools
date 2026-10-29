@@ -131,6 +131,20 @@ class ChatbotResponse(BaseModel):
     owner_email: str | None = None
     created_at: datetime
     updated_at: datetime
+    status: KnowledgeBaseStatus
+    persona_type: ChatbotPersonaType
+    # custom avatar; null means the persona's bundled one
+    avatar_url: str | None
+    file_count: int
+    course_count: int
+    url_count: int
+
+
+class ChatbotInfoResponse(BaseModel):
+    """Public access requirements of a chatbot, read before asking for access."""
+
+    id: uuid.UUID
+    access_level: ChatbotAccessLevel
     enabled: bool
     access_level: str
     api_enabled: bool = False

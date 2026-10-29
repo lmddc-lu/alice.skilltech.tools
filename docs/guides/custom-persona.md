@@ -70,6 +70,7 @@ The system already enforces a few things automatically. You do not need to repea
 - If citations are enabled for your chatbot, the assistant cites its sources as `[1]`, `[2]`, etc.
 - If the source materials are unreadable or low quality, the assistant will mention it.
 - Questions about the assistant's own identity, role, or capabilities are always answered from your persona.
+- The assistant never claims to be a human, even when your persona gives it a human name or role. Asked whether it is a human or an AI, it says it is an AI.
 
 Adding rules about these is harmless but redundant.
 

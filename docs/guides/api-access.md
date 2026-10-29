@@ -38,7 +38,7 @@ Authenticate with a standard `Authorization: Bearer <api_key>` header. The reque
 
 Fields:
 
-- `messages` (required): an array of `{role, content}` objects. `role` is one of `user`, `assistant`, or `system`. To carry a multi-turn conversation, send the full history each request.
+- `messages` (required): an array of `{role, content}` objects. `role` is one of `user`, `assistant`, or `system`. To carry a multi-turn conversation, send the full history each request. `system` messages are accepted for OpenAI compatibility but ignored: the chatbot's persona is always the system prompt.
 - `stream` (optional, default `false`): if `true`, the response is a Server-Sent Events stream; if `false`, you get a single JSON response.
 - `model` (optional, default `"default"`): accepted for OpenAI compatibility but ignored. The chatbot's configured model is always used.
 

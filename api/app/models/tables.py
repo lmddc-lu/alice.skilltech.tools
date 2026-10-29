@@ -180,7 +180,7 @@ class ChatbotBase(SQLModel):
     pii_filter_enabled: bool = Field(default=False)
     avatar_storage_path: str | None = Field(default=None, max_length=1024)
 
-    # Chat-interface branding, editable by instance admins only.
+    # Chat-interface branding, editable by the chatbot owner.
     # Accent colour is ``#rrggbb`` hex; NULL means "use the built-in default".
     accent_color: str | None = Field(default=None, max_length=7)
     header_logo_storage_path: str | None = Field(default=None, max_length=1024)

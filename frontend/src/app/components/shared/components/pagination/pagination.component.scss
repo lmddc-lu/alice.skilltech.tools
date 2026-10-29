@@ -1,0 +1,5 @@
+// The controls themselves are styled by the global .pagination-controls.
+// In a column flex list, margin-top: auto pushes them to the list bottom.
+:host {
+  margin-top: auto;
+}

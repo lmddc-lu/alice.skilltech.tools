@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { mockStore } from '../store/mock-store';
 
 class PanelState {
   readonly collapsed = signal<boolean>(false);
@@ -15,8 +16,5 @@ class PanelState {
 
 export const panelState = new PanelState();
 
-if (typeof window !== 'undefined') {
-  const sp = new URLSearchParams(window.location.search);
-  const s = sp.get('state');
-  if (s) panelState.scenario.set(s);
-}
+// the store resolves the scenario from the URL, then from the last one loaded
+panelState.scenario.set(mockStore.scenario);

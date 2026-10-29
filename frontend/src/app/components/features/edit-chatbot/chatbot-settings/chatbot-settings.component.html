@@ -1,8 +1,8 @@
 <section class="edit-section">
   <div class="section-header">
-    <h2>{{ "editChatbot.settings" | translate }}</h2>
+    <h2><span class="section-icon" style="--section-icon: url(/icons/settings.svg)" aria-hidden="true"></span>{{ "editChatbot.settings" | translate }}</h2>
   </div>
-  <div class="section-content">
+  <div id="settings-content" class="section-content">
     <div class="settings-group">
       <h4>{{ "editChatbot.availability" | translate }}</h4>
       <div class="settings-list">
@@ -136,18 +136,26 @@
           <span class="field-label">{{ "editChatbot.chatbotUrl" | translate }}</span>
           <div class="url-display">
             <code>{{ chatbot().chatbot_url }}</code>
-            <button
-              class="btn btn-ghost btn-sm"
-              (click)="copyUrl()"
-              title="Copy URL"
-            >
-              <img
-                src="/icons/copy.svg"
-                alt="Copy"
-                width="16"
-                height="16"
-              />
-            </button>
+            <span class="copy-anchor">
+              <button
+                class="btn btn-ghost btn-sm"
+                (click)="copyUrl()"
+                title="Copy URL"
+              >
+                <img
+                  src="/icons/copy.svg"
+                  alt="Copy"
+                  width="16"
+                  height="16"
+                />
+              </button>
+              @if (copied() === 'url') {
+              <span class="copy-tooltip" role="status">
+                <span class="copy-check" aria-hidden="true"></span>
+                {{ 'editChatbot.copied' | translate }}
+              </span>
+              }
+            </span>
           </div>
         </div>
         <div class="integration-field QR">
@@ -167,7 +175,10 @@
       <h4>{{ "editChatbot.chatbotStatus" | translate }}</h4>
       <div class="status-control">
         <div class="status-info">
-          <strong>{{
+          <strong
+            class="online-status"
+            [class.is-online]="chatbot().enabled"
+          >{{
             chatbot().enabled
               ? ("editChatbot.enabled" | translate)
               : ("editChatbot.disabled" | translate)
@@ -302,18 +313,26 @@
           <span class="field-label">{{ "editChatbot.apiEndpoint" | translate }}</span>
           <div class="url-display">
             <code>{{ apiEndpointUrl() }}</code>
-            <button
-              class="btn btn-ghost btn-sm"
-              (click)="copyApiEndpoint()"
-              title="Copy endpoint URL"
-            >
-              <img
-                src="/icons/copy.svg"
-                alt="Copy"
-                width="16"
-                height="16"
-              />
-            </button>
+            <span class="copy-anchor">
+              <button
+                class="btn btn-ghost btn-sm"
+                (click)="copyApiEndpoint()"
+                title="Copy endpoint URL"
+              >
+                <img
+                  src="/icons/copy.svg"
+                  alt="Copy"
+                  width="16"
+                  height="16"
+                />
+              </button>
+              @if (copied() === 'endpoint') {
+              <span class="copy-tooltip" role="status">
+                <span class="copy-check" aria-hidden="true"></span>
+                {{ 'editChatbot.copied' | translate }}
+              </span>
+              }
+            </span>
           </div>
         </div>
         <div class="integration-field">
@@ -336,6 +355,26 @@
                 height="16"
               />
             </button>
+            <span class="copy-anchor">
+              <button
+                class="btn btn-ghost btn-sm"
+                (click)="copyApiToken()"
+                title="Copy API key"
+              >
+                <img
+                  src="/icons/copy.svg"
+                  alt="Copy"
+                  width="16"
+                  height="16"
+                />
+              </button>
+              @if (copied() === 'token') {
+              <span class="copy-tooltip" role="status">
+                <span class="copy-check" aria-hidden="true"></span>
+                {{ 'editChatbot.copied' | translate }}
+              </span>
+              }
+            </span>
             <button
               class="btn btn-ghost btn-sm"
               (click)="copyApiToken()"

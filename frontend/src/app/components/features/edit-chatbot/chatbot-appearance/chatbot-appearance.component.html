@@ -1,0 +1,234 @@
+<section class="edit-section">
+  <div class="section-header">
+    <h2><span class="section-icon" style="--section-icon: url(/icons/palette.svg)" aria-hidden="true"></span>{{ "editChatbot.appearance" | translate }}</h2>
+  </div>
+  <div id="appearance-content" class="section-content appearance-layout">
+    <div class="appearance-controls">
+      <div class="edit-field">
+        <span class="field-label">{{
+          "editChatbot.avatarSection" | translate
+        }}
+          <span class="info-tooltip">
+            <img src="/icons/info.svg" alt="Info" width="14" height="14" />
+            <span class="tooltip-text">@if (hasCustomAvatar()) {
+                {{ "editChatbot.avatarHint" | translate }}
+              } @else {
+                {{ "editChatbot.avatarFallbackHint" | translate }}
+                {{ "editChatbot.avatarHint" | translate }}
+              }</span>
+          </span>
+        </span>
+        <div class="field-edit">
+          <div class="appearance-row">
+            <div class="avatar-thumb" [class.has-custom-avatar]="hasCustomAvatar()">
+              <img [src]="effectiveAvatarUrl()" alt="" />
+            </div>
+            <div class="appearance-actions">
+              <div class="appearance-buttons">
+                <input
+                  #avatarInput
+                  type="file"
+                  [accept]="acceptedImageTypes"
+                  hidden
+                  (change)="onAvatarFileSelected($event)"
+                />
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  (click)="avatarInput.click()"
+                  [disabled]="isUploadingAvatar()"
+                >
+                  @if (isUploadingAvatar()) {
+                    <div class="loading-spinner small"></div>
+                    {{ "editChatbot.avatarUploading" | translate }}
+                  } @else if (hasCustomAvatar()) {
+                    {{ "editChatbot.avatarChange" | translate }}
+                  } @else {
+                    {{ "editChatbot.avatarChoose" | translate }}
+                  }
+                </button>
+                @if (chatbot().branding.avatar_url) {
+                  <button
+                    type="button"
+                    class="btn btn-error-outline btn-sm"
+                    (click)="removeAvatar()"
+                    [disabled]="isUploadingAvatar()"
+                  >
+                    {{ "editChatbot.avatarRemove" | translate }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+          @if (avatarError()) {
+            <div class="field-error">{{ avatarError()! | translate }}</div>
+          }
+        </div>
+      </div>
+
+      <div class="edit-field">
+        <span class="field-label">{{
+          "editChatbot.accentColor" | translate
+        }}
+          <span class="info-tooltip">
+            <img src="/icons/info.svg" alt="Info" width="14" height="14" />
+            <span class="tooltip-text">{{ "editChatbot.accentColorHint" | translate }}</span>
+          </span>
+        </span>
+        <div class="field-edit">
+          <div class="appearance-row">
+            <input
+              type="color"
+              class="accent-picker"
+              [value]="accentColorValue()"
+              (input)="onColorInput('accent_color', $any($event.target).value)"
+              (change)="onColorChange('accent_color', $any($event.target).value)"
+              [attr.aria-label]="'editChatbot.accentColor' | translate"
+            />
+            <code class="accent-value">{{ accentColorValue() }}</code>
+            @if (chatbot().branding.accent_color) {
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="resetColor('accent_color')"
+              >
+                {{ "editChatbot.resetToDefault" | translate }}
+              </button>
+            }
+          </div>
+          @if (accentColorError()) {
+            <div class="field-error">{{ accentColorError()! | translate }}</div>
+          }
+        </div>
+      </div>
+
+      <div class="edit-field">
+        <span class="field-label">{{
+          "editChatbot.headerColor" | translate
+        }}
+          <span class="info-tooltip">
+            <img src="/icons/info.svg" alt="Info" width="14" height="14" />
+            <span class="tooltip-text">{{ "editChatbot.headerColorHint" | translate }}</span>
+          </span>
+        </span>
+        <div class="field-edit">
+          <div class="appearance-row">
+            <input
+              type="color"
+              class="accent-picker"
+              [value]="headerColorValue()"
+              (input)="onColorInput('header_color', $any($event.target).value)"
+              (change)="onColorChange('header_color', $any($event.target).value)"
+              [attr.aria-label]="'editChatbot.headerColor' | translate"
+            />
+            <code class="accent-value">{{ headerColorValue() }}</code>
+            @if (chatbot().branding.header_color) {
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="resetColor('header_color')"
+              >
+                {{ "editChatbot.resetToDefault" | translate }}
+              </button>
+            }
+          </div>
+          @if (headerColorError()) {
+            <div class="field-error">{{ headerColorError()! | translate }}</div>
+          }
+        </div>
+      </div>
+
+      <div class="edit-field">
+        <span class="field-label">{{
+          "editChatbot.headerLogo" | translate
+        }}
+          <span class="info-tooltip">
+            <img src="/icons/info.svg" alt="Info" width="14" height="14" />
+            <span class="tooltip-text">{{ "editChatbot.headerLogoHint" | translate }}</span>
+          </span>
+        </span>
+        <div class="field-edit">
+          <div class="appearance-row">
+            <div class="logo-thumb" [style]="previewStyle()">
+              <img [src]="effectiveHeaderLogoUrl()" alt="" />
+            </div>
+            <div class="appearance-actions">
+              <div class="appearance-buttons">
+                <input
+                  #headerLogoInput
+                  type="file"
+                  [accept]="acceptedImageTypes"
+                  hidden
+                  (change)="onHeaderLogoFileSelected($event)"
+                />
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  (click)="headerLogoInput.click()"
+                  [disabled]="isUploadingHeaderLogo()"
+                >
+                  @if (isUploadingHeaderLogo()) {
+                    <div class="loading-spinner small"></div>
+                    {{ "editChatbot.headerLogoUploading" | translate }}
+                  } @else if (chatbot().branding.header_logo_url) {
+                    {{ "editChatbot.headerLogoChange" | translate }}
+                  } @else {
+                    {{ "editChatbot.headerLogoChoose" | translate }}
+                  }
+                </button>
+                @if (chatbot().branding.header_logo_url) {
+                  <button
+                    type="button"
+                    class="btn btn-error-outline btn-sm"
+                    (click)="removeHeaderLogo()"
+                    [disabled]="isUploadingHeaderLogo()"
+                  >
+                    {{ "editChatbot.headerLogoRemove" | translate }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+          @if (headerLogoError()) {
+            <div class="field-error">{{ headerLogoError()! | translate }}</div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Static mock of the chat, so the owner sees every choice in context
+         without opening the full preview. -->
+    <div
+      class="appearance-preview"
+      [style]="previewStyle()"
+      aria-hidden="true"
+    >
+      <span class="field-label">{{ "editChatbot.preview" | translate }}</span>
+      <div class="mock-chat">
+        <div class="mock-header">
+          <img class="mock-logo" [src]="effectiveHeaderLogoUrl()" alt="" />
+          <span class="mock-title">{{ chatbot().name }}</span>
+        </div>
+        <div class="mock-body">
+          <div class="mock-message">
+            <div class="mock-avatar" [class.has-custom-avatar]="hasCustomAvatar()">
+              <img [src]="effectiveAvatarUrl()" alt="" />
+            </div>
+            <p class="mock-text">
+              {{ "editChatbot.previewSampleAnswer" | translate }}
+              <span class="mock-citation">1</span>
+            </p>
+          </div>
+        </div>
+        <div class="mock-input">
+          <span class="mock-placeholder">{{
+            "chat.typeMessage" | translate
+          }}</span>
+          <span class="mock-send">
+            <span class="send-icon" aria-hidden="true"></span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

@@ -10,15 +10,16 @@ import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { authInterceptor } from './interceptors/auth.interceptor';
 import { provideMarkdown, KATEX_OPTIONS, MERMAID_OPTIONS, SANITIZE } from 'ngx-markdown';
 import { LOCALE_ID } from '@angular/core';
-import DOMPurify from 'dompurify';
+import { registerLocaleData } from '@angular/common';
+import localeDe from '@angular/common/locales/de';
+import localeFr from '@angular/common/locales/fr';
+import localeLb from '@angular/common/locales/lb';
+import { escapeRawHtml, sanitizeMarkdownHtml } from './core/markdown-safety';
 
-// Angular's HTML sanitizer strips inline `style` attributes, but KaTeX positions
-// every glyph through inline styles (height/top/vertical-align), so the default
-// sanitizer collapses formulas into overlapping text. DOMPurify keeps `style` and
-// MathML while still removing scripts and event handlers.
-function sanitizeMarkdownHtml(html: string): string {
-  return DOMPurify.sanitize(html);
-}
+// Locale data for the UI languages, used by LocalizedDatePipe. English ships with Angular.
+registerLocaleData(localeDe);
+registerLocaleData(localeFr);
+registerLocaleData(localeLb);
 
 export const appConfig: ApplicationConfig = {
   providers: [

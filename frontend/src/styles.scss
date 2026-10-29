@@ -223,7 +223,7 @@ BUTTON SYSTEM
   background-color: var(--primary-color);
   color: var(--white);
   border-color: var(--primary-color);
-  
+  font-weight: 600;
   &:hover:not(:disabled) {
     background-color: var(--primary-hover);
     border-color: var(--primary-hover);
@@ -238,6 +238,16 @@ BUTTON SYSTEM
   &:hover:not(:disabled) {
     background-color: var(--gray-50);
     border-color: var(--gray-400);
+  }
+}
+.btn-secondary-yellow {
+  background-color: var(--primary-light);
+  color: #232323;
+  border-color: var(--primary-color);
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    background-color: #fff1cc;
   }
 }
 
@@ -282,7 +292,7 @@ BUTTON SYSTEM
 
 .btn-warning {
   background-color: #f59e0b;
-  color: var(--white);
+  color: #232323;
   border-color: #f59e0b;
   
   &:hover:not(:disabled) {
@@ -326,22 +336,28 @@ BUTTON SYSTEM
   transition: all 0.2s;
   color: var(--gray-600);
   
+  // icons turn black on hover, never yellow (reads poorly on white)
   &:hover {
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-    background-color: var(--primary-light);
+    color: #232323;
+    background-color: var(--gray-50);
+    border-color: var(--gray-400);
   }
   
   &:focus {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
   }
   &.remove {
     &:hover {
       border-color: #ff0606;
       background-color: rgba(255, 129, 0, 0.1);
     }
+  }
+
+  // delete buttons (red trash icon): red border on hover, not grey
+  &.btn-remove:hover:not(:disabled) {
+    border-color: var(--error-color);
+    background-color: #fdeeed;
   }
 }
 
@@ -390,6 +406,7 @@ input[type="checkbox"].st2 {
   /* For iOS < 15 to remove gradient background */
   background-color: #fff;
   font: inherit;
+  font-size: 0.85em;
   color: currentColor;
   width: 1.15em;
   height: 1.15em;
@@ -404,7 +421,7 @@ input[type="checkbox"].st2 {
     height: 0.75em;
     transform: scale(0);
     transition: 120ms transform ease-in-out;
-    box-shadow: inset 1em 1em rgb(255, 255, 255);
+    box-shadow: inset 1em 1em #fff;
     transform-origin: bottom left;
     clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
   }
@@ -412,8 +429,8 @@ input[type="checkbox"].st2 {
     transform: scale(1);
   }
   &:checked {
-    border: 0.1em solid $mainColour;
-    background-color: $mainColour;
+    border: 0.1em solid #232323;
+    background-color: #232323;
   }
 }
 
@@ -435,6 +452,30 @@ LOADING SPINNER
     height: 1rem;
     border-width: 2px;
     margin: 0;
+  }
+}
+
+.edit-chatbot-content .toc-target {
+  display: block;
+  scroll-margin-top: calc(var(--edit-header-height) + 1rem);
+}
+
+.section-highlight > .edit-section {
+  animation: section-highlight 1.8s ease-out;
+}
+
+@keyframes section-highlight {
+  0%, 30% {
+    box-shadow: 0 0 0 3px var(--primary-color);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-highlight > .edit-section {
+    animation: none;
   }
 }
 
@@ -495,9 +536,7 @@ FORM ELEMENTS
   transition: border-color 0.2s, box-shadow 0.2s;
   
   &:focus {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    border-color: var(--gray-800);
   }
   
   &::placeholder {
@@ -769,6 +808,28 @@ DASHBOARD LAYOUT
                 opacity: 1;
               }
             }
+            &::after {
+              content: attr(aria-label);
+              position: absolute;
+              top: calc(100% + 8px);
+              right: 0;
+              padding: 0.375rem 0.625rem;
+              border-radius: 6px;
+              background-color: #fffaf0;
+              color: #232323;
+              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+              font-size: 0.75rem;
+              font-weight: 500;
+              white-space: nowrap;
+              pointer-events: none;
+              opacity: 0;
+              transition: opacity 0.15s;
+            }
+            
+            &:hover::after,
+            &:focus-visible::after {
+              opacity: 1;
+            }
           }
           
           .user-email {
@@ -780,7 +841,7 @@ DASHBOARD LAYOUT
           .language-select {
             background-color: #2323;
             color: white;
-            padding: 0.35rem 0.75rem;
+            padding: 0.35rem 2rem 0.35rem 0.75rem;
             border: 1px solid rgba(252, 233, 179, 0.3);
             
             &:hover {
@@ -819,7 +880,7 @@ CREATE CHATBOT SECTION
 ======================================== */
 
 .create_chatbot {
-  padding-bottom: 2rem;
+  padding-bottom: 1rem;
   background-color: #232323;
   position: relative;
   min-height: 200px;
@@ -827,8 +888,9 @@ CREATE CHATBOT SECTION
   &::before {
     @include before_svg(alice_perso_cut, 800px, 540px);
     left: calc(50% - 1030px);
-    bottom: 0;
+    bottom: -49px;
     opacity: 0.08;
+    pointer-events: none;
   }
   
   h1 {
@@ -838,10 +900,11 @@ CREATE CHATBOT SECTION
     font-weight: 200;
     letter-spacing: 2px;
     text-transform: uppercase;
+    margin: 0;
     
     span {
       text-transform: none;
-      font-size: 2rem;
+      font-size: 1.75rem;
       font-weight: 700;
       letter-spacing: 0;
     }
@@ -854,12 +917,13 @@ CREATE CHATBOT SECTION
     background-size: 22px;
     background-position: 36px;
     border: 0;
-    margin: 2rem auto;
-    border-radius: 20px;
+    margin: 1rem auto;
+    border-radius: var(--border-radius-lg);
     display: flex;
     align-items: center;
+    cursor: pointer;
     font-size: 17px;
-    height: 60px;
+    height: 54px;
     min-width: 280px;
     word-spacing: 2px;
     padding: 0 45px 0 70px;
@@ -868,6 +932,7 @@ CREATE CHATBOT SECTION
     rgba(255, 219, 161, 0.3) 0px 8px 16px -8px;
     transition: 0.2s all ease-in-out;
     position: relative;
+    font-weight: 600;
     border: 1px solid $mainColour;
     b {
       font-weight: 600;
@@ -905,7 +970,7 @@ CREATE CHATBOT SECTION
       background-position: 36px;
       transform: scale(1.05);
       border: 1px solid $mainColour;
-      
+      color: white;
       b {
         transition: 0.2s all ease-in-out;
         color: $mainColour;
@@ -985,7 +1050,7 @@ OVERVIEW & CHATBOT LIST
       
       .chatbot-card {
         background-color: white;
-        border-radius: 30px;
+        border-radius: 20px;
         box-shadow: var(--shadow-md);
         transition: all 0.2s ease-in-out;
         overflow: hidden;
@@ -1003,9 +1068,19 @@ OVERVIEW & CHATBOT LIST
           justify-content: space-between;
           gap: 0.75rem;
           
+          .chatbot-card-avatar {
+            flex-shrink: 0;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 1px solid var(--gray-200);
+          }
+          
           .chatbot-card-title {
             margin: 0;
-            font-size: 1.25rem;
+            margin-right: auto;
+            font-size: 1.05rem;
             font-weight: 600;
             color: var(--gray-900);
             line-height: 1.3;
@@ -1020,25 +1095,36 @@ OVERVIEW & CHATBOT LIST
             font-size: 0.75rem;
             font-weight: 600;
             white-space: nowrap;
-            
-            &.status-ready {
-              background-color: transparent;
-              color: #34bf0b;
-              border: 1px solid #34bf0b;
+            &.status-ready,
+            &.status-error {
+              font-weight: 500;
+              
+              &::before {
+                content: '';
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background-color: currentColor;
+              }
             }
             
+            &.status-ready {
+              background-color: #eef6f0;
+              color: var(--success-color);
+            }
             &.status-syncing {
-              background-color: #dbeafe;
+              background-color: #eef4ff;
               color: #1d4ed8;
+              font-weight: 500;
               .loading-spinner{
-                border: 2px solid var(--gray-300);
+                border: 2px solid #c7d7fe;
                 border-top: 2px solid #1d4ed8;
               }
             }
             
             &.status-error {
-              background-color: #fecaca;
-              color: #dc2626;
+              background-color: #fdeeed;
+              color: #b42318;
             }
             
             &.status-waiting {
@@ -1062,13 +1148,82 @@ OVERVIEW & CHATBOT LIST
           
           .chatbot-description {
             font-size: 0.875rem;
-            color: var(--gray-600);
+            color: var(--gray-700);
             line-height: 1.5;
             margin-bottom: 1rem;
             display: -webkit-box;
             -webkit-line-clamp: 3;
             -webkit-box-orient: vertical;
             overflow: hidden;
+          }
+    
+          .chatbot-status-note {
+            margin: -1rem 0 0;
+            font-size: 0.8125rem;
+            line-height: 1.5;
+            color: #1d4ed8;
+
+            &.error {
+              color: #b42318;
+            }
+
+            &.warning {
+              color: #b54708;
+            }
+
+            a {
+              color: inherit;
+              text-decoration: underline;
+              text-underline-offset: 3px;
+            }
+          }
+          .chatbot-file-count {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin: -0.5rem 0 1rem;
+            // metadata: same style as the last-update date
+            font-size: 0.8125rem;
+            font-weight: 400;
+            color: var(--gray-500);
+            margin-bottom: 0;
+            // link to the editor's "Content sources" section
+            width: fit-content;
+            // faint underline at rest so it reads as a link, also on touch
+            text-decoration: underline;
+            text-decoration-color: var(--gray-300);
+            text-decoration-thickness: 1px;
+            text-underline-offset: 3px;
+            transition: color 0.2s, text-decoration-color 0.2s;
+            .file-count-icon {
+              flex-shrink: 0;
+              width: 14px;
+              height: 14px;
+              background-color: currentColor;
+              mask: url('/icons/icon_file.svg') no-repeat center / contain;
+              -webkit-mask: url('/icons/icon_file.svg') no-repeat center / contain;
+            }
+            // arrow slides in on hover/focus
+            .file-count-arrow {
+              flex-shrink: 0;
+              width: 10px;
+              height: 10px;
+              background-color: currentColor;
+              mask: url('/icons/arrow-right.svg') no-repeat center / contain;
+              -webkit-mask: url('/icons/arrow-right.svg') no-repeat center / contain;
+              opacity: 0;
+              transform: translateX(-4px);
+              transition: opacity 0.2s, transform 0.2s;
+            }
+            &:hover,
+            &:focus-visible {
+              color: var(--gray-900);
+              text-decoration-color: currentColor;
+              .file-count-arrow {
+                opacity: 1;
+                transform: translateX(0);
+              }
+            }
           }
           
           .chatbot-row {
@@ -1097,39 +1252,105 @@ OVERVIEW & CHATBOT LIST
                 font-weight: 500;
               }
             }
-            
-            .chatbot-card-meta {
-              display: flex;
-              align-items: center;
-              gap: 0.5rem;
-              font-size: 0.875rem;
-              width: fit-content;
-              border-radius: 30px;
-              padding: 2px 10px;
-              background-color: #fff3db;
-              .meta-label {
-                color: var(--gray-900);
-                font-weight: 500;
-                font-size: 0.8rem;
-              }
-              
-              .meta-value {
-                color: #feb600;
-                font-weight: 700;
-              }
-            }
           }
         }
         
         .chatbot-card-actions {
           padding: 1rem 1.5rem 1.5rem;
           display: flex;
+          align-items: center;
           justify-content: flex-end;
           gap: 0.5rem;
           border-top: 1px solid var(--gray-100);
+          
+          .btn {
+            padding: 0.375rem 0.875rem;
+            font-size: 0.8125rem;
+            min-height: 2.125rem;
+            // Buttons keep their label on one line; the date wraps instead.
+            flex-shrink: 0;
+            white-space: nowrap;
+          }
+          // quieter than "View chat": a grey fill, no outline
+          .chatbot-edit {
+            background-color: var(--gray-100);
+            border: 0px;
+          }
+          .see {
+            gap: 0.375rem;
+            // a step above "Edit": black outline, bolder, filled black on hover
+            border-color: #232323;
+            color: #232323;
+            font-weight: 600;
+
+            &:hover {
+              background-color: #232323;
+              border-color: #232323;
+              color: #fff;
+            }
+            
+            .external-icon {
+              flex-shrink: 0;
+              width: 16px;
+              height: 16px;
+              background-color: currentColor;
+              mask: url('/icons/external-link.svg') no-repeat center / contain;
+              -webkit-mask: url('/icons/external-link.svg') no-repeat center / contain;
+            }
+          }
+          .chatbot-card-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-right: auto;
+            min-width: 0;
+            font-size: 0.8125rem;
+            color: var(--gray-500);
+            
+            .meta-icon {
+              flex-shrink: 0;
+              width: 14px;
+              height: 14px;
+              background-color: currentColor;
+              mask: url('/icons/clock.svg') no-repeat center / contain;
+              -webkit-mask: url('/icons/clock.svg') no-repeat center / contain;
+            }
+            .meta-value {
+              font-weight: 400;
+              line-height: 1.25;
+            }
+          }
         }
       }
     }
+  }
+}
+
+// Paginated dashboard tab: every level down to the tab's list fills the
+// remaining screen height, so <app-pagination> (margin-top: auto) sits at the
+// bottom of the screen even on a short page. Each tab stretches its
+// own inner elements. Lists paginated inside a dialog (the source picker on
+// the edit page) leave the page layout alone.
+.dashboard-layout .dashboard-content:has(app-overview app-pagination) {
+  display: flex;
+  flex-direction: column;
+  
+  app-overview,
+  .overview,
+  .overview > * {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .overview {
+    width: 100%;
+  }
+  
+  .chatbot-list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
 }
 
@@ -1209,12 +1430,17 @@ GENERIC MODAL (used outside .edit-chatbot)
   border-top: 1px solid var(--gray-200, #e5e7eb);
 }
 
+// The edit page behind the sources picker does not scroll while it is open.
+.edit-chatbot:has(.add-sources-overlay) .edit-panel {
+  overflow-y: hidden;
+}
+
 /* ========================================
 EDIT CHATBOT
 ======================================== */
 .edit-chatbot {
   margin: 0 auto;
-
+  
   &.split-view {
     max-width: 100%;
     padding: 0;
@@ -1731,9 +1957,9 @@ EDIT CHATBOT
       &.edit-text{
         color: black!important;
         &:hover{
-          color: var(--primary-color)!important;
-          border-color: var(--primary-color)!important;
-          background-color: var(--primary-light)!important;
+          color: #232323!important;
+          border-color: var(--gray-400)!important;
+          background-color: var(--gray-50)!important;
         }
       }
       &.preview {
@@ -1741,20 +1967,21 @@ EDIT CHATBOT
         border-color: var(--gray-200);
         
         &:hover {
-          color: var(--primary-color);
-          border-color: var(--primary-color);
-          background-color: var(--primary-light);
+          color: #232323;
+          border-color: var(--gray-400);
+          background-color: var(--gray-50);
         }
       }
       
+      // selected: yellow tile, dark icon
       &.marked {
-        color: var(--primary-color);
+        color: #232323;
         border-color: var(--primary-color);
         background-color: var(--primary-light);
         
         &:hover {
           background-color: var(--primary-color);
-          color: var(--white);
+          color: #232323;
         }
       }
       
@@ -2368,7 +2595,7 @@ MOODLE COURSES MODAL
       
       &-primary {
         background-color: var(--primary-color);
-        color: var(--white);
+        color: #232323;
         
         &:hover:not(:disabled) {
           background-color: var(--primary-hover);
@@ -2761,7 +2988,7 @@ MOODLE COURSES MODAL
     .retry-button {
       padding: 0.5rem 1rem;
       background-color: var(--primary-color);
-      color: white;
+      color: #232323;
       border: none;
       border-radius: var(--border-radius);
       cursor: pointer;
@@ -2825,11 +3052,21 @@ MOODLE COURSES MODAL
   }
 }
 
+@keyframes preview-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+// Two tracks at all times so the split can animate: the preview track is
+// 0fr when closed. minmax(0, …) lets it really reach 0 width.
 .edit-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
   height: calc(100dvh - 70px);
   overflow: hidden;
+  transition: grid-template-columns 0.3s ease;
   
   &:has(.preview-panel) {
     grid-template-columns: 1fr 1fr;
@@ -2838,7 +3075,137 @@ MOODLE COURSES MODAL
 
 .edit-panel {
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 2rem 1rem;
+  
+  @media (min-width: 1100px) {
+    &:has(> .edit-toc) {
+      display: grid;
+      // outer 1fr tracks let the header span the whole panel while the
+      // toc + content block stays centred
+      grid-template-columns: 1fr 220px minmax(0, 920px) 1fr;
+      align-items: start;
+      align-content: start;
+      column-gap: 2rem;
+      
+      > .edit-header {
+        grid-column: 1 / -1;
+        // aligned with the toc + content block (220 + 2rem + 920 = 1172px)
+        padding-inline: max(1rem, calc((100% - 1172px) / 2 + 1rem));
+      }
+      
+      .edit-chatbot-content {
+        grid-column: 3;
+        margin: 0;
+        padding-bottom: 2rem;
+      }
+      .edit-main > .toc-target:not(.is-active),
+      .danger-zone {
+        display: none;
+      }
+    }
+  }
+  // Sticks right under the sticky header, whose height changes while a sync
+  // runs. Sticky offsets count from the panel's padding edge, where the
+  // header's bottom margin also ends.
+  .edit-toc {
+    display: none;
+    position: sticky;
+    top: var(--edit-header-height);
+    grid-column: 2;
+    width: 220px;
+    
+    @media (min-width: 1100px) {
+      display: block;
+    }
+    
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-left: 2px solid var(--gray-200);
+    }
+    
+    a {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-left: -2px;
+      padding: 0.8rem 0.75rem;
+      border-left: 2px solid transparent;
+      font-size: 0.875rem;
+      color: var(--gray-600);
+      text-decoration: none;
+      transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+      
+      // light grey row and a grey mark on the line; the active one keeps yellow
+      &:hover {
+        color: var(--gray-900);
+        background: var(--gray-50);
+        border-left-color: var(--gray-300);
+      }
+      
+      &.active,
+      &.active:hover {
+        color: var(--gray-900);
+        font-weight: 600;
+        border-left-color: var(--primary-color);
+      }
+      .toc-alert {
+        flex-shrink: 0;
+        margin-left: auto;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: var(--error-color);
+      }
+      
+      // icon file passed per entry through --toc-icon
+      .toc-icon {
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
+        background-color: currentColor;
+        mask: var(--toc-icon) no-repeat center / contain;
+        -webkit-mask: var(--toc-icon) no-repeat center / contain;
+      }
+    }
+    
+    // red text button, set apart from the entries
+    .toc-delete {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-top: 1.5rem;
+      padding: 0.4rem 0.75rem;
+      border: none;
+      border-radius: var(--border-radius);
+      background: none;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: #b42318;
+      cursor: pointer;
+      transition: background-color 0.15s;
+      
+      &:hover:not(:disabled) {
+        background-color: #fdeeed;
+      }
+      
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      
+      .toc-delete-icon {
+        width: 15px;
+        height: 15px;
+        background-color: currentColor;
+        mask: url('/icons/trash.svg') no-repeat center / contain;
+        -webkit-mask: url('/icons/trash.svg') no-repeat center / contain;
+      }
+    }
+  }
   
   &:has(~ .preview-panel) {
     border-right: 1px solid var(--gray-200);
@@ -2882,6 +3249,23 @@ MOODLE COURSES MODAL
   }
 }
 
+// Slides in from the right on open, out on close (animate.enter /
+// animate.leave in edit-chatbot.component.html).
+.preview-panel.preview-enter {
+  animation: preview-slide-in 0.3s ease-out;
+}
+
+.preview-panel.preview-leave {
+  animation: preview-slide-in 0.25s ease-in reverse forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-panel.preview-enter,
+  .preview-panel.preview-leave {
+    animation: none;
+  }
+}
+
 .preview-panel {
   display: flex;
   flex-direction: column;
@@ -2906,7 +3290,7 @@ MOODLE COURSES MODAL
     button {
       /* border: 1px solid var(--gray-200); */
       background-color: #f59e0b;
-      color: white;
+      color: #232323;
       img {
         width: 20px;
         height: 20px;
@@ -2914,11 +3298,18 @@ MOODLE COURSES MODAL
       }
       &:hover{
         background-color: #d97706;
-        color: white;
+        color: #232323;
       }
     }
+
+    // Wider screens: the chat shows its own header and the editor header
+    // holds "Close preview", so this bar adds nothing. On phones the preview
+    // covers the editor, and this bar holds the only close button.
+    @media (min-width: 769px) {
+      display: none;
+    }
   }
-  
+
   .preview-content {
     flex: 1;
     overflow: hidden;
@@ -2931,7 +3322,9 @@ MOODLE COURSES MODAL
   gap: 2rem;
   max-width: 1000px;
   margin: 0 auto;
-  .edit-header {
+  // Lives directly in .edit-panel (full panel width), styled here with the
+  // rest of the editor.
+  @at-root .edit-panel > .edit-header {
     position: sticky;
     top: -2rem;
     z-index: 10;
@@ -2939,28 +3332,51 @@ MOODLE COURSES MODAL
     align-items: center;
     flex-wrap: wrap;
     gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    margin: -2rem -1rem 0;
+    // Inline padding lines the items up with the centred content (1000px
+    // max). % = the panel's content width; + 1rem for the bled-over padding.
+    padding: 0.75rem max(1rem, calc((100% - 1000px) / 2 + 1rem));
+    // bleeds over the panel padding, edge to edge
+    margin: -2rem -1rem 2rem;
     min-width: 0;
     background-color: var(--white);
     border-bottom: 1px solid var(--gray-200);
-    border-radius: 0 0 12px 12px;
     box-shadow: var(--shadow-sm);
     
     .btn-back {
+      @include topbar-back;
+    }
+    
+    // Same build as the cards' "View chat" button: text, then a 16px icon
+    // in the text colour.
+    .header-preview {
       flex-shrink: 0;
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 8px;
-      background-color: $mainColour;
-      color: white;
-      &:hover {
-        background-color: var(--primary-hover);
+      gap: 0.375rem;
+      padding: 0.375rem 0.875rem;
+      font-size: 0.8125rem;
+      min-height: 2.125rem;
+      
+      .header-preview-icon {
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
+        background-color: currentColor;
+        mask: url('/icons/external-link.svg') no-repeat center / contain;
+        -webkit-mask: url('/icons/external-link.svg') no-repeat center / contain;
       }
+      
+      &.is-open .header-preview-icon {
+        mask-image: url('/icons/x.svg');
+        -webkit-mask-image: url('/icons/x.svg');
+      }
+    }
+    
+    // "Mes Chatbots" in gray above the chatbot name, linking back
+    .edit-title {
+      @include topbar-title;
+    }
+    
+    .edit-title-parent {
+      @include topbar-parent;
     }
     
     h1 {
@@ -2982,36 +3398,44 @@ MOODLE COURSES MODAL
       padding: 0.375rem 0.75rem;
       border-radius: 9999px;
       font-size: 0.813rem;
-      font-weight: 600;
+      font-weight: 500;
       white-space: nowrap;
       
+      // Same look as the dashboard cards' badges: soft tint, a dot instead
+      // of the icon, soft blue while processing.
+      &.status-ready,
+      &.status-error {
+        img {
+          display: none;
+        }
+        
+        &::before {
+          content: '';
+          flex-shrink: 0;
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background-color: currentColor;
+        }
+      }
+      
       &.status-ready {
-        background-color: transparent;
-        color: #34bf0b;
-        border: 1px solid #34bf0b;
+        background-color: #eef6f0;
+        color: var(--success-color);
       }
       
       &.status-syncing {
-        background-color: #dbeafe;
+        background-color: #eef4ff;
         color: #1d4ed8;
         .loading-spinner{
-          border: 2px solid var(--gray-300);
+          border: 2px solid #c7d7fe;
           border-top: 2px solid #1d4ed8;
         }
       }
       
       &.status-error {
-        background-color: #fecaca;
-        color: #dc2626;
-        gap: 0.1rem;
-        img{
-          display: none!important;
-        }
-        span{
-          width: 18px;
-          height: 20px;
-          color: #dc2626;
-        }
+        background-color: #fdeeed;
+        color: #b42318;
       }
       
       &.status-waiting {
@@ -3122,6 +3546,12 @@ MOODLE COURSES MODAL
             white-space: nowrap;
           }
           
+          .file-note {
+            margin-top: 0.25rem;
+            font-size: 0.6875rem;
+            color: #6b7280;
+          }
+          
           .file-error {
             margin-top: 0.25rem;
             font-size: 0.6875rem;
@@ -3154,7 +3584,7 @@ MOODLE COURSES MODAL
       }
     }
   }
-
+  
   .sync-error-banner {
     display: flex;
     align-items: flex-start;
@@ -3163,37 +3593,37 @@ MOODLE COURSES MODAL
     background-color: #fef2f2;
     border: 1px solid #fecaca;
     border-radius: var(--border-radius);
-
+    
     .sync-error-icon {
       flex-shrink: 0;
       margin-top: 0.0625rem;
     }
-
+    
     .sync-error-content {
       display: flex;
       flex-direction: column;
       gap: 0.125rem;
       min-width: 0;
     }
-
+    
     .sync-error-title {
       font-size: 0.8125rem;
       font-weight: 600;
       color: #991b1b;
     }
-
+    
     .sync-error-message {
       font-size: 0.8125rem;
       color: #7f1d1d;
       word-break: break-word;
     }
   }
-
+  
   .edit-main {
     display: flex;
     flex-direction: column;
     gap: 2rem;
-
+    
     .edit-section {
       background-color: var(--white);
       border-radius: var(--border-radius-lg);
@@ -3211,20 +3641,69 @@ MOODLE COURSES MODAL
         }
       }
       .section-header {
-        padding: 1.5rem;
+        display: flex;
+        // a button next to the title ("Manage sources") goes under it on
+        // phones instead of squeezing it
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem;
+        padding: 1.5rem 1.5rem 1.5rem 3rem;
         border-bottom: 1px solid var(--gray-200);
         background-color: var(--gray-50);
         
         h2 {
+          // auto basis: the title's own width decides when the button wraps
+          flex: 1 1 auto;
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          gap: 0.625rem;
           margin: 0;
           font-size: 1.25rem;
           font-weight: 600;
           color: var(--gray-900);
+
+          @media (max-width: 768px) {
+            font-size: 1rem;
+          }
+        }
+
+
+        // same icons as the table of contents; file passed via --section-icon
+        .section-icon {
+          flex-shrink: 0;
+          width: 20px;
+          height: 20px;
+          margin-left: calc(-20px - 0.625rem);
+          background-color: currentColor;
+          mask: var(--section-icon) no-repeat center / contain;
+          -webkit-mask: var(--section-icon) no-repeat center / contain;
+
+          // no room to hang the icon in the narrow padding
+          @media (max-width: 768px) {
+            margin-left: 0;
+          }
+        }
+      }
+      > .section-content {
+        animation: section-drawer-open 0.25s ease-out;
+      }
+      
+      @keyframes section-drawer-open {
+        from {
+          opacity: 0;
+          transform: translateY(-6px);
+        }
+      }
+      
+      @media (prefers-reduced-motion: reduce) {
+        > .section-content {
+          animation: none;
         }
       }
       
       .section-content {
-        padding: 1.5rem 6rem;
+        padding: 1.5rem 3rem;
         display: flex;
         flex-direction: column;
         gap: 1.5rem;
@@ -3241,10 +3720,31 @@ MOODLE COURSES MODAL
             .field-label {
               padding-top: 0;
             }
+            > .field-edit {
+              margin-left: 2rem;
+              width: auto;
+            }
+          }
+          &.stacked {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.5rem;
+            .field-label {
+              min-width: unset;
+              padding-top: 0;
+            }
+            .field-display-row {
+              margin-left: 2rem;
+            }
+            // edit mode indented too
+            > .field-edit {
+              margin-left: 2rem;
+              width: auto;
+            }
           }
           .field-label {
-            font-size: 0.875rem;
-            color: var(--gray-600);
+            font-size: 1rem;
+            color: var(--gray-800);
             font-weight: 700;
             flex-shrink: 0;
             min-width: 140px;
@@ -3274,7 +3774,7 @@ MOODLE COURSES MODAL
               left: 50%;
               bottom: calc(100% + 6px);
               transform: translateX(-50%);
-              background-color: var(--gray-800, #1f2937);
+              background-color: #232323;
               color: #fff;
               font-size: 0.75rem;
               font-weight: 400;
@@ -3295,16 +3795,18 @@ MOODLE COURSES MODAL
           .field-display {
             display: flex;
             gap: 8px;
-            min-width: 0; 
+            min-width: 0;
             align-items: flex-start;
             align-items: center;
+            border-bottom: 1px solid var(--gray-200, #e5e7eb);
             .field-value {
               flex: 1;
               min-width: 0; 
               overflow: hidden;
               text-overflow: ellipsis;
               white-space: nowrap;
-              font-size: .95rem;
+              padding: 0.4rem 0;
+              font-size: 0.9rem;
             }
             
             .field-text {
@@ -3318,8 +3820,73 @@ MOODLE COURSES MODAL
               text-overflow: ellipsis;
               word-break: break-word;
               margin: 0; // Remove default paragraph margin
+              padding: 0.4rem 0;
+              font-size: 0.9rem;
             }
             
+          }
+          
+          // Short confirmation after a save: a "✓ Saved" pill pops in next to
+          // the field, then fades out (2s, see flashSaved in
+          // edit-chatbot.component.ts).
+          
+          .save-confirmation {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.15rem 0.6rem;
+            border-radius: 9999px;
+            background-color: #eef6f0;
+            color: var(--success-color);
+            font-size: 0.75rem;
+            font-weight: 500;
+            white-space: nowrap;
+            animation: save-confirmation 2s ease-out forwards;
+            
+            .save-check {
+              width: 12px;
+              height: 12px;
+              background-color: currentColor;
+              mask: url('/icons/check.svg') no-repeat center / contain;
+              -webkit-mask: url('/icons/check.svg') no-repeat center / contain;
+            }
+          }
+          
+          @keyframes save-confirmation {
+            0% {
+              opacity: 0;
+              transform: scale(0.8);
+            }
+            12% {
+              opacity: 1;
+              transform: scale(1.05);
+            }
+            20%, 80% {
+              opacity: 1;
+              transform: scale(1);
+            }
+            100% {
+              opacity: 0;
+            }
+          }
+          
+          @media (prefers-reduced-motion: reduce) {
+            .save-confirmation {
+              animation: none;
+            }
+          }
+          
+          // value (underlined .field-display) + its edit button beside it,
+          // so the underline stops at the text
+          .field-display-row {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            min-width: 0;
+            
+            .btn-icon {
+              flex-shrink: 0;
+            }
           }
           
           .field-edit {
@@ -3328,9 +3895,22 @@ MOODLE COURSES MODAL
             gap: 0.75rem;
             width: 100%;
             .edit-actions {
+              position: relative;
               display: flex;
+              align-items: center;
               gap: 0.5rem;
               justify-content: flex-end;
+              .save-confirmation.under-actions {
+                position: absolute;
+                top: calc(100% + 0.375rem);
+                right: 0;
+              }
+              // same size as the header's "Test the chat" button
+              .btn {
+                padding: 0.375rem 0.875rem;
+                font-size: 0.8125rem;
+                min-height: 2.125rem;
+              }
             }
             // Persona Styles
             .persona-display {
@@ -3467,9 +4047,29 @@ MOODLE COURSES MODAL
                 min-width: unset;
               }
             }
-            .field-display{
-              padding-left: 2rem;
+            .field-display-row {
+              margin-left: 2rem;
               align-items: flex-start;
+            }
+            // edit mode and the "+ Add" buttons indented like the value
+            > .field-edit {
+              align-self: stretch;
+              margin-left: 2rem;
+              width: auto;
+            }
+            > .btn {
+              margin-left: 2rem;
+            }
+            .field-display{
+              align-items: flex-start;
+              // no underline on the suggestions list
+              padding-bottom: 0;
+              border-bottom: none;
+              
+              // the opening question is a single line: underlined like Name
+              &.opening-question-display {
+                border-bottom: 1px solid var(--gray-200, #e5e7eb);
+              }
             }
           }
           
@@ -3478,11 +4078,9 @@ MOODLE COURSES MODAL
             flex-direction: column;
             gap: 0.25rem;
             flex: 1;
-            padding-right: 1rem;
-            margin-right: .5rem;
             .suggestion-item {
               padding: 0.4rem 0;
-              font-size: 0.85rem;
+              font-size: 0.9rem;
               color: var(--gray-700);
               border-bottom: 1px solid var(--gray-200, #e5e7eb);
               
@@ -3525,92 +4123,6 @@ MOODLE COURSES MODAL
           .toggle-row{
             .field-label{
               padding-top: 0;
-            }
-          }
-          &.avatar-field {
-            .avatar-row {
-              display: flex;
-              align-items: center;
-              gap: 1rem;
-              margin-top: 0.5rem;
-            }
-            // Same 50x50 circle the chat uses next to assistant messages.
-            .avatar-preview {
-              flex-shrink: 0;
-              width: 50px;
-              height: 50px;
-              border-radius: 50%;
-              position: relative;
-              overflow: hidden;
-              background: rgba(255, 255, 255, 0.5);
-              border: 1px solid var(--gray-200);
-              
-              img {
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                object-position: center;
-              }
-            }
-            .avatar-actions {
-              display: flex;
-              flex-direction: column;
-              align-items: flex-start;
-              gap: 0.35rem;
-            }
-          }
-
-          &.branding-field {
-            .branding-colors {
-              display: flex;
-              flex-wrap: wrap;
-              gap: 1.5rem;
-              margin-top: 0.75rem;
-            }
-            .branding-color {
-              display: flex;
-              flex-direction: column;
-              gap: 0.35rem;
-
-              input[type="color"] {
-                width: 48px;
-                height: 32px;
-                padding: 0;
-                border: 1px solid var(--gray-300);
-                border-radius: 6px;
-                background: none;
-                cursor: pointer;
-              }
-            }
-            .branding-logo {
-              display: flex;
-              flex-direction: column;
-              gap: 0.35rem;
-              margin-top: 1rem;
-            }
-            .branding-logo-row {
-              display: flex;
-              align-items: center;
-              gap: 1rem;
-            }
-            .branding-logo-preview {
-              flex-shrink: 0;
-              height: 40px;
-              max-width: 160px;
-              display: flex;
-              align-items: center;
-
-              img {
-                max-height: 40px;
-                max-width: 160px;
-                object-fit: contain;
-              }
-            }
-            .branding-logo-actions {
-              display: flex;
-              flex-direction: column;
-              align-items: flex-start;
-              gap: 0.35rem;
             }
           }
         }
@@ -3743,28 +4255,36 @@ MOODLE COURSES MODAL
           }
         }
         // Settings Styles
+
         .settings-group {
           display: flex;
           flex-direction: column;
           gap: 1rem;
-          padding: 1rem;
-          background-color: white;
-          border-radius: var(--border-radius);
-          border: 1px solid var(--gray-200);
-          
+          padding: 0.5rem 0;
+          & + .settings-group {
+            padding-top: 1.5rem;
+            border-top:1px solid var(--gray-200);
+          }
+
           h4 {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
             margin: 0;
             font-size: 1rem;
-            font-weight: 600;
-            color: var(--gray-900);
-            padding-bottom: 0.5rem;
-            border-bottom: 1px solid var(--gray-300);
+            font-weight: 700;
+            color: var(--gray-800);
+          }
+          > :not(h4) {
+            margin-left: 2rem;
           }
           .settings-list {
             display: flex;
             justify-content: space-between;
             gap: 1rem;
+            // each card stretches to the row's tallest one
             .setting-item {
+              display: flex;
               .setting-label {
                 display: flex;
                 align-items: flex-start;
@@ -3834,10 +4354,10 @@ MOODLE COURSES MODAL
                 display: flex;
                 align-items: center;
                 gap: 0.5rem;
-                padding: 0.75rem;
-                background-color: var(--white);
-                border-radius: var(--border-radius);
+                padding: 0.4rem 0.4rem 0.4rem 0.85rem;
                 border: 1px solid var(--gray-300);
+                border-radius: var(--border-radius-lg);
+                background: var(--white);
                 
                 code {
                   flex: 1;
@@ -3865,27 +4385,49 @@ MOODLE COURSES MODAL
           }
           .status-control {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
             gap: 1rem;
-            padding: 1rem;
+
+            .toggle-switch {
+              margin-top: -1px;
+            }
+            padding: 0;
             background-color: var(--white);
             border-radius: var(--border-radius);
-            border: 1px solid var(--gray-200);
-            
+            border: 0;
             .status-info {
               flex: 1;
               strong {
                 display: block;
-                font-size: 1rem;
+                font-size: 0.875rem;
                 font-weight: 600;
-                color: var(--gray-900);
+                color: var(--gray-500);
                 margin-bottom: 0.25rem;
               }
               p {
                 margin: 0;
-                font-size: 0.875rem;
+                font-size: 0.8125rem;
                 color: var(--gray-600);
+              }
+              .online-status {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4rem;
+                color: #b42318;
+
+                &::before {
+                  content: '';
+                  flex-shrink: 0;
+                  width: 8px;
+                  height: 8px;
+                  border-radius: 50%;
+                  background-color: currentColor;
+                }
+
+                &.is-online {
+                  color: var(--success-color);
+                }
               }
             }
             button {
@@ -3940,6 +4482,12 @@ MOODLE COURSES MODAL
         display: flex;
         gap: 0.5rem;
         justify-content: flex-end;
+        // same size as the header's "Test the chat" button
+        .btn {
+          padding: 0.375rem 0.875rem;
+          font-size: 0.8125rem;
+          min-height: 2.125rem;
+        }
       }
     }
     
@@ -3979,6 +4527,33 @@ MOODLE COURSES MODAL
       }
     }
   }
+  // Delete, kept discreet at the bottom of the editor.
+  .danger-zone {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    padding: 1rem 1.5rem;
+    border: 1px solid #f5c2c0;
+    border-radius: var(--border-radius-lg);
+    background-color: var(--white);
+    
+    .danger-zone-text strong {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--gray-700);
+    }
+    
+    .btn {
+      gap: 0.375rem;
+    }
+    
+    .action-error {
+      flex-basis: 100%;
+    }
+  }
+  
   .actions-grid {
     display: flex;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -4074,7 +4649,8 @@ MOODLE COURSES MODAL
       }
       
       &:focus + .toggle-slider {
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        outline: 2px solid var(--primary-color);
+        outline-offset: 2px;
       }
       
       &:disabled + .toggle-slider {
@@ -4154,7 +4730,7 @@ MOODLE COURSES MODAL
   align-items: center;
   gap: 0.5rem;
   padding: 0 0.25rem;
-  margin-top: 0.75rem;
+  margin-top: 0rem;
   cursor: pointer;
   
   input[type="checkbox"] {
@@ -4166,44 +4742,6 @@ MOODLE COURSES MODAL
   .force-ocr-label {
     font-size: 0.85rem;
     font-weight: 500;
-  }
-  
-  .info-tooltip {
-    position: relative;
-    display: inline-flex;
-    cursor: help;
-    
-    img {
-      opacity: 0.5;
-      transition: opacity 0.2s;
-    }
-    
-    &:hover img {
-      opacity: 0.8;
-    }
-    
-    .tooltip-text {
-      display: none;
-      position: absolute;
-      left: 50%;
-      bottom: calc(100% + 6px);
-      transform: translateX(-50%);
-      background-color: var(--gray-800, #1f2937);
-      color: #fff;
-      font-size: 0.75rem;
-      font-weight: 400;
-      padding: 0.5rem 0.75rem;
-      border-radius: 0.5rem;
-      white-space: normal;
-      width: max-content;
-      max-width: 260px;
-      z-index: 10;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-    }
-    
-    &:hover .tooltip-text {
-      display: block;
-    }
   }
 }
 
@@ -4312,6 +4850,26 @@ NEW CHATBOT WIZARD
         opacity: 0.3;
       }
     }
+    .breadcrumb-parent {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-weight: 500;
+      color: var(--gray-600);
+      cursor: pointer;
+      transition: color 0.2s;
+      &:hover {
+        color: var(--primary-color);
+      }
+    }
+    .breadcrumb-parent,
+    .breadcrumb-current {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .breadcrumb-current {
       color: $mainColour;
       font-weight: 500;
@@ -4394,7 +4952,7 @@ NEW CHATBOT WIZARD
       }
       .progress-step.active .step-indicator {
         background-color: var(--primary-color);
-        color: var(--white);
+        color: #232323;
         border-color: var(--primary-color);
         border-color: $mainColour;
         background-color: $light;
@@ -4409,7 +4967,7 @@ NEW CHATBOT WIZARD
       .progress-step.completed .step-indicator {
         background-color: var(--success-color);
         background-color: $mainColour;
-        color: var(--white);
+        color: #232323;
         border-color: var(--success-color);
         border-color: $mainColour;
         background-color: $mainColour;
@@ -4476,7 +5034,7 @@ NEW CHATBOT WIZARD
         gap: 0.25rem;
         padding: 0.5rem 0.75rem;
         background-color: var(--primary-color);
-        color: var(--white);
+        color: #232323;
         border-radius: 9999px;
         font-size: 0.875rem;
         font-weight: 600;
@@ -4663,7 +5221,7 @@ NEW CHATBOT WIZARD
               gap: 0.375rem;
               padding: 0.375rem 0.5rem;
               background-color: var(--primary-color);
-              color: var(--white);
+              color: #232323;
               border-radius: 9999px;
               font-size: 0.75rem;
               font-weight: 600;
@@ -5017,8 +5575,7 @@ WIZARD STEPS
   gap: 1rem;
   padding: 1rem;
   margin-top: 1rem;
-  border-top: 1px solid var(--gray-200);
-  
+  margin-bottom: 1rem;
   .btn-pagination {
     display: flex;
     align-items: center;
@@ -5058,7 +5615,7 @@ WIZARD STEPS
     gap: 0.25rem;
     
     .page-indicator {
-      font-size: 0.9375rem;
+      font-size: 0.8rem;
       font-weight: 600;
       color: var(--gray-800);
     }
@@ -5272,7 +5829,7 @@ WIZARD STEPS
     
     &.active {
       background-color: var(--primary-color);
-      color: var(--white);
+      color: #232323;
       border-color: var(--primary-color);
       font-weight: 600;
     }
@@ -5712,7 +6269,7 @@ RESPONSIVE - COURSE SELECTION
     left: 0.25rem;
     padding: 0.125rem 0.5rem;
     background-color: var(--warning-color);
-    color: var(--white);
+    color: #232323;
     border-radius: 9999px;
     font-size: 0.625rem;
     font-weight: 700;
@@ -7044,7 +7601,7 @@ CHAT PAGE
   background-color: #232323;
   border-bottom: 1px solid var(--gray-200);
   box-shadow: var(--shadow-sm);
-
+  
   .chat-header-info {
     flex: 1;
   }
@@ -7055,8 +7612,8 @@ CHAT PAGE
     font-weight: 600;
     color: white;
   }
-
-  .clear-chat-btn {
+  
+  app-conversation-menu {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
@@ -7087,7 +7644,7 @@ CHAT PAGE
   .clear-chat-btn + .language-selector {
     margin-left: 0;
   }
-
+  
   .language-selector {
     margin-left: auto;
     
@@ -7155,14 +7712,14 @@ CHAT PAGE
     gap: 1rem;
     color: var(--gray-400);
     /*  background-color: #fffaf0; */
-
+    
     img {
       width: 300px;
       max-width: min(60vw, 300px);
       max-height: 35vh;
       height: auto;
       object-fit: contain;
-
+      
       // Custom uploads are square icons, not the wide default logo:
       // render at a smaller footprint without any round border.
       &.has-custom-avatar {
@@ -7171,7 +7728,7 @@ CHAT PAGE
         border-radius: 0;
       }
     }
-
+    
     h3 {
       color: var(--gray-700);
       margin: 0;
@@ -7300,12 +7857,12 @@ CHAT PAGE
         code {
           word-break: break-word;
         }
-
+        
         // Rendered mermaid diagram, click to open it full screen.
         .mermaid {
           cursor: zoom-in;
         }
-
+        
         .inline-citation {
           display: inline-flex;
           align-items: center;
@@ -7351,12 +7908,12 @@ CHAT PAGE
           text-decoration: none;
           transition: background-color 0.15s, border-color 0.15s;
           cursor: pointer;
-
+          
           &:hover {
             /* background-color: var(--gray-100); */
             border-color: var(--gray-300);
           }
-
+          
           .citation-number {
             display: flex;
             align-items: center;
@@ -7380,11 +7937,11 @@ CHAT PAGE
           }
         }
       }
-
+      
       // Owner/admin-only retrieved-chunks debug panel.
       .debug-chunks {
         margin: 0.1rem 0.5rem 0;
-
+        
         .debug-chunks-toggle {
           display: inline-flex;
           align-items: center;
@@ -7400,34 +7957,34 @@ CHAT PAGE
           cursor: pointer;
           opacity: 0;
           transition: opacity 0.2s, color 0.15s;
-
+          
           .debug-chunks-caret {
             font-size: 0.6rem;
           }
-
+          
           &:hover {
             color: var(--gray-700);
           }
         }
-
+        
         // Keep the toggle visible while its panel is open, even off-hover.
         &.open .debug-chunks-toggle {
           opacity: 0.7;
         }
-
+        
         .debug-chunks-list {
           display: flex;
           flex-direction: column;
           gap: 0.5rem;
           margin-top: 0.5rem;
         }
-
+        
         .debug-chunk {
           border: 1px solid var(--gray-200);
           border-radius: 8px;
           background: var(--surface-ground);
           padding: 0.5rem 0.6rem;
-
+          
           .debug-chunk-header {
             display: flex;
             flex-wrap: wrap;
@@ -7435,25 +7992,25 @@ CHAT PAGE
             gap: 0.5rem;
             font-size: 0.72rem;
             color: var(--gray-600);
-
+            
             .debug-chunk-id {
               font-weight: 700;
               color: var(--primary-color);
             }
-
+            
             .debug-chunk-file {
               font-weight: 600;
               color: var(--gray-800);
             }
           }
-
+          
           .debug-chunk-headings {
             margin-top: 0.25rem;
             font-size: 0.72rem;
             font-style: italic;
             color: var(--gray-500);
           }
-
+          
           .debug-chunk-content {
             margin: 0.4rem 0 0;
             max-height: 16rem;
@@ -7467,27 +8024,27 @@ CHAT PAGE
           }
         }
       }
-
+      
       .message-footer {
         display: flex;
         align-items: center;
         gap: 0.25rem;
       }
-
+      
       .message-timestamp {
         font-size: 0.75rem;
         color: var(--gray-500);
         padding: 0 0.5rem;
         opacity: 0;
         transition: opacity 0.2s;
-
+        
         // Touch devices never hover, so the footer stays visible instead of
         // reserving an invisible box that offsets the copy button.
         @media (hover: none) {
           opacity: 1;
         }
       }
-
+      
       .message-copy-btn {
         display: inline-flex;
         align-items: center;
@@ -7499,39 +8056,39 @@ CHAT PAGE
         cursor: pointer;
         opacity: 0;
         transition: opacity 0.2s, background-color 0.15s;
-
+        
         img {
           opacity: 0.55;
         }
-
+        
         &:hover {
           background-color: var(--gray-100);
-
+          
           img {
             opacity: 0.9;
           }
         }
-
+        
         // Keep the confirmation visible after the pointer leaves the message.
         &.copied {
           opacity: 1;
         }
-
+        
         // Touch devices never hover, so the button would stay invisible.
         @media (hover: none) {
           opacity: 1;
         }
       }
-
+      
       &:hover .message-timestamp,
       &:hover .message-copy-btn {
         opacity: 1;
       }
-
+      
       &:hover .debug-chunks-toggle {
         opacity: 0.7;
       }
-
+      
       // User message styles
       &.message-user {
         justify-content: flex-end;
@@ -7566,7 +8123,7 @@ CHAT PAGE
         .message-footer {
           justify-content: flex-end;
         }
-
+        
         .message-timestamp {
           text-align: right;
         }
@@ -7593,7 +8150,7 @@ CHAT PAGE
             border: none;
             border-radius: 0;
             overflow: hidden;
-
+            
             img {
               position: static;
               width: 100%;
@@ -7630,21 +8187,21 @@ CHAT PAGE
           border-radius: 16px;
           width: fit-content;
           min-width: 0;
-
+          
           .thinking-icon {
             flex-shrink: 0;
             animation: thinkingPulse 1.6s ease-in-out infinite;
           }
-
+          
           .thinking-label {
             font-size: 0.9rem;
             font-weight: 500;
             // Animated shimmer sweeping across the label.
             background: linear-gradient(
-              90deg,
-              var(--gray-400) 25%,
-              var(--gray-900) 50%,
-              var(--gray-400) 75%
+            90deg,
+            var(--gray-400) 25%,
+            var(--gray-900) 50%,
+            var(--gray-400) 75%
             );
             background-size: 200% 100%;
             -webkit-background-clip: text;
@@ -7662,14 +8219,14 @@ CHAT PAGE
   padding: .5rem .5rem;
   /*   border-top: 1px solid var(--gray-200);
   box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05); */
-  box-shadow: rgba(0, 0, 0, 0.24) 0px 2px 6px;
+  box-shadow: rgba(0, 0, 0, 0.05) 0px 2px 6px;
   background-color: white;
   box-sizing: border-box;
   width: calc(100% - 2rem);
   max-width: 1000px;
   margin: 0 auto 1rem;
-  border-radius: 20px;
-  border: 1px solid transparent;
+  border-radius: 40px;
+  border: 1px solid #00000014;
   &:hover{
     border: 1px solid rgba(0,0,0,.2);
   }
@@ -7681,9 +8238,9 @@ CHAT PAGE
     display: flex;
     gap: 0.75rem;
     width: 100%;
-    align-items: flex-end;
+    align-items: center;
   }
-
+  
   .chat-input {
     flex: 1;
     min-width: 0;
@@ -7725,8 +8282,15 @@ CHAT PAGE
     align-items: center;
     justify-content: center;
     
-    img {
-      margin: 0;
+    // paper plane in the button's text colour
+    .send-icon {
+      width: 20px;
+      height: 20px;
+      // optical centring: the plane's mass sits low-left
+      margin: 1px 1px 0 0;
+      background-color: currentColor;
+      mask: url('/icons/send.svg') no-repeat center / contain;
+      -webkit-mask: url('/icons/send.svg') no-repeat center / contain;
     }
     
     &:disabled {
@@ -7757,7 +8321,7 @@ p.disclaimer{
   font-size: 0.78rem;
   line-height: 1.35;
   color: rgba(90, 65, 0, 0.95);
-
+  
   .pii-warning-icon {
     flex-shrink: 0;
     width: 16px;
@@ -7767,11 +8331,11 @@ p.disclaimer{
     mask: url('/icons/icon_lock.svg') no-repeat center / contain;
     -webkit-mask: url('/icons/icon_lock.svg') no-repeat center / contain;
   }
-
+  
   .pii-warning-text {
     flex: 1;
   }
-
+  
   .pii-warning-dismiss {
     flex-shrink: 0;
     border: none;
@@ -7782,7 +8346,7 @@ p.disclaimer{
     line-height: 1;
     color: inherit;
     opacity: 0.6;
-
+    
     &:hover {
       opacity: 1;
     }
@@ -7801,7 +8365,7 @@ p.disclaimer{
   padding: 2rem;
   background: rgba(0, 0, 0, 0.6);
   cursor: zoom-out;
-
+  
   .diagram-zoom-content {
     display: flex;
     align-items: center;
@@ -7812,7 +8376,7 @@ p.disclaimer{
     border-radius: 12px;
     background: var(--white);
     box-shadow: var(--shadow-lg);
-
+    
     svg {
       // Mermaid writes an inline max-width sized for the message bubble.
       max-width: none !important;
@@ -7820,7 +8384,7 @@ p.disclaimer{
       height: 100%;
     }
   }
-
+  
   .diagram-zoom-close {
     position: absolute;
     top: 1rem;
@@ -7837,7 +8401,7 @@ p.disclaimer{
     line-height: 1;
     color: var(--gray-700);
     cursor: pointer;
-
+    
     &:hover {
       background: var(--white);
     }
@@ -7890,56 +8454,56 @@ p.disclaimer{
   .chat-header {
     padding: 0.75rem 1rem;
     gap: 0.5rem;
-
+    
     .chat-title {
       font-size: 1rem;
     }
-
+    
     .language-selector .language-select {
       min-width: auto;
       padding: 0.3rem 1.4rem 0.3rem 0.6rem;
       font-size: 0.8rem;
     }
   }
-
+  
   .chat-messages {
     padding: 1rem;
-
+    
     .chat-empty-state {
       gap: 0.75rem;
-
+      
       h3 {
         font-size: 1.25rem;
       }
-
+      
       p {
         font-size: 0.9rem;
       }
     }
-
+    
     .messages-list {
       gap: 1rem;
-
+      
       .message {
         gap: 0.75rem;
-
+        
         .message-avatar {
           width: 36px;
           height: 36px;
         }
-
+        
         &.message-assistant .message-avatar img {
           width: 70px;
           left: -15px;
           top: 5px;
         }
-
+        
         &.message-assistant .message-avatar.has-custom-avatar img {
           width: 100%;
           left: auto;
           top: auto;
         }
-
+        
         &.message-user .message-avatar img {
           width: 22px;
           top: 8px;
@@ -7947,7 +8511,7 @@ p.disclaimer{
       }
     }
   }
-
+  
   .message .message-text {
     max-width: 100%;
   }
@@ -7960,12 +8524,12 @@ p.disclaimer{
     .chat-header-logo {
       height: 26px;
     }
-
+    
     .chat-title {
       font-size: 0.9rem;
     }
   }
-
+  
   .chat-messages {
     padding: 0.5rem 0.25rem;
 
@@ -7974,33 +8538,33 @@ p.disclaimer{
         font-size: 1.1rem;
       }
     }
-
+    
     .messages-list {
       .message {
         gap: 0.25rem;
-
+        
         .message-avatar {
           width: 32px;
           height: 32px;
         }
-
+        
         &.message-assistant .message-avatar img {
           width: 60px;
           left: -12px;
           top: 4px;
         }
-
+        
         &.message-assistant .message-avatar.has-custom-avatar img {
           width: 100%;
           left: auto;
           top: auto;
         }
-
+        
         &.message-user .message-avatar img {
           width: 20px;
           top: 6px;
         }
-
+        
         .message-text {
           padding: 0.75rem;
           font-size: 0.9rem;
@@ -8008,7 +8572,7 @@ p.disclaimer{
       }
     }
   }
-
+  
   p.disclaimer {
     font-size: 0.65rem;
     padding: 0 0.75rem;
@@ -8020,16 +8584,16 @@ p.disclaimer{
 @media (max-height: 600px) {
   .chat-messages .chat-empty-state {
     gap: 0.5rem;
-
+    
     img {
       max-height: 22vh;
       max-width: min(40vw, 180px);
     }
-
+    
     h3 {
       font-size: 1rem;
     }
-
+    
     p {
       font-size: 0.85rem;
     }
@@ -8172,9 +8736,9 @@ RESPONSIVE DESIGN
     padding: 1rem 0.5rem;
   }
   
-  .edit-chatbot-content {
-    .edit-header {
-      margin: -1rem -0.5rem 0;
+  .edit-panel {
+    > .edit-header {
+      margin: -1rem -0.5rem 1.5rem;
       padding: 0.5rem 0.75rem;
       top: -1rem;
       
@@ -8204,7 +8768,12 @@ RESPONSIVE DESIGN
   }
   
   .settings-group {
-    padding: 0.75rem !important;
+    padding: 0.5rem 0 !important;
+
+    // less room on phones
+    > :not(h4) {
+      margin-left: 0.75rem !important;
+    }
     
     .fields-list {
       .url-display,

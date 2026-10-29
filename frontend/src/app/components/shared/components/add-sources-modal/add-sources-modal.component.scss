@@ -1,0 +1,150 @@
+.add-sources-modal {
+  max-width: 920px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.add-sources-header {
+  align-items: flex-start;
+
+  .header-titles {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  h2:focus {
+    outline: none;
+  }
+
+  .header-hint {
+    font-size: 0.8rem;
+    color: var(--gray-500);
+    font-weight: 400;
+  }
+}
+
+// Fixed height so switching views does not resize the dialog; it shrinks on
+// short screens because the dialog itself is capped at 90vh. The library
+// fills it and scrolls its own list.
+.picker-body {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 600px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.picker-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px;
+  color: var(--gray-500);
+  font-size: 0.85rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+.picker-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 0;
+  font-size: 0.85rem;
+  color: var(--error-color);
+}
+
+.add-sources-footer {
+  .footer-summary {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 0.8rem;
+  }
+
+  .footer-count {
+    font-weight: 500;
+    color: var(--gray-600);
+  }
+
+  .footer-change {
+    font-weight: 700;
+
+    &.added {
+      color: #b7791f;
+    }
+
+    &.removed {
+      color: #b91c1c;
+    }
+  }
+
+  .footer-actions {
+    display: flex;
+    gap: 0.75rem;
+  }
+}
+
+// ------------------------------------------------------------------
+// Phones: full-screen dialog
+// ------------------------------------------------------------------
+
+@media (max-width: 640px) {
+  .modal-overlay.add-sources-overlay {
+    padding: 0;
+  }
+
+  .modal-container.add-sources-modal {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .modal-header.add-sources-header {
+    padding: 12px 16px;
+
+    h2 {
+      font-size: 1.15rem;
+    }
+
+    .header-hint {
+      display: none;
+    }
+  }
+
+  .picker-body {
+    flex: 1 1 auto;
+  }
+
+  .modal-footer.add-sources-footer {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 0;
+
+    .footer-summary {
+      flex-basis: 100%;
+      justify-content: center;
+    }
+
+    .footer-actions {
+      flex: 1;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      width: auto;
+      justify-content: center;
+    }
+  }
+}

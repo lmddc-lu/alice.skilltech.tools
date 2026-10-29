@@ -1,12 +1,13 @@
 import {
-  Component,
   ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
   computed,
   effect,
-  signal,
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -25,9 +26,16 @@ import { ChatbotService } from '../../../../services/chatbot/chatbot.service';
 })
 export class ChatbotSettingsComponent {
   private chatbotService = inject(ChatbotService);
-  private translate = inject(TranslateService);
+
+  // value just copied: shows a short "Copied" confirmation by its button
+  copied = signal<'url' | 'endpoint' | 'token' | null>(null);
+  private copiedTimer?: ReturnType<typeof setTimeout>;
+  private clearCopiedTimer = inject(DestroyRef).onDestroy(() =>
+    clearTimeout(this.copiedTimer)
+  );
 
   chatbot = input.required<ChatbotItem>();
+
   chatbotChange = output<ChatbotItem>();
   showQRModal = output<void>();
 
@@ -148,27 +156,25 @@ export class ChatbotSettingsComponent {
   changePassword(): void {
     this.isEditingPassword.set(true);
     this.editPasswordValue.set('');
+    this.passwordVisible.set(true);
+  }
+
+  // Shows the "Copied" confirmation next to a copy button for two seconds.
+  private flashCopied(value: 'url' | 'endpoint' | 'token'): void {
+    clearTimeout(this.copiedTimer);
+    this.copied.set(value);
+    this.copiedTimer = setTimeout(() => this.copied.set(null), 2000);
   }
 
   copyUrl(): void {
     const url = this.chatbot().chatbot_url;
     if (url) {
-      navigator.clipboard.writeText(url).catch((err) => {
-        console.error('Failed to copy URL:', err);
-      });
-    }
-  }
-
-  toggleTokenVisibility(): void {
-    this.showToken.update((show) => !show);
-  }
-
-  copyToken(): void {
-    const token = this.chatbot().chatbot_token;
-    if (token) {
-      navigator.clipboard.writeText(token).catch((err) => {
-        console.error('Failed to copy token:', err);
-      });
+      navigator.clipboard
+        .writeText(url)
+        .then(() => this.flashCopied('url'))
+        .catch((err) => {
+          console.error('Failed to copy URL:', err);
+        });
     }
   }
 
@@ -177,12 +183,12 @@ export class ChatbotSettingsComponent {
   }
 
   copyApiToken(): void {
-    const token = this.chatbot().token;
-    if (token) {
-      navigator.clipboard.writeText(token).catch((err) => {
+    navigator.clipboard
+      .writeText(this.chatbot().api_token)
+      .then(() => this.flashCopied('token'))
+      .catch((err) => {
         console.error('Failed to copy API token:', err);
       });
-    }
   }
 
   rotateApiToken(): void {
@@ -212,9 +218,12 @@ export class ChatbotSettingsComponent {
   copyApiEndpoint(): void {
     const url = this.apiEndpointUrl();
     if (url) {
-      navigator.clipboard.writeText(url).catch((err) => {
-        console.error('Failed to copy API endpoint URL:', err);
-      });
+      navigator.clipboard
+        .writeText(url)
+        .then(() => this.flashCopied('endpoint'))
+        .catch((err) => {
+          console.error('Failed to copy API endpoint URL:', err);
+        });
     }
   }
 

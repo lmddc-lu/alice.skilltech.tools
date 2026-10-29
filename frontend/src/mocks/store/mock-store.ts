@@ -46,6 +46,10 @@ class MockStore {
   private tickInterval: ReturnType<typeof setInterval> | null = null;
   private currentScenario: string | null = null;
 
+  get scenario(): string | null {
+    return this.currentScenario;
+  }
+
   constructor() {
     if (!this.restoreSnapshot()) {
       this.reset();

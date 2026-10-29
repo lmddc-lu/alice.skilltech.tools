@@ -8,7 +8,13 @@ describe('ChatbotListComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ChatbotListComponent]
+      imports: [ChatbotListComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideTranslateService({ fallbackLang: 'en', lang: 'en' }),
+      ],
     })
     .compileComponents();
 

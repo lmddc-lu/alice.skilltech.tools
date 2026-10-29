@@ -91,6 +91,30 @@ function freeTextOnly(): MockChatbotState[] {
   ];
 }
 
+// a chatbot no source was ever attached to: the API reports it ready, never synced
+function noFiles(): MockChatbotState[] {
+  return [
+    {
+      chatbot: {
+        ...mockChatbotReadyBasic,
+        id: 'cb-nofiles-1',
+        chatbot_url: 'https://example.com/chat/cb-nofiles-1',
+        api_token: 'api-token-nofiles-1',
+        name: 'Assistant sans fichiers',
+        description: 'Chatbot sans aucune source.',
+        datasource_types: [],
+        opening_question: {},
+        prompt_suggestions: {},
+        last_sync: null,
+        status: ChatbotStatus.READY,
+      },
+      files: [],
+      jobFiles: [],
+      jobProgress: { current: 0, total: 0 },
+    },
+  ];
+}
+
 function readyWithCitations(): MockChatbotState[] {
   const files = readyFiles();
   return [
@@ -109,6 +133,21 @@ function readyWithCitations(): MockChatbotState[] {
   ];
 }
 
+function manyChatbots(): MockChatbotState[] {
+  const files = readyFiles().slice(0, 2);
+  return Array.from({ length: 14 }, (_, i) => ({
+    chatbot: {
+      ...mockChatbotReadyBasic,
+      id: `cb-many-${i + 1}`,
+      name: `Assistant ${i + 1}`,
+      status: ChatbotStatus.READY,
+    },
+    files,
+    jobFiles: jobFilesFor(files),
+    jobProgress: { current: files.length, total: files.length },
+  }));
+}
+
 export const SCENARIOS: Record<string, () => MockChatbotState[]> = {
   'ready-basic': readyBasic,
   'processing-midway': processingMidway,
@@ -116,7 +155,11 @@ export const SCENARIOS: Record<string, () => MockChatbotState[]> = {
   empty,
   'moodle-source': moodleSource,
   'free-text-only': freeTextOnly,
+  'no-files': noFiles,
   'ready-with-citations': readyWithCitations,
+  'many-chatbots': manyChatbots,
+  // same chatbot as ready-basic; the library files handler adds 30 files
+  'large-library': readyBasic,
 };
 
 export type ScenarioName = keyof typeof SCENARIOS;

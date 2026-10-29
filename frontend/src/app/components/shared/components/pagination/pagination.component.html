@@ -1,0 +1,27 @@
+<div class="pagination-controls">
+  <button
+    class="btn btn-pagination btn btn-secondary btn-md"
+    type="button"
+    (click)="previousPage()"
+    [disabled]="currentPage() === 1"
+    [attr.aria-label]="'pagination.previous' | translate"
+  >
+    <img src="/icons/chevron-left.svg" alt="" width="16" height="16" />
+    <span>{{ "pagination.previous" | translate }}</span>
+  </button>
+
+  <div class="pagination-info">
+    <span class="page-indicator">{{ currentPage() }} / {{ totalPages() }}</span>
+  </div>
+
+  <button
+    class="btn btn-pagination btn btn-secondary btn-md"
+    type="button"
+    (click)="nextPage()"
+    [disabled]="currentPage() === totalPages()"
+    [attr.aria-label]="'pagination.next' | translate"
+  >
+    <span>{{ "pagination.next" | translate }}</span>
+    <img src="/icons/chevron-left.svg" alt="" width="16" height="16" class="rotate-180" />
+  </button>
+</div>

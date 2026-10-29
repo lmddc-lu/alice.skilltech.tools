@@ -107,7 +107,7 @@
 
       &:hover {
         background: var(--gray-100, #f3f4f6);
-        color: var(--primary-color, #6366f1);
+        color: #232323;
       }
     }
   }
@@ -199,9 +199,9 @@
     }
 
     &[aria-selected='true'] {
-      background: var(--primary-light, #eef2ff);
-      color: var(--primary-color, #6366f1);
-      font-weight: 500;
+      background: #fff1cc;
+      color: #232323;
+      font-weight: 600;
     }
 
     .node-icon {

@@ -30,15 +30,9 @@ class ChatbotUpdate(BaseModel):
     force_ocr: bool | None = None
     persist_session: bool | None = None
     pii_filter_enabled: bool | None = None
-    # Chat-interface branding. Admin-only; enforced in the update endpoint.
-    accent_color: str | None = None
-
-    @field_validator("accent_color")
-    @classmethod
-    def _validate_hex_color(cls, value: str | None) -> str | None:
-        if value is not None and not _HEX_COLOR_RE.match(value):
-            raise ValueError("Color must be a #rrggbb hex string")
-        return value
+    # Chat-interface branding.
+    accent_color: AccentColor | None = None
+    header_color: AccentColor | None = None
 
 
 class ChatbotAccessRequest(BaseModel):

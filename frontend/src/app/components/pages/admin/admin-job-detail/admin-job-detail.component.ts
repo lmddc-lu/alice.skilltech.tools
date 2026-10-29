@@ -8,6 +8,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { LocalizedDatePipe } from '../../../../core/localized-date.pipe';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
@@ -149,7 +150,7 @@ import {
                 'admin.jobDetail.created' | translate
               }}</span>
               <span class="timestamp-value">{{
-                job()!.created_at | date : 'medium'
+                job()!.created_at | localizedDate : 'medium'
               }}</span>
             </div>
             @if (job()!.started_at) {
@@ -158,7 +159,7 @@ import {
                 'admin.jobDetail.started' | translate
               }}</span>
               <span class="timestamp-value">{{
-                job()!.started_at | date : 'medium'
+                job()!.started_at | localizedDate : 'medium'
               }}</span>
             </div>
             } @if (job()!.completed_at) {
@@ -167,7 +168,7 @@ import {
                 'admin.jobDetail.completed' | translate
               }}</span>
               <span class="timestamp-value">{{
-                job()!.completed_at | date : 'medium'
+                job()!.completed_at | localizedDate : 'medium'
               }}</span>
             </div>
             } @if (job()!.duration_seconds) {
@@ -277,7 +278,7 @@ import {
                 <div class="timeline-header">
                   <span class="event-type">{{ event.event_type }}</span>
                   <span class="event-time">{{
-                    event.created_at | date : 'short'
+                    event.created_at | localizedDate : 'short'
                   }}</span>
                 </div>
                 @if (event.old_status && event.new_status) {

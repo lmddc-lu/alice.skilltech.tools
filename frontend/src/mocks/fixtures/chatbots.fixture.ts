@@ -119,7 +119,16 @@ export const mockChatbots: ChatbotItem[] = [
   mockChatbotError,
 ];
 
-export function toChatbotI(item: ChatbotItem): ChatbotI {
+export interface ChatbotSourceCounts {
+  files: number;
+  courses: number;
+  urls: number;
+}
+
+export function toChatbotI(
+  item: ChatbotItem,
+  counts: ChatbotSourceCounts = { files: 0, courses: 0, urls: 0 }
+): ChatbotI {
   return {
     id: item.id,
     name: item.name,
@@ -130,5 +139,10 @@ export function toChatbotI(item: ChatbotItem): ChatbotI {
     user_email: 'designer@example.com',
     updated_at: item.updated_at,
     status: item.status,
+    persona_type: item.persona_type,
+    avatar_url: item.branding.avatar_url,
+    file_count: counts.files,
+    course_count: counts.courses,
+    url_count: counts.urls,
   };
 }

@@ -37,19 +37,52 @@
       </div>
       <div class="chatbot-card-content">
         <p class="chatbot-description">{{ cb.description }}</p>
-        <div class="chatbot-row">
-          <div class="chatbot-card-meta">
-            <span class="meta-label"
-              >{{ "chatbots.lastUpdated" | translate }}:</span
-            >
-            <span class="meta-value">{{
-              cb.updated_at | date : "dd MMM yyyy 'à' H'h'mm"
-            }}</span>
-          </div>
-        </div>
+        <!-- the state gets its own line, so the description stays visible -->
+        @if (cb.status === ChatbotStatus.PROCESSING) {
+        <p class="chatbot-status-note">{{ "chatbots.statusProcessing" | translate }}</p>
+        } @else if (cb.status === ChatbotStatus.ERROR) {
+        <p class="chatbot-status-note error">
+          {{ "chatbots.statusError" | translate }}
+          <a [routerLink]="['/chatbots', cb.id]" fragment="sources">{{ "chatbots.seeSources" | translate }}</a>
+        </p>
+        } @else if (sourceCounts(cb).length === 0) {
+        <!-- no source linked: chat is refused until one is added -->
+        <p class="chatbot-status-note warning">
+          {{ "chatbots.statusNoContent" | translate }}
+          <a [routerLink]="['/chatbots', cb.id]" fragment="sources">{{ "chatbots.addSources" | translate }}</a>
+        </p>
+        }
+        <a
+          class="chatbot-file-count"
+          [routerLink]="['/chatbots', cb.id]"
+          fragment="sources"
+          [title]="'editChatbot.contentSources' | translate"
+        >
+          <span class="file-count-icon" aria-hidden="true"></span>
+          <!-- every kind of source, not only files: "2 fichiers · 2 cours · 1 page web" -->
+          @let counts = sourceCounts(cb);
+          @for (count of counts; track count.key; let last = $last) {
+          {{ count.key | pluralKey : count.value | translate : { count: count.value } }}@if (!last) { · }
+          } @empty {
+          {{ "chatbots.noSources" | translate }}
+          }
+          <span class="file-count-arrow" aria-hidden="true"></span>
+        </a>
       </div>
 
       <div class="chatbot-card-actions">
+        @let fullDate = cb.updated_at | localizedDate : ("chatbots.lastUpdatedShortFormat" | translate);
+        <div class="chatbot-card-meta" [title]="fullDate">
+          <span class="meta-icon" aria-hidden="true"></span>
+          <!-- "Modifié il y a 2 h" up to "avant-hier", then "Modifié le 21/10/2026" -->
+          <time class="meta-value" [attr.datetime]="cb.updated_at">
+            @if (cb.updated_at | relativeTime : now(); as ago) {
+            {{ "chatbots.modifiedRelative" | translate : { time: ago } }}
+            } @else {
+            {{ "chatbots.modifiedOn" | translate : { date: cb.updated_at | localizedDate : ("chatbots.lastUpdatedDateFormat" | translate) } }}
+            }
+          </time>
+        </div>
         <button
           class="btn btn-secondary btn-md"
           [routerLink]="['/dashboard/edit/', cb.id]"
@@ -62,8 +95,10 @@
           target="_blank"
           class="btn btn-md btn-primary see"
           type="button"
+          [title]="'filePreview.openInNewTab' | translate"
         >
           {{ "chatbots.view" | translate }}
+          <span class="external-icon" aria-hidden="true"></span>
         </a>
       </div>
     </div>

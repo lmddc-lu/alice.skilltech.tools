@@ -16,6 +16,14 @@ export interface ChatbotI {
   user_email: string;
   updated_at: string;
   status: ChatbotStatus;
+  persona_type: ChatbotPersonaType;
+  // custom avatar; null means the persona's bundled one
+  avatar_url: string | null;
+  // sources linked to the chatbot, by kind: files and texts, Moodle courses,
+  // web pages
+  file_count: number;
+  course_count: number;
+  url_count: number;
 }
 
 // Mirrors app/models.py:JobFileErrorCode. null means unclassified; UI falls back to ingestion_error.

@@ -6,8 +6,12 @@
         <div class="header-user">
             <span class="user-email">{{userinfo()?.email}}</span>
             <app-language-selector></app-language-selector>
-            <button class="btn btn-ghost btn-sm" (click)="logout()">
-            </button>
+            <button
+                class="btn btn-ghost btn-sm"
+                type="button"
+                (click)="logout()"
+                [attr.aria-label]="'header.logout' | translate"
+            ></button>
         </div>
     </div>
 </header>

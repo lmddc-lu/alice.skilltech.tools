@@ -16,97 +16,247 @@
   </div>
   } @if (chatbot() && !loading() && !error()) {
   <div class="edit-layout">
-    <div class="edit-panel">
-      <div class="edit-chatbot-content">
-        <div class="edit-header">
-          <button class="btn btn-ghost btn-back" (click)="goBack()">
-            <img
-              src="/icons/arrow-left.svg"
-              alt="Back"
-              width="20"
-              height="20"
-            />
-          </button>
-          <h1 [title]="$safeNavigationMigration(chatbot()?.name)">{{ chatbot()?.name }}</h1>
-          <span class="status-badge" [class]="statusConfig().class">
-            @if (isProcessing()) {
-              <div class="loading-spinner small"></div>
-            } @else {
-              <img
-                [src]="'/icons/' + statusConfig().icon + '.svg'"
-                [alt]="statusConfig().label"
-                width="16"
-                height="16"
-              />
-            }
-            @if (isProcessing() && isWaitingMetadata()) {
-              {{ jobProgress()?.message ?? ('editChatbot.waitingMetadata' | translate) }}
-            } @else if (isProcessing() && jobProgress()) {
-              {{ 'editChatbot.processingProgress' | translate: { percentage: jobProgress()!.percentage } }}
-            } @else {
-              {{ statusConfig().label | translate }}
-            }
-            @if (!isProcessing() && hasFailedFiles()) {
-              <span
-                class="status-warning-icon warning-mask-icon"
-                [title]="'editChatbot.failedFilesWarning' | translate: { count: failedFiles().length }"
-                [attr.aria-label]="'editChatbot.failedFilesWarning' | translate: { count: failedFiles().length }"
-                role="img"
-              ></span>
-            }
-          </span>
-          @if (isProcessing() && jobProgress()) {
-            <div class="job-progress">
-              <div class="progress-bar">
-                <div class="progress-fill" [style.width.%]="jobProgress()!.percentage"></div>
-              </div>
-              <div class="progress-info">
-                @if (hasJobFiles()) {
-                  <button
-                    type="button"
-                    class="btn-toggle-files"
-                    (click)="toggleFilesExpanded()"
-                    [attr.aria-expanded]="filesExpanded()"
-                  >
-                    <span class="file-count">
-                      {{ jobFiles().length }}
-                      {{ 'editChatbot.files' | translate }}
-                    </span>
-                    <span class="chevron" [class.chevron-open]="filesExpanded()" aria-hidden="true">▾</span>
-                  </button>
-                }
-              </div>
+    <div class="edit-panel" [style.--edit-header-height]="editHeaderHeight() + 'px'">
 
-              @if (filesExpanded() && hasJobFiles()) {
-                <div class="file-list" role="region" aria-label="File progress">
-                  @for (file of jobFiles(); track file.id) {
-                    <div class="file-row">
-                      <div class="file-row-main">
-                        <span class="file-name" [title]="file.filename | mlang">{{ file.filename | mlang }}</span>
-                        <span class="file-state-badge" [class]="'file-state-' + file.state">{{ 'fileState.' + file.state | translate }}</span>
-                      </div>
-                      @if (file.error_message) {
-                        <div
-                          class="file-error"
-                          [title]="
-                            file.error_code === 'empty_content'
-                              ? ('editChatbot.ingestionFailedEmptyContent' | translate)
-                              : file.error_message
-                          "
-                        >
-                          {{
-                            file.error_code === 'empty_content'
-                              ? ('editChatbot.ingestionFailedEmptyContent' | translate)
-                              : file.error_message
-                          }}
-                        </div>
-                      }
-                    </div>
-                  }
-                </div>
+      <div class="edit-header" #editHeader>
+        <button class="btn btn-ghost btn-back" (click)="goBack()">
+          <img
+            src="/icons/arrow-left.svg"
+            alt="Back"
+            width="20"
+            height="20"
+          />
+        </button>
+        <div class="edit-title">
+          <a class="edit-title-parent" routerLink="/chatbots">{{ "overview.overview-title2" | translate }}</a>
+          <h1 [title]="$safeNavigationMigration(chatbot()?.name)">{{ chatbot()?.name }}</h1>
+        </div>
+        <span class="status-badge" [class]="statusConfig().class">
+          @if (isProcessing()) {
+            <div class="loading-spinner small"></div>
+          } @else {
+            <img
+              [src]="'/icons/' + statusConfig().icon + '.svg'"
+              [alt]="statusConfig().label"
+              width="16"
+              height="16"
+            />
+          }
+          @if (isProcessing() && isWaitingMetadata()) {
+            {{ jobProgress()?.message ?? ('editChatbot.waitingMetadata' | translate) }}
+          } @else if (isProcessing() && jobProgress() && !hasJobFiles()) {
+            {{ 'editChatbot.processingProgress' | translate: { percentage: jobProgress()!.percentage } }}
+          } @else {
+            {{ statusConfig().label | translate }}
+          }
+          @if (!isProcessing() && hasFailedFiles()) {
+            <span
+              class="status-warning-icon warning-mask-icon"
+              [title]="'editChatbot.failedFilesWarning' | translate: { count: failedFiles().length }"
+              [attr.aria-label]="'editChatbot.failedFilesWarning' | translate: { count: failedFiles().length }"
+              role="img"
+            ></span>
+          }
+        </span>
+        <!-- frequent action, kept in the sticky header -->
+        <button
+          type="button"
+          class="btn btn-primary header-preview"
+          [class.is-open]="showPreview()"
+          (click)="previewChatbot()"
+          [disabled]="!canPreview()"
+          [title]="(showPreview() ? 'editChatbot.returnToEdit' : 'editChatbot.testInterface') | translate"
+        >
+          {{ (showPreview() ? "editChatbot.closePreview" : "editChatbot.testChat") | translate }}
+          <span class="header-preview-icon" aria-hidden="true"></span>
+        </button>
+        @if (isProcessing() && hasJobFiles()) {
+          @let counts = jobCounts();
+          @let filesDoneText = 'editChatbot.progress.filesDone' | pluralKey: counts.total | translate: { done: counts.done, total: counts.total };
+          <div class="job-progress">
+            <div class="progress-summary">
+              <span class="progress-count">{{ filesDoneText }}</span>
+              @if (jobDuration(); as duration) {
+                <span class="progress-elapsed">
+                  {{ 'editChatbot.progress.runningFor' | translate: { duration: (duration.key | translate: duration.params) } }}
+                </span>
               }
             </div>
+
+            <div
+              class="progress-bar progress-bar-stacked"
+              role="progressbar"
+              aria-valuemin="0"
+              [attr.aria-valuemax]="counts.total"
+              [attr.aria-valuenow]="counts.done"
+              [attr.aria-valuetext]="filesDoneText"
+            >
+              <div class="progress-part part-processed" [style.width.%]="(counts.processed / counts.total) * 100"></div>
+              <div class="progress-part part-skipped" [style.width.%]="(counts.skipped / counts.total) * 100"></div>
+              <div class="progress-part part-failed" [style.width.%]="(counts.failed / counts.total) * 100"></div>
+              @if (counts.inProgress > 0) {
+                <div class="progress-part part-in-progress" [style.width.%]="(counts.inProgress / counts.total) * 100"></div>
+              }
+              <div class="progress-part part-downloaded" [style.width.%]="(counts.downloaded / counts.total) * 100"></div>
+            </div>
+
+            @if (currentFile(); as file) {
+              <div class="progress-now">
+                <div class="loading-spinner small"></div>
+                <span class="progress-now-label">
+                  {{ (file.state === 'ingesting' ? 'editChatbot.progress.processing' : 'editChatbot.progress.downloading') | translate }}
+                </span>
+                <span class="progress-now-name" [title]="file.filename | mlang">{{ file.filename | mlang }}</span>
+                @if (currentFileDuration(); as duration) {
+                  <span class="progress-now-meta">· {{ duration.key | translate: duration.params }}</span>
+                }
+                @if (counts.inProgress > 1) {
+                  <span class="progress-now-meta">
+                    {{ 'editChatbot.progress.moreInProgress' | pluralKey: counts.inProgress - 1 | translate: { count: counts.inProgress - 1 } }}
+                  </span>
+                }
+              </div>
+            }
+
+            <div class="progress-info">
+              <ul class="progress-legend">
+                <li>
+                  <span class="legend-swatch part-processed" aria-hidden="true"></span>
+                  {{ 'editChatbot.progress.processed' | pluralKey: counts.processed | translate: { count: counts.processed } }}
+                </li>
+                @if (counts.skipped > 0) {
+                  <li>
+                    <span class="legend-swatch part-skipped" aria-hidden="true"></span>
+                    {{ 'editChatbot.progress.unchanged' | pluralKey: counts.skipped | translate: { count: counts.skipped } }}
+                  </li>
+                }
+                @if (counts.failed > 0) {
+                  <li>
+                    <button type="button" class="legend-failed" (click)="showJobFiles()">
+                      <span class="legend-swatch part-failed" aria-hidden="true"></span>
+                      {{ 'editChatbot.progress.failed' | translate: { count: counts.failed } }}
+                    </button>
+                  </li>
+                }
+                <li>
+                  <span class="legend-swatch part-in-progress" aria-hidden="true"></span>
+                  {{ 'editChatbot.progress.inProgress' | translate: { count: counts.inProgress } }}
+                </li>
+                @if (counts.downloaded > 0) {
+                  <li>
+                    <span class="legend-swatch part-downloaded" aria-hidden="true"></span>
+                    {{ 'editChatbot.progress.downloaded' | pluralKey: counts.downloaded | translate: { count: counts.downloaded } }}
+                  </li>
+                }
+                <li>
+                  <span class="legend-swatch part-waiting" aria-hidden="true"></span>
+                  {{ 'editChatbot.progress.waiting' | translate: { count: counts.waiting } }}
+                </li>
+              </ul>
+              <button
+                type="button"
+                class="btn-toggle-files"
+                (click)="toggleFilesExpanded()"
+                [attr.aria-expanded]="filesExpanded()"
+              >
+                {{ (filesExpanded() ? 'editChatbot.progress.hideFiles' : 'editChatbot.progress.showFiles') | translate }}
+                <svg
+                  class="chevron"
+                  [class.chevron-open]="filesExpanded()"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+            </div>
+
+            @if (filesExpanded()) {
+              <div class="file-list" role="region" aria-label="File progress">
+                @for (file of displayedJobFiles(); track file.id) {
+                  <div class="file-row">
+                    <div class="file-row-main">
+                      <span class="file-name" [title]="file.filename | mlang">{{ file.filename | mlang }}</span>
+                      <span class="file-state-badge" [class]="'file-state-' + file.state">{{ 'fileState.' + file.state | translate }}</span>
+                    </div>
+                    @if (file.state === 'skipped') {
+                      <div class="file-note">{{ 'editChatbot.fileUnchanged' | translate }}</div>
+                    } @else if (file.error_message) {
+                      <div class="file-error" [title]="jobFileErrorText(file.error_code, file.error_message)">
+                        {{ jobFileErrorText(file.error_code, file.error_message) }}
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        } @else if (isProcessing() && jobProgress()) {
+          <!-- jobs without per-file rows only have the stored counters -->
+          <div class="job-progress">
+            <div class="progress-bar">
+              <div class="progress-fill" [style.width.%]="jobProgress()!.percentage"></div>
+            </div>
+          </div>
+        }
+      </div>
+      @if (!showPreview()) {
+      <nav class="edit-toc" [attr.aria-label]="'editChatbot.toc' | translate">
+        <ul>
+          @for (section of tocSections; track section.id) {
+          <li>
+            <a
+              [href]="'#' + section.id"
+              [class.active]="openSection() === section.id"
+              [attr.aria-current]="openSection() === section.id ? 'location' : null"
+              (click)="selectSection($event, section.id)"
+            >
+              <span
+                class="toc-icon"
+                [style.--toc-icon]="'url(/icons/' + section.icon + '.svg)'"
+                aria-hidden="true"
+              ></span>
+              {{ section.label | translate }}
+              @if (section.id === 'content-sources' && sourcesNeedAttention()) {
+              @let alertText = syncErrorKey()
+                ? ('editChatbot.syncErrorTitle' | translate)
+                : ('editChatbot.failedFilesWarning' | translate: { count: failedFiles().length });
+              <span class="toc-alert" role="img" [title]="alertText" [attr.aria-label]="alertText"></span>
+              }
+            </a>
+          </li>
           }
+        </ul>
+        <button
+          type="button"
+          class="toc-delete"
+          (click)="confirmDelete()"
+          [disabled]="isDeleting()"
+        >
+          <span class="toc-delete-icon" aria-hidden="true"></span>
+          {{ "editChatbot.delete" | translate }}
+        </button>
+      </nav>
+      }
+      <div class="edit-chatbot-content">
+
+        @if (justCreated()) {
+        <div class="created-banner" role="status">
+          <span class="created-banner-icon" aria-hidden="true"></span>
+          <div class="created-banner-text">
+            <span class="created-banner-title">{{ "editChatbot.createdTitle" | translate }}</span>
+            <span>{{ "editChatbot.createdText" | translate }}</span>
+          </div>
+          <button type="button" class="created-banner-close" [attr.aria-label]="'editChatbot.createdDismiss' | translate" (click)="justCreated.set(false)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
         </div>
 
         @if (syncErrorKey(); as syncErrorKey) {
@@ -119,20 +269,26 @@
         }
 
         <div class="edit-main">
-          <section class="edit-section">
+          <section
+            class="edit-section toc-target"
+            id="section-basic"
+            [class.is-active]="openSection() === 'section-basic'"
+          >
             <div class="section-header">
-              <h2>{{ "editChatbot.basicInformation" | translate }}</h2>
+              <h2><span class="section-icon" style="--section-icon: url(/icons/info.svg)" aria-hidden="true"></span>{{ "editChatbot.basicInformation" | translate }}</h2>
             </div>
-            <div class="section-content">
-              <div class="edit-field">
+            <div id="basic-content" class="section-content">
+              <div class="edit-field stacked">
                 <span class="field-label">{{
                   "editChatbot.name" | translate
                 }}</span>
                 @if (!isEditingName()) {
-                <div class="field-display">
-                  <span class="field-value" [title]="$safeNavigationMigration(chatbot()?.name)">{{
-                    chatbot()?.name
-                  }}</span>
+                <div class="field-display-row">
+                  <div class="field-display">
+                    <span class="field-value" [title]="$safeNavigationMigration(chatbot()?.name)">{{
+                      chatbot()?.name
+                    }}</span>
+                  </div>
                   <button
                     class="btn-icon"
                     (click)="startEditingName()"
@@ -145,6 +301,12 @@
                       height="16"
                     />
                   </button>
+                  @if (justSaved() === 'name') {
+                  <span class="save-confirmation" role="status">
+                    <span class="save-check" aria-hidden="true"></span>
+                    {{ "editChatbot.saved" | translate }}
+                  </span>
+                  }
                 </div>
                 } @else {
                 <div class="field-edit">
@@ -167,20 +329,25 @@
                     >
                       {{ "editChatbot.cancel" | translate }}
                     </button>
+                    <button class="btn btn-primary btn-md" (click)="saveName()">
+                      {{ "editChatbot.save" | translate }}
+                    </button>
                   </div>
                 </div>
                 }
               </div>
 
-              <div class="edit-field">
+              <div class="edit-field stacked">
                 <span class="field-label">{{
                   "editChatbot.description" | translate
                 }}</span>
                 @if (!isEditingDescription()) {
-                <div class="field-display">
-                  <p class="field-text" [title]="chatbot()?.description || ''">
-                    {{ chatbot()?.description || "No description" }}
-                  </p>
+                <div class="field-display-row">
+                  <div class="field-display">
+                    <p class="field-text" [title]="chatbot()?.description || ''">
+                      {{ chatbot()?.description || "No description" }}
+                    </p>
+                  </div>
                   <button
                     class="btn-icon"
                     (click)="startEditingDescription()"
@@ -193,6 +360,12 @@
                       height="16"
                     />
                   </button>
+                  @if (justSaved() === 'description') {
+                  <span class="save-confirmation" role="status">
+                    <span class="save-check" aria-hidden="true"></span>
+                    {{ "editChatbot.saved" | translate }}
+                  </span>
+                  }
                 </div>
                 } @else {
                 <div class="field-edit">
@@ -249,6 +422,7 @@
 
                   @if (selectedPersonaCard() === 'custom') {
                   <textarea
+                    #customPersonaInput
                     class="form-textarea"
                     [(ngModel)]="editPersonaValue"
                     [placeholder]="'editChatbot.personaCustomPlaceholder' | translate"
@@ -260,7 +434,7 @@
                     "
                   ></textarea>
                   <a
-                    class="persona-learn-more"
+                    class="doc-link"
                     href="https://documentation.skilltech.tools/platform/alice.skilltech.tools/guides/custom-persona/"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -275,263 +449,34 @@
                   </a>
                   }
 
-                  @if (isPersonaModified()) {
+                  <!-- buttons only for the custom prompt (a preset card saves on
+                       click); enabled only while there is a change -->
                   <div class="edit-actions">
-                    <button
-                      class="btn btn-primary btn-md"
-                      (click)="savePersona()"
-                    >
-                      {{ "editChatbot.save" | translate }}
-                    </button>
+                    @if (selectedPersonaCard() === 'custom') {
                     <button
                       class="btn btn-ghost btn-md"
                       (click)="cancelEditPersona()"
+                      [disabled]="!isPersonaModified()"
                     >
                       {{ "editChatbot.cancel" | translate }}
                     </button>
-                  </div>
-                  }
-                </div>
-              </div>
-
-              <div class="edit-field avatar-field">
-                <span class="field-label">{{
-                  "editChatbot.avatarSection" | translate
-                }}</span>
-                <div class="field-edit">
-                  <label class="toggle-row">
-                    <input
-                      type="checkbox"
-                      [checked]="useCustomAvatar()"
-                      (change)="toggleCustomAvatar($any($event.target).checked)"
-                    />
-                    <span class="field-label">
-                      {{ "editChatbot.useCustomAvatar" | translate }}
-                    </span>
-                  </label>
-
-                  <div class="avatar-row">
-                    @if (useCustomAvatar()) {
-                      <div class="avatar-preview">
-                        @if (hasCustomAvatarImage()) {
-                          <img
-                            [src]="customAvatarUrl()"
-                            alt="Chatbot avatar"
-                          />
-                        }
-                      </div>
-
-                      <div class="avatar-actions">
-                        <input
-                          #avatarInput
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          hidden
-                          (change)="onAvatarFileSelected($event)"
-                        />
-                        <button
-                          type="button"
-                          class="btn btn-secondary btn-sm"
-                          (click)="avatarInput.click()"
-                          [disabled]="isUploadingAvatar()"
-                        >
-                          @if (isUploadingAvatar()) {
-                            <div class="loading-spinner small"></div>
-                            {{ "editChatbot.avatarUploading" | translate }}
-                          } @else if (chatbot()?.avatar_storage_path) {
-                            {{ "editChatbot.avatarChange" | translate }}
-                          } @else {
-                            {{ "editChatbot.avatarChoose" | translate }}
-                          }
-                        </button>
-                        <span class="field-hint">
-                          {{ "editChatbot.avatarHint" | translate }}
-                        </span>
-                      </div>
-                    } @else {
-                      <span class="field-hint">
-                        {{ "editChatbot.avatarFallbackHint" | translate }}
-                      </span>
-                    }
-                  </div>
-
-                  @if (avatarError()) {
-                    <div class="field-error">
-                      {{ avatarError()! | translate }}
-                    </div>
-                  }
-                </div>
-              </div>
-
-              @if (isAdmin()) {
-              <div class="edit-field branding-field">
-                <span class="field-label">{{
-                  "editChatbot.brandingSection" | translate
-                }}</span>
-                <div class="field-edit">
-                  <span class="field-hint">
-                    {{ "editChatbot.brandingHint" | translate }}
-                  </span>
-
-                  <div class="branding-colors">
-                    <label class="branding-color">
-                      <span class="field-label">{{
-                        "editChatbot.accentColor" | translate
-                      }}</span>
-                      <input
-                        type="color"
-                        [value]="accentColorValue()"
-                        (change)="onAccentColorChange($any($event.target).value)"
-                      />
-                    </label>
-                  </div>
-
-                  <div class="branding-logo">
-                    <span class="field-label">{{
-                      "editChatbot.headerLogo" | translate
-                    }}</span>
-                    <div class="branding-logo-row">
-                      @if (customHeaderLogoUrl()) {
-                        <div class="branding-logo-preview">
-                          <img [src]="customHeaderLogoUrl()" alt="Header logo" />
-                        </div>
-                      }
-                      <div class="branding-logo-actions">
-                        <input
-                          #headerLogoInput
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                          hidden
-                          (change)="onHeaderLogoFileSelected($event)"
-                        />
-                        <button
-                          type="button"
-                          class="btn btn-secondary btn-sm"
-                          (click)="headerLogoInput.click()"
-                          [disabled]="isUploadingHeaderLogo()"
-                        >
-                          @if (isUploadingHeaderLogo()) {
-                            <div class="loading-spinner small"></div>
-                            {{ "editChatbot.headerLogoUploading" | translate }}
-                          } @else if (chatbot()?.header_logo_storage_path) {
-                            {{ "editChatbot.headerLogoChange" | translate }}
-                          } @else {
-                            {{ "editChatbot.headerLogoChoose" | translate }}
-                          }
-                        </button>
-                        @if (chatbot()?.header_logo_storage_path) {
-                          <button
-                            type="button"
-                            class="btn btn-ghost btn-sm"
-                            (click)="removeHeaderLogo()"
-                            [disabled]="isUploadingHeaderLogo()"
-                          >
-                            {{ "editChatbot.headerLogoRemove" | translate }}
-                          </button>
-                        }
-                        <span class="field-hint">
-                          {{ "editChatbot.headerLogoHint" | translate }}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  @if (brandingError()) {
-                    <div class="field-error">
-                      {{ brandingError()! | translate }}
-                    </div>
-                  }
-                </div>
-              </div>
-              }
-
-              <div class="edit-field suggestions-field">
-                <div class="suggestions-header">
-                  <span class="field-label">
-                    {{ "editChatbot.promptSuggestions" | translate }}
-                  </span>
-                  <span class="info-tooltip">
-                    <img src="/icons/info.svg" alt="Info" width="14" height="14" />
-                    <span class="tooltip-text">{{ "editChatbot.promptSuggestionsDescription" | translate }}</span>
-                  </span>
-                </div>
-                @if (!isEditingSuggestions()) {
-                @if (chatbot()?.prompt_suggestions?.length) {
-                <div class="field-display">
-                  <div class="suggestions-list">
-                    @for (suggestion of chatbot()!.prompt_suggestions!; track suggestion) {
-                      <div class="suggestion-item">{{ suggestion }}</div>
-                    }
-                  </div>
-                  <button
-                    class="btn-icon"
-                    (click)="startEditingSuggestions()"
-                    title="Edit suggestions"
-                  >
-                    <img
-                      src="/icons/edit.svg"
-                      alt="Edit"
-                      width="16"
-                      height="16"
-                    />
-                  </button>
-                </div>
-                } @else {
-                <button class="btn btn-ghost btn-sm" (click)="startEditingSuggestionsWithNew()">
-                  + {{ "editChatbot.addSuggestion" | translate }}
-                </button>
-                }
-                } @else {
-                <div class="field-edit">
-                  <div class="suggestions-edit-list">
-                    @for (suggestion of editSuggestionsValue(); track $index) {
-                    <div class="suggestion-edit-row">
-                      <input
-                        type="text"
-                        class="form-input"
-                        [value]="suggestion"
-                        (input)="updateSuggestion($index, $any($event.target).value)"
-                        [placeholder]="'editChatbot.suggestionPlaceholder' | translate"
-                        maxlength="150"
-                      />
-                      <button
-                        class="btn-icon btn-remove"
-                        (click)="removeSuggestion($index)"
-                        title="Remove"
-                      >
-                        <img
-                          src="/icons/trash_red.svg"
-                          alt="Remove"
-                          width="16"
-                          height="16"
-                        />
-                      </button>
-                    </div>
-                    }
-                  </div>
-                  @if (editSuggestionsValue().length < 4) {
-                  <button class="btn btn-ghost btn-sm" (click)="addSuggestion()">
-                    + {{ "editChatbot.addSuggestion" | translate }}
-                  </button>
-                  } @else {
-                  <span class="field-hint">{{ "editChatbot.maxSuggestions" | translate }}</span>
-                  }
-                  <div class="edit-actions">
                     <button
                       class="btn btn-primary btn-md"
-                      (click)="saveSuggestions()"
+                      (click)="savePersona()"
+                      [disabled]="!isPersonaModified()"
                     >
                       {{ "editChatbot.save" | translate }}
                     </button>
-                    <button
-                      class="btn btn-ghost btn-md"
-                      (click)="cancelEditSuggestions()"
-                    >
-                      {{ "editChatbot.cancel" | translate }}
-                    </button>
+                    }
+                    @if (justSaved() === 'persona') {
+                    <!-- floats under "Save", out of the flow so nothing moves -->
+                    <span class="save-confirmation under-actions" role="status">
+                      <span class="save-check" aria-hidden="true"></span>
+                      {{ "editChatbot.saved" | translate }}
+                    </span>
+                    }
                   </div>
                 </div>
-                }
               </div>
 
               <div class="edit-field">
@@ -553,53 +498,13 @@
             </div>
           </section>
 
-          <section class="edit-section gestion">
-            <div class="section-header">
-              <h2>{{ "editChatbot.contentManagement" | translate }}</h2>
-            </div>
-            <div class="section-content">
-              @if(hasMoodleCourses()) {
-              <div class="content-management-item">
-                <div class="item-info">
-                  <div class="big moodle">
-                    <img src="/icons/logo_moodle.svg" alt="" />
-                  </div>
-                  <div class="row">
-                    <h4>{{ "editChatbot.moodleCourses" | translate }}</h4>
-                    <p>
-                      <strong>{{ linkedCoursesCount() || 0 }}</strong>
-                      {{ "editChatbot.coursesLinked" | translate }}
-                    </p>
-                  </div>
-                </div>
-                <div class="item-actions">
-                <button
-                  class="btn btn-secondary"
-                  (click)="isModalOpen.set(true)"
-                >
-                  <img
-                    src="/icons/book-open.svg"
-                    alt="Courses"
-                    width="16"
-                    height="16"
-                  />
-                  {{ "editChatbot.manageCourses" | translate }}
-                </button>
-                <button
-                  class="btn btn-secondary"
-                  (click)="showMoodleContentBrowser.set(true)"
-                  [disabled]="isProcessing()"
-                >
-                  <img
-                    src="/icons/scan-preview.svg"
-                    alt="Browse"
-                    width="16"
-                    height="16"
-                  />
-                  {{ "editChatbot.browseContent" | translate }}
-                </button>
-              </div>
-              </div>
+          <app-chatbot-appearance
+            class="toc-target"
+            id="section-appearance"
+            [class.is-active]="openSection() === 'section-appearance'"
+            [chatbot]="chatbot()!"
+            (chatbotChange)="handleChatbotChange($event)"
+          />
 
           <app-content-sources
             class="toc-target"
@@ -628,110 +533,31 @@
           />
 
           <app-chatbot-settings
+            class="toc-target"
+            id="section-settings"
+            [class.is-active]="openSection() === 'section-settings'"
             [chatbot]="chatbot()!"
             (chatbotChange)="handleChatbotChange($event)"
             (showQRModal)="showQRModal.set(true)"
           />
         </div>
-        <div class="actions-grid">
-          @if (isProcessing()) {
+        <!-- irreversible, so discreet: outline button at the very bottom -->
+        <div class="danger-zone">
+          <div class="danger-zone-text">
+            <strong>{{ "editChatbot.permanentlyRemove" | translate }}</strong>
+          </div>
           <button
-            class="btn btn-danger action-btn cancel-indexing-btn"
-            [class.cancelling]="isCancelling()"
-            (click)="cancelIndexing()"
-            [disabled]="isCancelling()"
-          >
-            @if (isCancelling()) {
-            <div class="loading-spinner small box"></div>
-            {{ "editChatbot.cancelling" | translate }} } @else {
-            <div class="box">
-              <img
-                src="/icons/x-circle.svg"
-                alt="Cancel"
-                width="20"
-                height="20"
-              />
-            </div>
-            <div class="btn-content">
-              <strong>{{ "editChatbot.cancelIndexing" | translate }}</strong>
-              <span>{{ "editChatbot.cancelIndexingHint" | translate }}</span>
-            </div>
-            }
-          </button>
-          } @else {
-          <button
-            class="btn btn-secondary action-btn"
-            (click)="synchronizeChatbot()"
-            [disabled]="isSynchronising()"
-          >
-            @if (isSynchronising()) {
-            <div class="loading-spinner small box"></div>
-            {{ "editChatbot.synchronizing" | translate }} } @else {
-            <div class="box refresh">
-              <img
-                src="/icons/refresh2.svg"
-                alt="Sync"
-                width="20"
-                height="20"
-              />
-            </div>
-            <div class="btn-content">
-              <strong>{{ "editChatbot.synchronize" | translate }}</strong>
-              <span>{{ "editChatbot.updateContent" | translate }}</span>
-            </div>
-            }
-          </button>
-          }
-
-          <button
-            class="btn action-btn"
-            [class]="showPreview() ? 'btn-warning' : 'btn-secondary'"
-            (click)="previewChatbot()"
-            [disabled]="!canPreview()"
-          >
-            <div class="box preview">
-              <img
-                [src]="showPreview() ? '/icons/x-circle.svg' : '/icons/eye.svg'"
-                alt="Preview"
-                width="20"
-                height="20"
-              />
-            </div>
-
-            <div class="btn-content">
-              <strong>{{
-                showPreview()
-                  ? ("editChatbot.closePreview" | translate)
-                  : ("editChatbot.preview" | translate)
-              }}</strong>
-              <span>{{
-                showPreview()
-                  ? ("editChatbot.returnToEdit" | translate)
-                  : ("editChatbot.testInterface" | translate)
-              }}</span>
-            </div>
-          </button>
-
-          <button
-            class="btn btn-error action-btn"
-            (click)="deleteChatbot()"
+            type="button"
+            class="btn btn-error-outline btn-sm"
+            (click)="confirmDelete()"
             [disabled]="isDeleting()"
           >
             @if (isDeleting()) {
             <div class="loading-spinner small"></div>
-            {{ "editChatbot.deleting" | translate }}} @else {
-            <div class="box">
-              <img
-                src="/icons/trash_red.svg"
-                alt="Delete"
-                width="20"
-                height="20"
-              />
-            </div>
-            <div class="btn-content">
-              <strong>{{ "editChatbot.delete" | translate }}</strong>
-              <span>{{ "editChatbot.permanentlyRemove" | translate }}</span>
-            </div>
+            {{ "editChatbot.deleting" | translate }}
+            } @else {
+            <img src="/icons/trash_red.svg" alt="" width="16" height="16" aria-hidden="true" />
+            {{ "editChatbot.delete" | translate }}
             }
           </button>
           @if (actionError()) {
@@ -744,7 +570,11 @@
     </div>
 
     @if (showPreview() && canPreview()) {
-    <div class="preview-panel">
+    <div
+      class="preview-panel"
+      animate.enter="preview-enter"
+      animate.leave="preview-leave"
+    >
       <div class="preview-header">
         <h3>{{ "editChatbot.preview" | translate }}</h3>
         <button
@@ -797,10 +627,38 @@
   @if (showFileManager()) {
   <app-file-manager-modal
     [chatbotId]="$safeNavigationMigration(chatbot()?.id)!"
-    [isOpen]="showFileManager()"
-    [initialFiles]="files()"
-    (closed)="handleFileManagerClose()"
-    (saved)="handleFilesSaved()"
+    [isOpen]="showUrlContentBrowser()"
+    [urls]="browsedUrls()"
+    (closed)="handleUrlContentBrowserClose()"
+  />
+  }
+  @if (showAddSources()) {
+  <app-add-sources-modal
+    [chatbotId]="$safeNavigationMigration(chatbot()?.id)!"
+    [chatbotName]="chatbot()!.name"
+    (closed)="showAddSources.set(false)"
+    (saved)="handleSourcesSaved()"
+  />
+  }
+
+  @if (pendingReindex(); as pending) {
+  <app-reindex-confirm-dialog
+    [chatbotNames]="pending.chatbotNames"
+    [showChatbots]="false"
+    (confirmed)="runPendingReindex(pending)"
+    (cancelled)="pendingReindex.set(null)"
+  />
+  }
+
+  @if (showDeleteConfirm()) {
+  <app-confirm-dialog
+    [title]="'deleteChatbotConfirm.title' | translate"
+    [message]="'deleteChatbotConfirm.body' | translate: { name: chatbot()!.name }"
+    [cancelLabel]="'deleteChatbotConfirm.cancel' | translate"
+    [confirmLabel]="'deleteChatbotConfirm.confirm' | translate"
+    confirmClass="btn-error"
+    (confirmed)="deleteChatbot()"
+    (cancelled)="showDeleteConfirm.set(false)"
   />
   }
 

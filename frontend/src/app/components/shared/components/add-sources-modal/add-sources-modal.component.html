@@ -1,0 +1,108 @@
+<div
+  class="modal-overlay add-sources-overlay"
+  tabindex="-1"
+  (click)="onOverlayClick($event)"
+  (keydown.escape)="requestClose()"
+>
+  <div
+    class="modal-container add-sources-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="add-sources-title"
+    cdkTrapFocus
+    cdkTrapFocusAutoCapture
+  >
+    <div class="modal-header add-sources-header">
+      <div class="header-titles">
+        <h2 id="add-sources-title" tabindex="-1" cdkFocusInitial>
+          {{ 'editChatbot.addSources' | translate }}
+        </h2>
+        <span class="header-hint">{{ 'library.pickerHint' | translate }}</span>
+      </div>
+      <button
+        type="button"
+        class="close-button"
+        [attr.aria-label]="'editChatbot.close' | translate"
+        (click)="requestClose()"
+      >
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="picker-body">
+      @if (error()) {
+      <div class="picker-alert" role="alert">
+        <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+        <span>{{ error() }}</span>
+      </div>
+      }
+
+      @if (loading()) {
+      <div class="picker-status" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>{{ 'editChatbot.loadingFiles' | translate }}</p>
+      </div>
+      } @else if (picker(); as picker) {
+      <app-library-browser [picker]="picker" (selectedChange)="selected.set($event)" />
+      }
+    </div>
+
+    <div class="modal-footer add-sources-footer">
+      <div class="footer-summary" role="status" aria-live="polite">
+        <span class="footer-count">
+          {{ 'library.selectedSources' | pluralKey: selectedTotal() | translate: { count: selectedTotal() } }}
+        </span>
+        @if (addedCount() > 0) {
+        <span class="footer-change added">
+          {{ 'library.pickerAddedCount' | translate: { count: addedCount() } }}
+        </span>
+        }
+        @if (removedCount() > 0) {
+        <span class="footer-change removed">
+          {{ 'library.pickerRemovedCount' | translate: { count: removedCount() } }}
+        </span>
+        }
+      </div>
+      <div class="footer-actions">
+        <button type="button" class="btn btn-secondary" (click)="requestClose()">
+          {{ 'moodleModal.cancel' | translate }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="saveSelection()"
+          [disabled]="saving() || !hasChanges()"
+        >
+          @if (saving()) {
+          <span class="button-spinner" aria-hidden="true"></span>
+          {{ 'moodleModal.saving' | translate }}
+          } @else {
+          {{ 'moodleModal.saveChanges' | translate }}
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@if (pendingReindex(); as pending) {
+<app-reindex-confirm-dialog
+  [chatbotNames]="pending.chatbotNames"
+  (confirmed)="runPendingReindex(pending)"
+  (cancelled)="pendingReindex.set(null)"
+/>
+}
+
+@if (showDiscardConfirm()) {
+<app-confirm-dialog
+  [title]="'discardSourcesConfirm.title' | translate"
+  [message]="'discardSourcesConfirm.body' | translate"
+  [cancelLabel]="'discardSourcesConfirm.cancel' | translate"
+  [confirmLabel]="'discardSourcesConfirm.confirm' | translate"
+  confirmClass="btn-error"
+  (confirmed)="closed.emit()"
+  (cancelled)="showDiscardConfirm.set(false)"
+/>
+}

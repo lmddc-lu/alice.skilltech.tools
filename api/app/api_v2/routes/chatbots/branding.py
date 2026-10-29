@@ -1,7 +1,7 @@
 """Chatbot header-logo upload / retrieval / removal endpoints.
 
 The header logo replaces the default product logo in the top-left of the
-chat interface. Uploading and removing it is reserved for instance admins;
+chat interface. Uploading and removing it is reserved for the chatbot owner;
 serving it is public so the embedded/public chat can render it.
 """
 
@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 from fastapi import File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
-from app.api_v2.deps import AdminUser, ChatbotServiceDep, SessionDep
+from app.api_v2.deps import ChatbotServiceDep, SessionDep, UserDep
 from app.core.rate_limit import limiter
 from app.core.storage import StorageManager
 from app.models.schemas import DetailedChatbotResponse
@@ -32,10 +32,10 @@ async def upload_chatbot_header_logo(
     chatbot_id: str,
     file: UploadFile = File(...),
     session: SessionDep = None,  # type: ignore[assignment]
-    admin: AdminUser = None,  # type: ignore[assignment]
+    user: UserDep = None,  # type: ignore[assignment]
     chatbot_service: ChatbotServiceDep = None,  # type: ignore[assignment]
 ) -> DetailedChatbotResponse:
-    """Upload a custom header logo for a chatbot (instance admins only).
+    """Upload a custom header logo for a chatbot.
 
     Overwrites any previous logo. The old object is deleted only after the
     new one is stored, so the chatbot is never left without a logo if the
@@ -50,13 +50,7 @@ async def upload_chatbot_header_logo(
     chatbot = chatbot_repo.get(chatbot_uuid)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
-
-    extension = _LOGO_ALLOWED_MIME_TYPES.get(file.content_type or "")
-    if not extension:
-        raise HTTPException(
-            status_code=400,
-            detail="Header logo must be a PNG, JPEG, WebP, or SVG image",
-        )
+    AccessService.verify_ownership(chatbot, user)
 
     content = await file.read()
     if not content:
@@ -115,19 +109,15 @@ async def upload_chatbot_header_logo(
 def delete_chatbot_header_logo(
     chatbot_id: str,
     session: SessionDep,
-    admin: AdminUser,
+    user: UserDep,
     chatbot_service: ChatbotServiceDep,
 ) -> DetailedChatbotResponse:
-    """Remove a chatbot's custom header logo (instance admins only)."""
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid chatbot ID format")
-
+    """Remove a chatbot's custom header logo."""
     chatbot_repo = ChatbotRepository(session)
     chatbot = chatbot_repo.get(chatbot_uuid)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
+    AccessService.verify_ownership(chatbot, user)
 
     previous_path = chatbot.header_logo_storage_path
     updated_chatbot = chatbot_repo.update_chatbot(
