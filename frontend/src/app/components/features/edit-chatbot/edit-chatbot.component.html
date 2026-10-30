@@ -590,11 +590,13 @@
           [chatbotId]="chatbot()!.id"
           [chatbotName]="chatbot()!.name"
           [compact]="true"
-          [personaType]="chatbot()!.personaType"
-          [promptSuggestions]="chatbot()!.prompt_suggestions || []"
-          [avatarUrl]="chatbot()!.avatar_url"
-          [accentColor]="chatbot()!.accent_color"
-          [headerLogoUrl]="chatbot()!.header_logo_url"
+          [personaType]="chatbot()!.persona_type"
+          [promptSuggestions]="chatbot()!.prompt_suggestions[welcomeLanguage()] ?? []"
+          [openingQuestion]="chatbot()!.opening_question[welcomeLanguage()] ?? null"
+          [avatarUrl]="chatbot()!.branding.avatar_url"
+          [accentColor]="chatbot()!.branding.accent_color"
+          [headerColor]="chatbot()!.branding.header_color"
+          [headerLogoUrl]="chatbot()!.branding.header_logo_url"
           [showDebugChunks]="true"
         />
       </div>

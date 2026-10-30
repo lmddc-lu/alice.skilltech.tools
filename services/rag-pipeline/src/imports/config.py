@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -178,10 +177,6 @@ Follow-up question: {question}
 Standalone search query:"""
 
 
-def get_ingest_files():
-    """List files in the ingest folder."""
-    if not INGEST_FOLDER.exists():
-        raise FileNotFoundError(f"Ingest folder '{INGEST_FOLDER}' does not exist")
 
     files = [
         str(file_path) for file_path in INGEST_FOLDER.iterdir() if file_path.is_file()

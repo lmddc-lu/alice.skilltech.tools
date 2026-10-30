@@ -33,7 +33,11 @@ from app.services.rag_service import get_file_parsed_content
 from app.services.selection_service import SelectionService
 
 from .router import router
-from .schemas import TextEntryContentResponse
+from .schemas import (
+    ChatbotFileInfo,
+    ChatbotFilesResponse,
+    TextEntryContentResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,13 +56,14 @@ def _get_linked_file(
         if not datasource or datasource.source_type != SourceType.FILE:
             continue
         selections = SelectionService.parse_selections(link.selection)
-        if UUID(file_id) in SelectionService.extract_file_ids(selections):
+        if file_id in SelectionService.extract_file_ids(selections):
             file_belongs = True
             break
+
     if not file_belongs:
         raise HTTPException(status_code=404, detail="File not found in this chatbot")
 
-    uploaded_file = session.get(UploadedFile, UUID(file_id))
+    uploaded_file = session.get(UploadedFile, file_id)
     if not uploaded_file:
         raise HTTPException(status_code=404, detail="File not found")
     if not getattr(uploaded_file, "is_free_text", False):
@@ -88,18 +93,18 @@ def _get_linked_file(
 
 @router.get("/chatbots/{chatbot_id}/files")
 def get_chatbot_files(
-    chatbot_id: str,
+    chatbot_id: UUID,
     session: SessionDep,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
-) -> dict[str, Any]:
+) -> ChatbotFilesResponse:
     """Get the list of files associated with a chatbot.
 
     Each file is enriched with ``ingestion_state`` and ``ingestion_error``
     from the latest job's ``JobFile`` row, so the frontend doesn't have
     to stitch a separate ``/job-status`` call to show ingestion failures.
     """
-    chatbot = chatbot_service.get_chatbot(UUID(chatbot_id))
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -107,27 +112,15 @@ def get_chatbot_files(
 
     kb_links = chatbot_service.get_knowledge_base_links(chatbot.knowledge_base_id)
 
-    if not kb_links:
-        return {
-            "chatbot_id": str(chatbot.id),
-            "files": [],
-            "total_files": 0,
-            "failed_ingestion_count": 0,
-        }
-
     job_repo = JobRepository(session)
     latest_job = job_repo.get_latest_for_knowledge_base(chatbot.knowledge_base_id)
-    job_file_by_id: dict[str, tuple[str, str | None, str | None]] = {}
-    if latest_job is not None:
-        for jf in job_repo.get_job_files(latest_job.id):
-            job_file_by_id[jf.external_file_id] = (
-                jf.state,
-                jf.error_message,
-                jf.error_code,
-            )
+    job_file_by_id = (
+        {jf.external_file_id: jf for jf in job_repo.get_job_files(latest_job.id)}
+        if latest_job is not None
+        else {}
+    )
 
-    all_files = []
-    failed_count = 0
+    files: list[ChatbotFileInfo] = []
     for link in kb_links:
         datasource = session.get(DataSource, link.datasource_id)
         if not datasource or datasource.source_type != SourceType.FILE:
@@ -140,45 +133,41 @@ def get_chatbot_files(
             uploaded_file = session.get(UploadedFile, file_id)
             if not uploaded_file:
                 continue
-            state, error_message, error_code = job_file_by_id.get(
-                str(uploaded_file.id), (None, None, None)
-            )
-            if state == "failed":
-                failed_count += 1
-            all_files.append(
-                {
-                    "id": str(uploaded_file.id),
-                    "filename": uploaded_file.original_filename,
-                    "size": uploaded_file.file_size,
-                    "mime_type": uploaded_file.mime_type,
-                    "upload_date": uploaded_file.upload_date.isoformat(),
-                    "status": uploaded_file.status,
-                    "is_free_text": bool(getattr(uploaded_file, "is_free_text", False)),
-                    "ingestion_state": state,
-                    "ingestion_error": error_message,
-                    "ingestion_error_code": error_code,
-                }
+            job_file = job_file_by_id.get(str(uploaded_file.id))
+            files.append(
+                ChatbotFileInfo(
+                    id=uploaded_file.id,
+                    filename=uploaded_file.original_filename,
+                    size=uploaded_file.file_size,
+                    mime_type=uploaded_file.mime_type,
+                    upload_date=uploaded_file.upload_date,
+                    status=uploaded_file.status,
+                    is_free_text=uploaded_file.is_free_text,
+                    ingestion_state=(
+                        JobFileState(job_file.state) if job_file else None
+                    ),
+                    ingestion_error=job_file.error_message if job_file else None,
+                    ingestion_error_code=(
+                        JobFileErrorCode(job_file.error_code)
+                        if job_file and job_file.error_code
+                        else None
+                    ),
+                )
             )
 
-    return {
-        "chatbot_id": str(chatbot.id),
-        "files": all_files,
-        "total_files": len(all_files),
-        "failed_ingestion_count": failed_count,
-    }
+    return ChatbotFilesResponse(chatbot_id=chatbot.id, files=files)
 
 
 @router.get("/chatbots/{chatbot_id}/files/{file_id}/download")
 def download_file(
-    chatbot_id: str,
-    file_id: str,
+    chatbot_id: UUID,
+    file_id: UUID,
     session: SessionDep,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
 ) -> StreamingResponse:
     """Stream a chatbot file to the browser for preview or download."""
-
-    chatbot = chatbot_service.get_chatbot(UUID(chatbot_id))
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -190,14 +179,14 @@ def download_file(
 
 @router.get("/chatbots/{chatbot_id}/files/{file_id}/parsed-content")
 async def get_file_parsed_content_endpoint(
-    chatbot_id: str,
-    file_id: str,
+    chatbot_id: UUID,
+    file_id: UUID,
     session: SessionDep,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
-) -> dict[str, Any]:
+) -> FileParsedContent:
     """Return the full extracted/parsed text of a file from its vector store chunks."""
-    chatbot = chatbot_service.get_chatbot(UUID(chatbot_id))
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -205,38 +194,28 @@ async def get_file_parsed_content_endpoint(
 
     uploaded_file = _get_linked_file(session, chatbot_service, chatbot, file_id)
 
-    if not file_belongs_to_chatbot:
-        raise HTTPException(status_code=404, detail="File not found in this chatbot")
-
-    uploaded_file = session.get(UploadedFile, UUID(file_id))
-    if not uploaded_file:
-        raise HTTPException(status_code=404, detail="File not found")
-
-    result = await get_file_parsed_content(
+    return await get_file_parsed_content(
         index_name=str(chatbot.knowledge_base_id),
         file_name=uploaded_file.original_filename,
-        stored_filename=uploaded_file.stored_filename,
         file_id=str(uploaded_file.id),
     )
-
-    return result
 
 
 @router.get("/chatbots/{chatbot_id}/files/{file_id}/preview")
 def preview_file(
-    chatbot_id: str,
-    file_id: str,
+    chatbot_id: UUID,
+    file_id: UUID,
     session: SessionDep,
     user: OptionalUserDep,
     chatbot_service: ChatbotServiceDep,
     password: str | None = Query(default=None),
 ) -> StreamingResponse:
     """Preview/download a chatbot file with the same access rules as chat."""
-    chatbot = chatbot_service.get_chatbot(UUID(chatbot_id))
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
-    AccessService.verify_access(chatbot, user, password)
+    AccessService.check_can_chat(chatbot, user, password)
 
     kb_links = chatbot_service.get_knowledge_base_links(chatbot.knowledge_base_id)
     file_belongs_to_chatbot = False

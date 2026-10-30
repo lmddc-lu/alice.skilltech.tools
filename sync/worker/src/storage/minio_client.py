@@ -4,6 +4,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from minio import Minio
+from minio.datatypes import Object
+from urllib3 import BaseHTTPResponse
 
 logger = logging.getLogger(__name__)
 
@@ -50,46 +52,6 @@ class MinioStorage:
             region=region,
         )
 
-    def upload_directory(self, local_dir: Path, bucket: str, prefix: str) -> None:
-        if not local_dir.exists():
-            raise ValueError(f"Directory does not exist: {local_dir}")
-
-        existing_files = {
-            obj.object_name
-            for obj in self.client.list_objects(
-                bucket_name=bucket, prefix=prefix, recursive=True
-            )
-        }
-
-        for file_path in local_dir.rglob("*"):
-            if not file_path.is_file():
-                continue
-
-            rel_path = file_path.relative_to(local_dir)
-            object_name = str(Path(prefix) / rel_path)
-
-            should_upload = True
-            if object_name in existing_files:
-                # skip only when the content is verifiably identical: same
-                # size AND the local md5 matches the stored etag (a simple
-                # PUT's etag is the content md5). A multipart etag ("-" in
-                # it) or any mismatch uploads, so an in-place change of the
-                # same byte size still refreshes the object and its etag.
-                try:
-                    stat = self.client.stat_object(
-                        bucket_name=bucket, object_name=object_name
-                    )
-                    if file_path.stat().st_size == stat.size and object_etag(
-                        stat
-                    ) == _file_md5(file_path):
-                        should_upload = False
-                        logger.info(f"File unchanged, skipping: {object_name}")
-                except Exception as e:
-                    logger.warning(f"Error comparing files, will upload: {e}")
-
-            if should_upload:
-                self._upload_with_retry(bucket, object_name, file_path)
-
     def _upload_with_retry(
         self, bucket: str, object_name: str, file_path: Path, max_retries: int = 3
     ) -> None:
@@ -114,7 +76,7 @@ class MinioStorage:
             bucket_name=bucket, object_name=object_name, file_path=str(destination)
         )
 
-    def list_objects(self, bucket: str, prefix: str) -> Iterator[str]:
+    def list_objects(self, bucket: str, prefix: str) -> Iterator[Object]:
         return self.client.list_objects(
             bucket_name=bucket, prefix=prefix, recursive=True
         )

@@ -41,7 +41,7 @@ def _content_event(content: str) -> str:
 @limiter.limit("30/minute")
 async def chat_with_chatbot_stream(
     request: Request,
-    chatbot_id: str,
+    chatbot_id: UUID,
     req: ChatRequest,
     session: SessionDep,
     user: OptionalUserDep,
@@ -50,7 +50,7 @@ async def chat_with_chatbot_stream(
     chatbot_repo = ChatbotRepository(session)
     kb_repo = KnowledgeBaseRepository(session)
 
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 

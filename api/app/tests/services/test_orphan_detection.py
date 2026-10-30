@@ -50,7 +50,7 @@ def _make_chatbot(db: Session, user: User, kb: KnowledgeBase) -> Chatbot:
         name="cb",
         owner_id=user.id,
         knowledge_base_id=kb.id,
-        personaType=ChatbotPersonaType.TEACHER.value,
+        persona_type=ChatbotPersonaType.TEACHER.value,
     )
     db.add(chatbot)
     db.commit()

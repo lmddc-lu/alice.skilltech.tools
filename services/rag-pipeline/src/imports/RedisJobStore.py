@@ -5,6 +5,11 @@ from typing import Any
 
 import redis
 from loguru import logger
+from redis.typing import EncodableT, FieldT
+
+
+class CorruptJobResultError(ValueError):
+    pass
 
 
 class RedisJobStore:
@@ -110,14 +115,23 @@ class RedisJobStore:
         logger.error(f"Job {job_id} failed: {error}")
 
     def get_result(self, job_id: str) -> dict[str, Any] | None:
+        """The stored result of a job, or None when the job or its result
+        does not exist.
+
+        :raises CorruptJobResultError: when the stored result is not valid
+            JSON, so a corrupt result never reads as "no result".
+        """
         key = self._key(job_id)
         data = self.redis_client.hgetall(key)
         if not data:
             return None
         result_str = data.get("result", "")
-        if result_str:
-            try:
-                return json.loads(result_str)
-            except json.JSONDecodeError:
-                return None
-        return None
+        if not result_str:
+            return None
+        try:
+            return json.loads(result_str)
+        except json.JSONDecodeError as exc:
+            raise CorruptJobResultError(
+                f"Stored result of job {job_id} is not valid JSON ({exc}): "
+                f"{result_str[:200]!r}"
+            ) from exc

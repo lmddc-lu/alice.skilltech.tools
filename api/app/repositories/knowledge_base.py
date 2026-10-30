@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
+from app.models.enums import SyncErrorCode
 from app.models.schemas import KnowledgeBaseResponse
 from app.models.tables import (
     DataSource,
@@ -80,14 +81,16 @@ class KnowledgeBaseRepository(BaseRepository[KnowledgeBase]):
         self,
         *,
         knowledge_base_id: UUID,
+        last_sync_error: SyncErrorCode | None,
         name: str | None = None,
         description: str | None = None,
         status: str | None = None,
         last_sync: datetime | None = None,
-        last_sync_error: str | None = None,
         user_id: UUID | None = None,
         index_manifest: str | None = None,
     ) -> KnowledgeBase | None:
+        """Update a knowledge base. Fields left at None are kept, except
+        last_sync_error, which is always written so a clean sync clears it."""
         knowledge_base = self.get(knowledge_base_id)
         if not knowledge_base:
             return None
@@ -102,8 +105,7 @@ class KnowledgeBaseRepository(BaseRepository[KnowledgeBase]):
             knowledge_base.status = status
         if last_sync is not None:
             knowledge_base.last_sync = last_sync
-        if last_sync_error is not None:
-            knowledge_base.last_sync_error = last_sync_error
+        knowledge_base.last_sync_error = last_sync_error
         if index_manifest is not None:
             knowledge_base.index_manifest = index_manifest
 

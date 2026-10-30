@@ -43,13 +43,15 @@ import {
         [chatbotId]="chatbotId()"
         [chatbotName]="chatbotName()"
         [chatbotPassword]="chatbotPassword()"
-        [personaType]="chatbotData()!.personaType"
-        [promptSuggestions]="chatbotData()!.prompt_suggestions || []"
-        [avatarUrl]="chatbotData()!.avatar_url"
+        [personaType]="chatbotData()!.persona_type"
+        [promptSuggestions]="chatbotData()!.prompt_suggestions[language()] ?? []"
+        [openingQuestion]="chatbotData()!.opening_question[language()] ?? null"
+        [avatarUrl]="chatbotData()!.branding.avatar_url"
         [persistSession]="chatbotData()!.persist_session"
         [citationTarget]="citationTarget()"
-        [accentColor]="chatbotData()!.accent_color"
-        [headerLogoUrl]="chatbotData()!.header_logo_url"
+        [accentColor]="chatbotData()!.branding.accent_color"
+        [headerColor]="chatbotData()!.branding.header_color"
+        [headerLogoUrl]="chatbotData()!.branding.header_logo_url"
       />
       }
     </div>

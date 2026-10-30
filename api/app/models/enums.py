@@ -5,6 +5,16 @@ class SourceType(IntEnum):
     MOODLE = 1
     NEXTCLOUD = 2
     FILE = 3
+    URL = 4
+
+
+class SourceTypeName(StrEnum):
+    """Name of a SourceType, as the API reports the kinds of linked sources."""
+
+    MOODLE = SourceType.MOODLE.name
+    NEXTCLOUD = SourceType.NEXTCLOUD.name
+    FILE = SourceType.FILE.name
+    URL = SourceType.URL.name
 
 
 class CourseSyncState(StrEnum):

@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 @limiter.limit("10/minute")
 async def upload_chatbot_avatar(
     request: Request,
-    chatbot_id: str,
+    chatbot_id: UUID,
     file: UploadFile = File(...),
     session: SessionDep = None,  # type: ignore[assignment]
     user: UserDep = None,  # type: ignore[assignment]
@@ -37,13 +37,8 @@ async def upload_chatbot_avatar(
     after the new one is stored, so the chatbot is never left without
     an avatar if upload succeeds.
     """
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid chatbot ID format")
-
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(chatbot_uuid)
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
     AccessService.verify_ownership(chatbot, user)
@@ -107,26 +102,21 @@ async def upload_chatbot_avatar(
 
 @router.delete("/chatbots/{chatbot_id}/avatar")
 def delete_chatbot_avatar(
-    chatbot_id: str,
+    chatbot_id: UUID,
     session: SessionDep,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
 ) -> DetailedChatbotResponse:
     """Remove a chatbot's custom avatar, falling back to the persona default."""
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid chatbot ID format")
-
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(chatbot_uuid)
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
     AccessService.verify_ownership(chatbot, user)
 
     previous_path = chatbot.avatar_storage_path
     updated_chatbot = chatbot_repo.update_chatbot(
-        chatbot_id=chatbot_uuid,
+        chatbot_id=chatbot_id,
         chatbot_in={"avatar_storage_path": None},
     )
 
@@ -141,7 +131,7 @@ def delete_chatbot_avatar(
 
 @router.get("/chatbots/{chatbot_id}/avatar")
 def get_chatbot_avatar(
-    chatbot_id: str,
+    chatbot_id: UUID,
     session: SessionDep,
     v: str | None = Query(default=None),
 ) -> StreamingResponse:
@@ -151,13 +141,8 @@ def get_chatbot_avatar(
     driven off the stored filename, so replacing the avatar forces a
     fresh fetch.
     """
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Chatbot not found")
-
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(chatbot_uuid)
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot or not chatbot.avatar_storage_path:
         raise HTTPException(status_code=404, detail="Avatar not found")
 

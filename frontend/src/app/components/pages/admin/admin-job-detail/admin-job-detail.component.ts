@@ -203,26 +203,6 @@ import {
               {{ 'admin.jobDetail.cancel' | translate }}
             </button>
           </div>
-          } @if (job()!.status === 'failed') {
-          <div class="card-actions">
-            <button
-              class="btn btn-primary"
-              (click)="retryJob()"
-              [disabled]="actionLoading()"
-            >
-              @if (actionLoading()) {
-              <div class="loading-spinner small"></div>
-              } @else {
-              <img
-                src="/icons/refresh.svg"
-                alt="Retry"
-                width="16"
-                height="16"
-              />
-              }
-              {{ 'admin.jobDetail.retry' | translate }}
-            </button>
-          </div>
           }
         </div>
 

@@ -1,33 +1,49 @@
 """Indexing-job control endpoints: trigger, cancel, and inspect status."""
 
 import logging
-from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
 
-from app.api_v2.deps import SessionDep, UserDep
-from app.models.enums import KnowledgeBaseStatus, ReindexFrequency, SyncErrorCode
+from app.api_v2.deps import ChatbotServiceDep, SessionDep, UserDep
+from app.core.broker import broker
+from app.models.enums import (
+    JobFileErrorCode,
+    JobFileState,
+    JobStatus,
+    KnowledgeBaseStatus,
+    ReindexFrequency,
+)
+from app.models.schemas import DetailedChatbotResponse, ReindexSchedule
 from app.repositories.chatbot import ChatbotRepository
 from app.repositories.job import JobRepository
 from app.repositories.knowledge_base import KnowledgeBaseRepository
 from app.services.access_service import AccessService
+from app.services.chatbot_service import build_reindex_schedule
+from app.services.index_manifest import upgrade_available
 from app.services.indexing_service import IndexingService
 from app.services.scheduler_service import scheduler_service
 
 from .router import router
-from .schemas import ReindexScheduleRequest, ReindexScheduleResponse
+from .schemas import (
+    ChatbotJobFile,
+    ChatbotJobStatusResponse,
+    JobProgressInfo,
+    ReindexScheduleRequest,
+    reindex_schedule_rule_error,
+)
 
 logger = logging.getLogger(__name__)
 
 
 @router.post("/chatbots/{chatbot_id}/reindex")
 async def reindex_chatbot(
-    chatbot_id: str,
+    chatbot_id: UUID,
     session: SessionDep,
     user: UserDep,
+    chatbot_service: ChatbotServiceDep,
     force: bool = False,
-) -> dict[str, Any]:
+) -> DetailedChatbotResponse:
     """Manually trigger re-indexing of a chatbot's knowledge base.
 
     Incremental by default (unchanged files are skipped); pass force=true
@@ -36,7 +52,7 @@ async def reindex_chatbot(
     chatbot_repo = ChatbotRepository(session)
     indexing_service = IndexingService(router.broker)
 
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -52,30 +68,25 @@ async def reindex_chatbot(
         )
         logger.info(f"Started manual re-indexing for chatbot {chatbot_id}")
 
-        return {
-            "message": "Re-indexing started successfully",
-            "chatbot_id": str(chatbot.id),
-            "job_id": result.get("job_id"),
-            "status": KnowledgeBaseStatus.PROCESSING,
-        }
-    except Exception as e:
-        logger.error(f"Failed to trigger re-indexing: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Failed to start re-indexing: {str(e)}"
-        )
+    session.refresh(chatbot)
+    return chatbot_service.build_detailed_response(chatbot)
 
 
 @router.post("/chatbots/{chatbot_id}/cancel-indexing")
 async def cancel_chatbot_indexing(
-    chatbot_id: str,
+    chatbot_id: UUID,
     session: SessionDep,
     user: UserDep,
-) -> dict[str, Any]:
-    """Cancel the active indexing job for a chatbot and set its status to error."""
+    chatbot_service: ChatbotServiceDep,
+) -> DetailedChatbotResponse:
+    """Cancel the active indexing job for a chatbot and set its status to error.
+
+    Returns the updated chatbot, with last_sync_error set to cancelled.
+    """
     chatbot_repo = ChatbotRepository(session)
     indexing_service = IndexingService(router.broker)
 
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -98,57 +109,37 @@ async def cancel_chatbot_indexing(
     kb.last_sync_error = SyncErrorCode.CANCELLED
     session.commit()
 
-    return {
-        "message": "Indexing cancelled successfully",
-        "chatbot_id": chatbot_id,
-        "status": KnowledgeBaseStatus.ERROR,
-    }
-
-
-def _build_reindex_schedule_response(chatbot: Any) -> ReindexScheduleResponse:
-    return ReindexScheduleResponse(
-        chatbot_id=chatbot.id,
-        enabled=chatbot.reindex_schedule_enabled,
-        frequency=(
-            ReindexFrequency(chatbot.reindex_schedule_frequency)
-            if chatbot.reindex_schedule_frequency
-            else None
-        ),
-        day_of_week=chatbot.reindex_schedule_day_of_week,
-        day_of_month=chatbot.reindex_schedule_day_of_month,
-        hour=chatbot.reindex_schedule_hour,
-        minute=chatbot.reindex_schedule_minute,
-    )
+    return chatbot_service.build_detailed_response(chatbot)
 
 
 @router.get("/chatbots/{chatbot_id}/reindex-schedule")
 def get_reindex_schedule(
-    chatbot_id: str, session: SessionDep, user: UserDep
-) -> ReindexScheduleResponse:
+    chatbot_id: UUID, session: SessionDep, user: UserDep
+) -> ReindexSchedule:
     """Return the current weekly reindex schedule for a chatbot."""
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
     AccessService.verify_ownership(chatbot, user)
-    return _build_reindex_schedule_response(chatbot)
+    return build_reindex_schedule(chatbot)
 
 
 @router.put("/chatbots/{chatbot_id}/reindex-schedule")
 def set_reindex_schedule(
-    chatbot_id: str,
+    chatbot_id: UUID,
     payload: ReindexScheduleRequest,
     session: SessionDep,
     user: UserDep,
-) -> ReindexScheduleResponse:
+) -> ReindexSchedule:
     """Create, update, or disable a chatbot's reindex schedule.
 
     When ``enabled`` is True, ``frequency`` and ``hour`` are required;
     weekly also needs ``day_of_week``, monthly needs ``day_of_month``.
     """
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -217,16 +208,16 @@ def set_reindex_schedule(
     else:
         scheduler_service.unschedule_chatbot_reindex(chatbot.id)
 
-    return _build_reindex_schedule_response(chatbot)
+    return build_reindex_schedule(chatbot)
 
 
 @router.delete("/chatbots/{chatbot_id}/reindex-schedule")
 def delete_reindex_schedule(
-    chatbot_id: str, session: SessionDep, user: UserDep
-) -> ReindexScheduleResponse:
+    chatbot_id: UUID, session: SessionDep, user: UserDep
+) -> ReindexSchedule:
     """Disable a chatbot's weekly reindex schedule."""
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -242,11 +233,11 @@ def delete_reindex_schedule(
 
 @router.get("/chatbots/{chatbot_id}/job-status")
 def get_chatbot_job_status(
-    chatbot_id: str, session: SessionDep, user: UserDep
-) -> dict[str, Any]:
+    chatbot_id: UUID, session: SessionDep, user: UserDep
+) -> ChatbotJobStatusResponse:
     """Get the current job status for a chatbot's knowledge base."""
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -256,51 +247,37 @@ def get_chatbot_job_status(
     job = job_repo.get_latest_for_knowledge_base(chatbot.knowledge_base_id)
 
     if not job:
-        kb_repo = KnowledgeBaseRepository(session)
-        kb = kb_repo.get(chatbot.knowledge_base_id)
-        return {
-            "status": kb.status if kb else None,
-            "progress": None,
-            "files": [],
-            "created_at": None,
-            "started_at": None,
-        }
-
-    percentage = job_repo.get_progress_percentage(job)
-    job_files = job_repo.get_job_files(job.id)
-    deferred = job_repo.get_deferred_state(job)
-
-    phase = "waiting_metadata" if deferred else None
-    progress_message = job.progress_message
-    if deferred and not progress_message:
-        n = len(deferred["waiting_for_datasources"])
-        progress_message = (
-            f"Waiting on Moodle metadata refresh ({n} datasource"
-            f"{'s' if n != 1 else ''})"
+        return ChatbotJobStatusResponse(
+            status=None,
+            phase=None,
+            progress=None,
+            files=[],
+            created_at=None,
+            started_at=None,
         )
 
-    return {
-        "status": job.status,
-        "phase": phase,
-        "progress": {
-            "current": job.progress_current or 0,
-            "total": job.progress_total or 0,
-            "percentage": percentage,
-            "message": progress_message,
-        },
-        "files": [
-            {
-                "id": str(jf.id),
-                "external_file_id": jf.external_file_id,
-                "filename": jf.filename,
-                "state": jf.state,
-                "error_message": jf.error_message,
-                "error_code": jf.error_code,
-                "created_at": jf.created_at.isoformat(),
-                "updated_at": jf.updated_at.isoformat(),
-            }
-            for jf in job_files
+    return ChatbotJobStatusResponse(
+        status=JobStatus(job.status),
+        phase="waiting_metadata" if job_repo.get_deferred_state(job) else None,
+        progress=JobProgressInfo(
+            current=job.progress_current,
+            total=job.progress_total,
+            percentage=job_repo.get_progress_percentage(job),
+            message=job.progress_message,
+        ),
+        files=[
+            ChatbotJobFile(
+                id=jf.id,
+                external_file_id=jf.external_file_id,
+                filename=jf.filename,
+                state=JobFileState(jf.state),
+                error_message=jf.error_message,
+                error_code=JobFileErrorCode(jf.error_code) if jf.error_code else None,
+                created_at=jf.created_at,
+                updated_at=jf.updated_at,
+            )
+            for jf in job_repo.get_job_files(job.id)
         ],
-        "created_at": job.created_at.isoformat() if job.created_at else None,
-        "started_at": job.started_at.isoformat() if job.started_at else None,
-    }
+        created_at=job.created_at,
+        started_at=job.started_at,
+    )

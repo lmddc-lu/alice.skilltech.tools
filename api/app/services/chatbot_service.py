@@ -6,12 +6,27 @@ import re
 from typing import Any
 from uuid import UUID
 
+from pydantic import TypeAdapter
 from sqlmodel import Session, select
 
 from app.core.config import settings
-from app.core.storage import build_chatbot_avatar_url, build_chatbot_header_logo_url
-from app.models.enums import ChatbotPersonaType, SourceType
+from app.core.storage import (
+    StorageManager,
+    build_chatbot_avatar_url,
+    build_chatbot_header_logo_url,
+)
+from app.models.enums import (
+    ChatbotAccessLevel,
+    ChatbotPersonaType,
+    InterfaceLanguage,
+    KnowledgeBaseStatus,
+    ReindexFrequency,
+    SourceType,
+    SourceTypeName,
+    SyncErrorCode,
+)
 from app.models.schemas import (
+    ChatbotBranding,
     ChatbotMoodleCourseInfo,
     ChatbotMoodleCoursesResponse,
     DetailedChatbotResponse,
@@ -20,6 +35,7 @@ from app.models.schemas import (
     MoodleCourseSectionDetail,
     MoodleCourseStructureResponse,
     MoodleGlossaryEntryDetail,
+    ReindexSchedule,
 )
 from app.models.tables import (
     Chatbot,
@@ -36,6 +52,65 @@ from app.services.selection_service import SelectionService
 
 logger = logging.getLogger(__name__)
 
+_PROMPT_SUGGESTIONS_ADAPTER = TypeAdapter(dict[InterfaceLanguage, list[str]])
+_OPENING_QUESTION_ADAPTER = TypeAdapter(dict[InterfaceLanguage, str])
+
+
+def parse_prompt_suggestions(raw: str | None) -> dict[InterfaceLanguage, list[str]]:
+    """Decode the per-language prompt suggestions stored as JSON on a chatbot
+    or a supervised session."""
+    if raw is None:
+        return {}
+    return _PROMPT_SUGGESTIONS_ADAPTER.validate_json(raw)
+
+
+def dump_prompt_suggestions(suggestions: dict[InterfaceLanguage, list[str]]) -> str:
+    """Encode per-language prompt suggestions for storage. Languages with an
+    empty list are left out, so a missing language is the one way to say
+    "none in that language"."""
+    return json.dumps({lang: items for lang, items in suggestions.items() if items})
+
+
+def parse_opening_question(raw: str | None) -> dict[InterfaceLanguage, str]:
+    """Decode the per-language opening question stored as JSON on a chatbot
+    or a supervised session."""
+    if raw is None:
+        return {}
+    return _OPENING_QUESTION_ADAPTER.validate_json(raw)
+
+
+def dump_opening_question(questions: dict[InterfaceLanguage, str]) -> str:
+    """Encode a per-language opening question for storage."""
+    return json.dumps(questions)
+
+
+def build_chatbot_branding(chatbot: Chatbot) -> ChatbotBranding:
+    """Read a chatbot's branding columns into the API model."""
+    return ChatbotBranding(
+        avatar_url=build_chatbot_avatar_url(chatbot.id, chatbot.avatar_storage_path),
+        accent_color=chatbot.accent_color,
+        header_color=chatbot.header_color,
+        header_logo_url=build_chatbot_header_logo_url(
+            chatbot.id, chatbot.header_logo_storage_path
+        ),
+    )
+
+
+def build_reindex_schedule(chatbot: Chatbot) -> ReindexSchedule:
+    """Read a chatbot's reindex schedule columns into the API model."""
+    return ReindexSchedule(
+        enabled=chatbot.reindex_schedule_enabled,
+        frequency=(
+            ReindexFrequency(chatbot.reindex_schedule_frequency)
+            if chatbot.reindex_schedule_frequency
+            else None
+        ),
+        day_of_week=chatbot.reindex_schedule_day_of_week,
+        day_of_month=chatbot.reindex_schedule_day_of_month,
+        hour=chatbot.reindex_schedule_hour,
+        minute=chatbot.reindex_schedule_minute,
+    )
+
 
 class ChatbotService:
     """High-level chatbot operations and response building."""
@@ -43,7 +118,6 @@ class ChatbotService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.chatbot_repo = ChatbotRepository(session)
-        self.kb_repo = KnowledgeBaseRepository(session)
 
     def get_chatbot(self, chatbot_id: UUID) -> Chatbot | None:
         return self.chatbot_repo.get(chatbot_id)
@@ -60,53 +134,37 @@ class ChatbotService:
         )
 
     def build_detailed_response(self, chatbot: Chatbot) -> DetailedChatbotResponse:
-        """Build a DetailedChatbotResponse. Files and moodle courses come from their own endpoints."""
-        kb = self.kb_repo.get(chatbot.knowledge_base_id)
-        kb_status = kb.status if kb else "unknown"
-        # surfaced inline on the edit page so the owner can self-diagnose a
-        # failed sync (e.g. a Moodle token without download permission)
-        last_sync_error = kb.last_sync_error if kb else None
-
-        datasource_types = self._parse_datasource_types(chatbot.datasource_types)
-        prompt_suggestions = self._parse_prompt_suggestions(chatbot.prompt_suggestions)
-
-        avatar_url = build_chatbot_avatar_url(chatbot.id, chatbot.avatar_storage_path)
-        header_logo_url = build_chatbot_header_logo_url(
-            chatbot.id, chatbot.header_logo_storage_path
-        )
-
+        """Build the owner view of a chatbot."""
+        kb = chatbot.knowledge_base
         return DetailedChatbotResponse(
             id=chatbot.id,
             name=chatbot.name,
             description=chatbot.description,
-            personaType=ChatbotPersonaType(chatbot.personaType),
-            persona=get_persona_for_chatbot(chatbot),
+            persona_type=ChatbotPersonaType(chatbot.persona_type),
+            custom_persona=chatbot.custom_persona,
             updated_at=chatbot.updated_at,
             enabled=chatbot.enabled,
-            access_level=chatbot.access_level,
+            access_level=ChatbotAccessLevel(chatbot.access_level),
             api_enabled=chatbot.api_enabled,
-            token=chatbot.token,
-            status=kb_status,
-            last_sync_error=last_sync_error,
-            chatbot_url=f"{settings.FRONTEND_HOST}/chat/{chatbot.id}",
+            api_token=chatbot.token,
             cite_sources=chatbot.cite_sources,
             force_ocr=chatbot.force_ocr,
             persist_session=chatbot.persist_session,
             pii_filter_enabled=chatbot.pii_filter_enabled,
-            chatbot_token="",
-            prompt_suggestions=prompt_suggestions,
-            datasource_types=datasource_types,
-            avatar_storage_path=chatbot.avatar_storage_path,
-            avatar_url=avatar_url,
-            accent_color=chatbot.accent_color,
-            header_logo_storage_path=chatbot.header_logo_storage_path,
-            header_logo_url=header_logo_url,
-            reindex_schedule_enabled=chatbot.reindex_schedule_enabled,
-            reindex_schedule_frequency=chatbot.reindex_schedule_frequency,
-            reindex_schedule_day_of_week=chatbot.reindex_schedule_day_of_week,
-            reindex_schedule_day_of_month=chatbot.reindex_schedule_day_of_month,
-            reindex_schedule_hour=chatbot.reindex_schedule_hour,
-            reindex_schedule_minute=chatbot.reindex_schedule_minute,
+            status=KnowledgeBaseStatus(kb.status),
+            last_sync=kb.last_sync,
+            # surfaced inline on the edit page so the owner can self-diagnose a
+            # failed sync (e.g. a Moodle token without download permission)
+            last_sync_error=(
+                SyncErrorCode(kb.last_sync_error) if kb.last_sync_error else None
+            ),
+            index_upgrade_available=upgrade_available(kb.index_manifest),
+            chatbot_url=f"{settings.FRONTEND_HOST}/chat/{chatbot.id}",
+            prompt_suggestions=parse_prompt_suggestions(chatbot.prompt_suggestions),
+            opening_question=parse_opening_question(chatbot.opening_question),
+            datasource_types=self._get_datasource_types(chatbot.knowledge_base_id),
+            branding=build_chatbot_branding(chatbot),
+            reindex_schedule=build_reindex_schedule(chatbot),
             chat_request_count=chatbot.chat_request_count,
         )
 

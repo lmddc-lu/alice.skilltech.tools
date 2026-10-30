@@ -1,6 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
 import { Observable, catchError, map, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { UserInfoI, UserValidationI } from '../../interfaces/userinfo-i';
@@ -10,7 +9,6 @@ import { UserInfoI, UserValidationI } from '../../interfaces/userinfo-i';
 })
 export class AuthService {
   private http = inject(HttpClient);
-  private router = inject(Router);
 
   private readonly _userInfo = signal<UserInfoI | null>(null);
   readonly userInfo = this._userInfo.asReadonly();
@@ -44,7 +42,24 @@ export class AuthService {
     if (current) return of(current);
     if (this.inflight$) return this.inflight$;
 
-    this.inflight$ = this.http
+    this.inflight$ = this.fetchUserInfo().pipe(
+      tap({
+        next: () => {
+          this.inflight$ = null;
+          this.handleReturnUrl();
+        },
+        error: () => {
+          this.inflight$ = null;
+        },
+      }),
+      shareReplay(1)
+    );
+    return this.inflight$;
+  }
+
+  // Always hits the API; updates the cache on success, clears it on error.
+  private fetchUserInfo(): Observable<UserInfoI> {
+    return this.http
       .get<UserInfoI>(`${environment.apiBaseUrl}/oauth/user_info`, {
         withCredentials: true,
       })
@@ -52,19 +67,14 @@ export class AuthService {
         tap((userInfo) => {
           this._userInfo.set(userInfo);
           localStorage.setItem('userInfo', JSON.stringify(userInfo));
-          this.inflight$ = null;
-          this.handleReturnUrl();
         }),
         catchError((error) => {
           this._userInfo.set(null);
           localStorage.removeItem('userInfo');
-          this.inflight$ = null;
           console.error('Failed to get user info:', error);
           throw error;
-        }),
-        shareReplay(1)
+        })
       );
-    return this.inflight$;
   }
 
   private handleReturnUrl(): void {
@@ -101,7 +111,8 @@ export class AuthService {
       });
     }
 
-    return this.getUserInfo().pipe(
+    // Past the window, ask the API even when user info is cached.
+    return this.fetchUserInfo().pipe(
       map((userInfo) => {
         this.lastVerification = now;
         return {

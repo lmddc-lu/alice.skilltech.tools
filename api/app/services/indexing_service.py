@@ -1,6 +1,5 @@
 import json
 import logging
-from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -9,7 +8,6 @@ from sqlmodel import Session, select
 
 from app.core.metrics import JOB_TOTAL_DURATION_SECONDS, JOBS_COMPLETED
 from app.models.enums import (
-    JobStatus,
     JobType,
     KnowledgeBaseStatus,
     SourceType,
@@ -21,7 +19,7 @@ from app.models.tables import (
     KnowledgeBaseDatasourceLink,
     User,
 )
-from app.repositories.job import JobRepository, _job_age_seconds
+from app.repositories.job import JobRepository
 from app.services.datasource_service import DatasourceService
 from app.services.index_manifest import rebuild_decision
 from app.services.knowledgebase_service import KnowledgebaseService
@@ -70,18 +68,10 @@ class IndexingService:
         """
         job_repo = JobRepository(session)
 
-        needs_commit = False
         existing = job_repo.get_active_for_knowledge_base(knowledge_base_id)
         if existing:
-            existing.status = JobStatus.CANCELLED.value
-            existing.error_message = "Cancelled: new ingestion triggered"
-            needs_commit = True
-            logger.info(
-                f"Cancelled existing job {existing.id} for KB {knowledge_base_id}"
-            )
-            await self.broker.publish(
-                json.dumps({"job_id": str(existing.id)}),
-                exchange=_cancel_exchange,
+            await self._cancel_and_broadcast(
+                job_repo, existing.id, "Cancelled: new ingestion triggered"
             )
 
         # always reset KB status so prepare_haystack_sync doesn't 409.
@@ -90,11 +80,8 @@ class IndexingService:
         kb = session.get(KnowledgeBase, knowledge_base_id)
         if kb and kb.status == KnowledgeBaseStatus.PROCESSING:
             kb.status = KnowledgeBaseStatus.READY
-            needs_commit = True
-            logger.info(f"Reset KB {knowledge_base_id} from PROCESSING to READY")
-
-        if needs_commit:
             session.commit()
+            logger.info(f"Reset KB {knowledge_base_id} from PROCESSING to READY")
 
         # escalate an incremental sync to a forced rebuild when the collection
         # cannot be trusted to match the desired config (see rebuild_decision).
@@ -445,29 +432,17 @@ class IndexingService:
         job_repo = JobRepository(session)
         job = job_repo.get(job_id)
 
-        if not job:
+    async def _cancel_and_broadcast(
+        self, job_repo: JobRepository, job_id: UUID, reason: str
+    ) -> bool:
+        """Cancel the job, then tell workers on the job_cancellations
+        exchange to stop it. Returns False if it was missing or finalized."""
+        if not job_repo.cancel_job(job_id, reason):
             return False
-
-        if job.status not in (JobStatus.PENDING.value, JobStatus.RUNNING.value):
-            logger.warning(f"Cannot cancel job {job_id} - status is {job.status}")
-            return False
-
-        now = datetime.now(UTC)
-        job.status = JobStatus.CANCELLED.value
-        job.error_message = "Job cancelled by user"
-        session.commit()
-
-        JOBS_COMPLETED.labels(
-            job_type=job.job_type, status=JobStatus.CANCELLED.value
-        ).inc()
-        JOB_TOTAL_DURATION_SECONDS.labels(
-            job_type=job.job_type, status=JobStatus.CANCELLED.value
-        ).observe(_job_age_seconds(job, now))
 
         await self.broker.publish(
             json.dumps({"job_id": str(job_id)}),
             exchange=_cancel_exchange,
         )
-
-        logger.info(f"Job {job_id} cancelled")
+        logger.info("Job cancelled", extra={"job_id": str(job_id), "reason": reason})
         return True

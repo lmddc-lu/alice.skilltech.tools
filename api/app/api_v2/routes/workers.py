@@ -79,6 +79,15 @@ def _get_job_id(message: dict[str, Any]) -> UUID | None:
         return None
 
 
+def _message_refs(message: dict[str, Any]) -> dict[str, Any]:
+    """The ids a worker message carries, as structured log fields."""
+    return {
+        "job_id": message.get("job_id"),
+        "datasource_id": message.get("datasource_id"),
+        "knowledge_base_id": message.get("knowledge_base_id"),
+    }
+
+
 def _complete_job(
     session: SessionDep,
     message: dict[str, Any],
@@ -87,6 +96,10 @@ def _complete_job(
     """Mark a job as completed if job_id is present. Returns the Job or None."""
     job_id = _get_job_id(message)
     if not job_id:
+        logger.warning(
+            "Completion message received without a valid job_id, ignored",
+            extra=_message_refs(message),
+        )
         return None
 
     try:
@@ -108,6 +121,10 @@ def _fail_job(
     """Mark a job as failed if job_id is present. Returns the Job or None."""
     job_id = _get_job_id(message)
     if not job_id:
+        logger.warning(
+            "Failure message received without a valid job_id, ignored",
+            extra=_message_refs(message),
+        )
         return None
 
     try:

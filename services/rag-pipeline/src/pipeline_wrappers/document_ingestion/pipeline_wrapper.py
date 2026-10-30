@@ -1,4 +1,3 @@
-import json
 import os
 import tempfile
 import threading
@@ -52,7 +51,7 @@ from haystack_integrations.document_stores.qdrant import QdrantDocumentStore
 from index_config import resolve_embedding_config, resolve_sparse_for_index
 from loguru import logger
 from qdrant_client.http.exceptions import ResponseHandlingException
-from RedisJobStore import RedisJobStore
+from RedisJobStore import CorruptJobResultError, RedisJobStore
 
 from .components import DocumentLogger
 
@@ -240,21 +239,26 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
                 del self._pipelines[key]
 
     def _save_uploaded_files(self, files: list[UploadFile]) -> list[str]:
-        """Save uploaded files to a temp dir and return paths."""
+        """Save uploaded files to a temp dir and return paths.
+
+        :raises MissingUploadFilenameError: when an upload has no filename,
+            checked before the temp dir is created so a rejected submit
+            leaves nothing behind.
+        """
+        filenames = require_upload_filenames([file.filename for file in files])
         temp_dir = tempfile.mkdtemp()
         temp_paths = []
 
-        for file in files:
-            if file.filename:
-                safe_filename = Path(file.filename).name
-                temp_path = os.path.join(temp_dir, safe_filename)
+        for file, filename in zip(files, filenames, strict=True):
+            safe_filename = Path(filename).name
+            temp_path = os.path.join(temp_dir, safe_filename)
 
-                with open(temp_path, "wb") as temp_file:
-                    content = file.file.read()
-                    temp_file.write(content)
+            with open(temp_path, "wb") as temp_file:
+                content = file.file.read()
+                temp_file.write(content)
 
-                temp_paths.append(temp_path)
-                file.file.seek(0)
+            temp_paths.append(temp_path)
+            file.file.seek(0)
 
         return temp_paths
 
@@ -266,8 +270,12 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
                     temp_dir = os.path.dirname(temp_path)
                     if os.path.exists(temp_dir) and not os.listdir(temp_dir):
                         os.rmdir(temp_dir)
-            except Exception as e:
-                print(f"Warning: Could not clean up temporary file {temp_path}: {e}")
+            except OSError as e:
+                logger.warning(
+                    "Could not clean up temporary file {temp_path}: {error}",
+                    temp_path=temp_path,
+                    error=str(e),
+                )
 
     @staticmethod
     def _build_path_metadata(
@@ -502,29 +510,54 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
             job = self.job_store.get_job(job_id)
             if not job:
                 return {"error": f"Job {job_id} not found"}
+            if job["status"] not in ("completed", "failed"):
+                return {"status": job["status"], "message": "Job is still running"}
+            try:
+                result = self.job_store.get_result(job_id)
+            except CorruptJobResultError as e:
+                logger.error(
+                    "Could not read result of job {job_id}: {error}",
+                    job_id=job_id,
+                    error=str(e),
+                )
+                return {"error": str(e)}
             if job["status"] == "completed":
-                result = self.job_store.get_result(job_id)
                 return {"status": "completed", "result": result}
-            if job["status"] == "failed":
-                # all_failed runs store per-file errors via set_result before
-                # calling set_failed (see the pipeline run branch). Return that
-                # payload so the worker can surface Docling-level error detail.
-                result = self.job_store.get_result(job_id)
-                response = {
-                    "status": "failed",
-                    "error": job.get("error", "Unknown error"),
-                }
-                if result is not None:
-                    response["result"] = result
-                return response
-            return {"status": job["status"], "message": "Job is still running"}
+            # all_failed runs store per-file errors via set_result before
+            # calling set_failed (see the pipeline run branch). Return that
+            # payload so the worker can surface Docling-level error detail.
+            response = {
+                "status": "failed",
+                "error": job.get("error", "Unknown error"),
+            }
+            if result is not None:
+                response["result"] = result
+            return response
 
         if action == "submit":
+            # parsed before uploads are saved, so a rejected submit leaves no
+            # temp files behind
+            parsed_file_metadata = None
+            if file_metadata:
+                try:
+                    parsed_file_metadata = parse_file_metadata(file_metadata)
+                except InvalidFileMetadataError as e:
+                    logger.error(f"Rejected submit, client_job_id={client_job_id}: {e}")
+                    return {"error": str(e)}
+
             temp_paths = []
             processing_paths = []
 
             if files:
-                temp_paths = self._save_uploaded_files(files)
+                try:
+                    temp_paths = self._save_uploaded_files(files)
+                except MissingUploadFilenameError as e:
+                    logger.error(
+                        "Rejected submit, client_job_id={client_job_id}: {error}",
+                        client_job_id=client_job_id,
+                        error=str(e),
+                    )
+                    return {"error": str(e)}
                 processing_paths = temp_paths
             elif file_paths:
                 processing_paths = file_paths
@@ -534,13 +567,6 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
             valid_paths = [p for p in processing_paths if Path(p).exists()]
             if not valid_paths:
                 return {"error": "No valid file paths found"}
-
-            parsed_file_metadata = None
-            if file_metadata:
-                try:
-                    parsed_file_metadata = json.loads(file_metadata)
-                except json.JSONDecodeError as e:
-                    logger.warning(f"Invalid file_metadata JSON, ignoring: {e}")
 
             new_job_id = self.job_store.create_job(
                 metadata={

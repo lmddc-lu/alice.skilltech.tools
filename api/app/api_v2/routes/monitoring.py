@@ -137,31 +137,29 @@ async def get_admin_dashboard(
 async def list_all_jobs(
     session: SessionDep,
     _user: AdminUser,
-    job_type: str | None = None,
-    status: str | None = None,
-    user_id: str | None = None,
+    job_type: JobType | None = None,
+    status: JobStatus | None = None,
+    user_id: UUID | None = None,
+    knowledge_base_id: UUID | None = None,
     skip: int = 0,
     limit: int = 50,
 ) -> list[dict[str, Any]]:
     """List all jobs with optional filters (admin only)."""
     job_repo = JobRepository(session)
 
-    jt = JobType(job_type) if job_type else None
-    js = JobStatus(status) if status else None
-    uid = UUID(user_id) if user_id else None
-
-    if uid:
+    if user_id:
         jobs = job_repo.get_by_user(
-            user_id=uid,
-            job_type=jt,
-            status=js,
+            user_id=user_id,
+            job_type=job_type,
+            status=status,
             skip=skip,
             limit=limit,
         )
     else:
         jobs = job_repo.get_all_jobs(
-            job_type=jt,
-            status=js,
+            job_type=job_type,
+            status=status,
+            knowledge_base_id=knowledge_base_id,
             skip=skip,
             limit=limit,
         )
@@ -186,24 +184,19 @@ def _job_file_to_response(jf: JobFile) -> JobFileResponse:
 
 @router.get("/jobs/{job_id}")
 async def get_job_details(
-    job_id: str,
+    job_id: UUID,
     session: SessionDep,
     _user: AdminUser,
 ) -> dict[str, Any]:
     """Get detailed job information including events and per-file progress (admin only)."""
     job_repo = JobRepository(session)
 
-    try:
-        job_uuid = UUID(job_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid job ID format")
-
-    job = job_repo.get(job_uuid)
+    job = job_repo.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    events = job_repo.get_job_events(job_uuid)
-    files = job_repo.get_job_files(job_uuid)
+    events = job_repo.get_job_events(job_id)
+    files = job_repo.get_job_files(job_id)
     service = MonitoringService(session)
 
     job_dict = service._job_to_dict(job)
@@ -228,7 +221,7 @@ async def get_job_details(
 
 @router.get("/jobs/{job_id}/files")
 async def get_job_files(
-    job_id: str,
+    job_id: UUID,
     session: SessionDep,
     _user: AdminUser,
 ) -> list[JobFileResponse]:
@@ -240,34 +233,23 @@ async def get_job_files(
     """
     job_repo = JobRepository(session)
 
-    try:
-        job_uuid = UUID(job_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid job ID format")
-
-    if not job_repo.get(job_uuid):
+    if not job_repo.get(job_id):
         raise HTTPException(status_code=404, detail="Job not found")
 
-    return [_job_file_to_response(f) for f in job_repo.get_job_files(job_uuid)]
+    return [_job_file_to_response(f) for f in job_repo.get_job_files(job_id)]
 
 
 @router.get("/jobs/by-knowledge-base/{kb_id}")
 async def get_jobs_by_knowledge_base(
-    kb_id: str,
+    kb_id: UUID,
     session: SessionDep,
     _user: AdminUser,
-    status: str | None = None,
+    status: JobStatus | None = None,
 ) -> list[dict[str, Any]]:
     """Get jobs related to a specific knowledge base (admin only)."""
     job_repo = JobRepository(session)
 
-    try:
-        kb_uuid = UUID(kb_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid knowledge base ID format")
-
-    js = JobStatus(status) if status else None
-    jobs = job_repo.find_by_entity(knowledge_base_id=kb_uuid, status=js)
+    jobs = job_repo.find_by_entity(knowledge_base_id=kb_id, status=status)
 
     service = MonitoringService(session)
     return service.jobs_to_dicts(jobs)
@@ -275,21 +257,15 @@ async def get_jobs_by_knowledge_base(
 
 @router.get("/jobs/by-datasource/{datasource_id}")
 async def get_jobs_by_datasource(
-    datasource_id: str,
+    datasource_id: UUID,
     session: SessionDep,
     _user: AdminUser,
-    status: str | None = None,
+    status: JobStatus | None = None,
 ) -> list[dict[str, Any]]:
     """Get jobs related to a specific datasource (admin only)."""
     job_repo = JobRepository(session)
 
-    try:
-        ds_uuid = UUID(datasource_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid datasource ID format")
-
-    js = JobStatus(status) if status else None
-    jobs = job_repo.find_by_entity(datasource_id=ds_uuid, status=js)
+    jobs = job_repo.find_by_entity(datasource_id=datasource_id, status=status)
 
     service = MonitoringService(session)
     return service.jobs_to_dicts(jobs)
@@ -326,19 +302,14 @@ async def cleanup_old_jobs(
 
 @router.post("/jobs/{job_id}/cancel")
 async def cancel_job(
-    job_id: str,
+    job_id: UUID,
     session: SessionDep,
     _user: AdminUser,
 ) -> dict[str, Any]:
     """Cancel a pending job (admin only)."""
     job_repo = JobRepository(session)
 
-    try:
-        job_uuid = UUID(job_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid job ID format")
-
-    job = job_repo.get(job_uuid)
+    job = job_repo.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
@@ -358,58 +329,6 @@ async def cancel_job(
 
     return {
         "message": "Job cancelled successfully",
-        "job_id": job_id,
+        "job_id": str(job_id),
         "status": JobStatus.CANCELLED.value,
-    }
-
-
-@router.post("/jobs/{job_id}/retry")
-async def retry_job(
-    job_id: str,
-    session: SessionDep,
-    _user: AdminUser,
-) -> dict[str, Any]:
-    """Mark a failed job for retry by resetting its status to pending.
-
-    Doesn't re-publish the job to the queue, the operation must be
-    triggered again through the normal flow.
-    """
-    job_repo = JobRepository(session)
-
-    try:
-        job_uuid = UUID(job_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid job ID format")
-
-    job = job_repo.get(job_uuid)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job not found")
-
-    if job.status != JobStatus.FAILED.value:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Can only retry failed jobs. Current status: {job.status}",
-        )
-
-    job.status = JobStatus.PENDING.value
-    job.started_at = None
-    job.completed_at = None
-    job.error_message = None
-    job.error_details = None
-    job.retry_count += 1
-    session.commit()
-
-    job_repo._log_event(
-        job_uuid,
-        "retry",
-        old_status=JobStatus.FAILED.value,
-        new_status=JobStatus.PENDING.value,
-        message=f"Retry #{job.retry_count} initiated by admin",
-    )
-
-    return {
-        "message": "Job reset for retry",
-        "job_id": job_id,
-        "retry_count": job.retry_count,
-        "status": JobStatus.PENDING.value,
     }

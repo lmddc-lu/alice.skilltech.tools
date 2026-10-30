@@ -43,7 +43,12 @@ export class ChatbotSettingsComponent {
   editPasswordValue = signal('');
   showPasswordInput = signal(false);
 
-  showToken = signal(false);
+  // Access level to restore when the password form is cancelled before a
+  // password was saved. null while the form edits an existing password.
+  private accessLevelBeforePassword = signal<ChatbotItem['access_level'] | null>(
+    null
+  );
+
   showApiToken = signal(false);
 
   isRotatingApiToken = signal(false);
@@ -58,8 +63,8 @@ export class ChatbotSettingsComponent {
   });
 
   maskedApiToken = computed(() => {
-    const token = this.chatbot().token;
-    if (!token || this.showApiToken()) return token || '';
+    const token = this.chatbot().api_token;
+    if (this.showApiToken()) return token;
     if (token.length <= 8) return '•'.repeat(token.length);
     return token.slice(0, 4) + '•'.repeat(token.length - 8) + token.slice(-4);
   });
@@ -75,10 +80,11 @@ export class ChatbotSettingsComponent {
     }
   });
 
-  updateAccessLevel(accessLevel: 'public' | 'private' | 'password'): void {
+  updateAccessLevel(accessLevel: ChatbotItem['access_level']): void {
     const chatbot = this.chatbot();
 
     if (accessLevel === 'password') {
+      this.accessLevelBeforePassword.set(chatbot.access_level);
       this.showPasswordInput.set(true);
       this.isEditingPassword.set(true);
       this.editPasswordValue.set('');
@@ -86,6 +92,7 @@ export class ChatbotSettingsComponent {
       return;
     }
 
+    this.accessLevelBeforePassword.set(null);
     this.showPasswordInput.set(false);
     this.isEditingPassword.set(false);
 
@@ -96,11 +103,7 @@ export class ChatbotSettingsComponent {
       })
       .subscribe({
         next: (updatedChatbot) => {
-          this.chatbotChange.emit({
-            ...updatedChatbot,
-            access_level: updatedChatbot.access_level,
-            password: null,
-          });
+          this.chatbotChange.emit(updatedChatbot);
         },
         error: (err) => {
           console.error('Error updating access level:', err);
@@ -131,6 +134,7 @@ export class ChatbotSettingsComponent {
       .subscribe({
         next: (updatedChatbot) => {
           this.chatbotChange.emit(updatedChatbot);
+          this.accessLevelBeforePassword.set(null);
           this.isEditingPassword.set(false);
           this.showPasswordInput.set(true);
         },
@@ -142,10 +146,13 @@ export class ChatbotSettingsComponent {
   }
 
   cancelPasswordEdit(): void {
-    const chatbot = this.chatbot();
-
-    if (!chatbot.password) {
-      this.chatbotChange.emit({ ...chatbot, access_level: 'public' });
+    const previousAccessLevel = this.accessLevelBeforePassword();
+    if (previousAccessLevel !== null) {
+      this.chatbotChange.emit({
+        ...this.chatbot(),
+        access_level: previousAccessLevel,
+      });
+      this.accessLevelBeforePassword.set(null);
     }
 
     this.isEditingPassword.set(false);
@@ -203,7 +210,7 @@ export class ChatbotSettingsComponent {
     this.isRotatingApiToken.set(true);
     this.chatbotService.rotateChatbotToken(chatbot.id).subscribe({
       next: (updatedChatbot) => {
-        this.chatbotChange.emit({ ...chatbot, token: updatedChatbot.token });
+        this.chatbotChange.emit({ ...chatbot, api_token: updatedChatbot.api_token });
         this.showApiToken.set(true);
         this.isRotatingApiToken.set(false);
       },
@@ -339,15 +346,13 @@ export class ChatbotSettingsComponent {
 
   constructor() {
     effect(() => {
-      const c = this.chatbot();
-      this.scheduleEnabled.set(c.reindex_schedule_enabled);
-      this.scheduleFrequency.set(
-        c.reindex_schedule_frequency ?? 'weekly'
-      );
-      this.scheduleDayOfWeek.set(c.reindex_schedule_day_of_week ?? 6);
-      this.scheduleDayOfMonth.set(c.reindex_schedule_day_of_month ?? 1);
-      this.scheduleHour.set(c.reindex_schedule_hour ?? 6);
-      this.scheduleMinute.set(c.reindex_schedule_minute ?? 0);
+      const schedule = this.chatbot().reindex_schedule;
+      this.scheduleEnabled.set(schedule.enabled);
+      this.scheduleFrequency.set(schedule.frequency ?? 'weekly');
+      this.scheduleDayOfWeek.set(schedule.day_of_week ?? 6);
+      this.scheduleDayOfMonth.set(schedule.day_of_month ?? 1);
+      this.scheduleHour.set(schedule.hour ?? 6);
+      this.scheduleMinute.set(schedule.minute);
       this.scheduleError.set(null);
     });
   }
@@ -402,15 +407,7 @@ export class ChatbotSettingsComponent {
 
     this.chatbotService.setReindexSchedule(chatbot.id, payload).subscribe({
       next: (schedule) => {
-        this.chatbotChange.emit({
-          ...chatbot,
-          reindex_schedule_enabled: schedule.enabled,
-          reindex_schedule_frequency: schedule.frequency,
-          reindex_schedule_day_of_week: schedule.day_of_week,
-          reindex_schedule_day_of_month: schedule.day_of_month,
-          reindex_schedule_hour: schedule.hour,
-          reindex_schedule_minute: schedule.minute,
-        });
+        this.chatbotChange.emit({ ...chatbot, reindex_schedule: schedule });
       },
       error: (err) => {
         console.error('Error saving reindex schedule:', err);

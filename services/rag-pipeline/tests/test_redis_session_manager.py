@@ -76,11 +76,13 @@ class TestGetSources:
         manager = cls()
         assert manager.get_sources("missing") is None
 
-    def test_returns_none_on_redis_error(self, manager_cls):
+    def test_propagates_redis_errors(self, manager_cls):
+        # an outage must not read as "session not found"
         cls, client = manager_cls
         client.get.side_effect = RuntimeError("boom")
         manager = cls()
-        assert manager.get_sources("abc") is None
+        with pytest.raises(RuntimeError, match="boom"):
+            manager.get_sources("abc")
 
 
 class TestExtendAndDeleteSession:
@@ -92,11 +94,12 @@ class TestExtendAndDeleteSession:
         assert manager.extend_session("abc") is True
         client.expire.assert_called_once_with("rag_sources:abc", 120)
 
-    def test_extend_session_returns_false_on_error(self, manager_cls):
+    def test_extend_session_propagates_redis_errors(self, manager_cls):
         cls, client = manager_cls
         client.expire.side_effect = RuntimeError("nope")
         manager = cls()
-        assert manager.extend_session("abc") is False
+        with pytest.raises(RuntimeError, match="nope"):
+            manager.extend_session("abc")
 
     def test_delete_session_returns_true_when_key_existed(self, manager_cls):
         cls, client = manager_cls
@@ -110,11 +113,12 @@ class TestExtendAndDeleteSession:
         manager = cls()
         assert manager.delete_session("abc") is False
 
-    def test_delete_session_returns_false_on_error(self, manager_cls):
+    def test_delete_session_propagates_redis_errors(self, manager_cls):
         cls, client = manager_cls
         client.delete.side_effect = RuntimeError("nope")
         manager = cls()
-        assert manager.delete_session("abc") is False
+        with pytest.raises(RuntimeError, match="nope"):
+            manager.delete_session("abc")
 
 
 class TestCleanupExpiredSessions:
@@ -124,8 +128,9 @@ class TestCleanupExpiredSessions:
         manager = cls()
         assert manager.cleanup_expired_sessions() == 2
 
-    def test_returns_zero_on_error(self, manager_cls):
+    def test_propagates_redis_errors(self, manager_cls):
         cls, client = manager_cls
         client.keys.side_effect = RuntimeError("nope")
         manager = cls()
-        assert manager.cleanup_expired_sessions() == 0
+        with pytest.raises(RuntimeError, match="nope"):
+            manager.cleanup_expired_sessions()

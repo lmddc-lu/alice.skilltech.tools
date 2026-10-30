@@ -1,4 +1,3 @@
-import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ChatbotI, ChatbotItem, ChatbotStatus } from '../../../../interfaces/chatbot-i';
+import { ChatbotI, ChatbotStatus } from '../../../../interfaces/chatbot-i';
 import { RouterLink } from '@angular/router';
 import { ChatbotService } from '../../../../services/chatbot/chatbot.service';
 import { LocalizedDatePipe } from '../../../../core/localized-date.pipe';

@@ -169,10 +169,12 @@ class ChatbotBase(SQLModel):
     name: str
     description: str | None = None
     access_level: str = Field(default=ChatbotAccessLevel.PRIVATE)
-    knowledge_base_id: uuid.UUID = Field(foreign_key="knowledgebase.id")
-    datasource_types: str = Field(default="")
-    personaType: str = Field(default=ChatbotPersonaType.ASSISTANT)
-    persona: str | None = None
+    persona_type: str = Field(default=ChatbotPersonaType.ASSISTANT)
+    # The owner's own system prompt. Used only when persona_type is custom;
+    # kept for the other types so switching back to custom restores it.
+    custom_persona: str | None = None
+    # JSON object of starter questions per interface language
+    # (chatbot_service.parse_prompt_suggestions)
     prompt_suggestions: str | None = None
     cite_sources: bool = Field(default=True)
     force_ocr: bool = Field(default=False)
@@ -349,8 +351,6 @@ class Job(SQLModel, table=True):
     error_details: str | None = None  # full traceback
 
     input_params: str | None = None  # JSON
-    retry_count: int = Field(default=0)
-    max_retries: int = Field(default=3)
 
 
 class JobFile(SQLModel, table=True):
@@ -383,7 +383,7 @@ class JobEvent(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     job_id: uuid.UUID = Field(foreign_key="job.id", index=True)
 
-    event_type: str  # status_change, progress_update, error, retry
+    event_type: str  # status_change, progress_update, error
     old_status: str | None = None
     new_status: str | None = None
     message: str | None = None

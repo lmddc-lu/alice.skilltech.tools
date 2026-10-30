@@ -6,8 +6,6 @@
 - ``POST /chatbots/{id}/access``: verify access and return public view
 """
 
-import json
-from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -19,17 +17,29 @@ from app.api_v2.deps import (
     SessionDep,
     UserDep,
 )
-from app.core.storage import build_chatbot_avatar_url, build_chatbot_header_logo_url
-from app.models.enums import ChatbotPersonaType, KnowledgeBaseStatus
+from app.core.storage import build_chatbot_avatar_url
+from app.models.enums import (
+    ChatbotAccessLevel,
+    ChatbotPersonaType,
+    KnowledgeBaseStatus,
+    SourceType,
+)
 from app.models.schemas import (
+    ChatbotInfoResponse,
     ChatbotResponse,
     DetailedChatbotResponse,
     PublicChatbotResponse,
 )
 from app.models.tables import DataSource, KnowledgeBaseDatasourceLink
 from app.repositories.chatbot import ChatbotRepository
-from app.repositories.knowledge_base import KnowledgeBaseRepository
 from app.services.access_service import AccessService
+from app.services.chatbot_service import (
+    build_chatbot_branding,
+    parse_opening_question,
+    parse_prompt_suggestions,
+)
+from app.services.knowledgebase_service import KnowledgebaseService
+from app.services.selection_service import SelectionService
 
 from .router import router
 from .schemas import ChatbotAccessRequest
@@ -83,26 +93,38 @@ def get_chatbots(
     limit: int = 100,
 ) -> list[ChatbotResponse]:
     """Get user's chatbots."""
-    chatbot_repo = ChatbotRepository(session)
-    kb_repo = KnowledgeBaseRepository(session)
-    chatbots = chatbot_repo.get_by_owner(user.id, skip=skip, limit=limit)
-    results = []
-    for chatbot in chatbots:
-        data = chatbot.model_dump()
-        kb = kb_repo.get(chatbot.knowledge_base_id)
-        data["status"] = kb.status if kb else KnowledgeBaseStatus.READY
-        results.append(ChatbotResponse(**data))
-    return results
+    chatbots = ChatbotRepository(session).get_by_owner(user.id, skip=skip, limit=limit)
+    source_counts = _source_counts(session, [c.knowledge_base_id for c in chatbots])
+    no_sources = _SourceCounts()
+    return [
+        ChatbotResponse(
+            id=chatbot.id,
+            name=chatbot.name,
+            description=chatbot.description,
+            updated_at=chatbot.updated_at,
+            status=KnowledgeBaseStatus(chatbot.knowledge_base.status),
+            persona_type=ChatbotPersonaType(chatbot.persona_type),
+            avatar_url=build_chatbot_avatar_url(
+                chatbot.id, chatbot.avatar_storage_path
+            ),
+            file_count=source_counts.get(chatbot.knowledge_base_id, no_sources).files,
+            course_count=source_counts.get(
+                chatbot.knowledge_base_id, no_sources
+            ).courses,
+            url_count=source_counts.get(chatbot.knowledge_base_id, no_sources).urls,
+        )
+        for chatbot in chatbots
+    ]
 
 
 @router.get("/chatbots/{chatbot_id}/details")
 def get_chatbot(
-    chatbot_id: str,
+    chatbot_id: UUID,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
 ) -> DetailedChatbotResponse:
     """Get a specific chatbot with detailed information (owner only)."""
-    chatbot = chatbot_service.get_chatbot(UUID(chatbot_id))
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -113,36 +135,31 @@ def get_chatbot(
 @router.get("/chatbots/{chatbot_id}/info")
 def get_chatbot_info(
     session: SessionDep,
-    chatbot_id: str,
-) -> dict[str, Any]:
-    """Public probe for chatbot access requirements. No auth required."""
-    try:
-        UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Chatbot not found")
-
-    chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
-
+    chatbot_id: UUID,
+    user: OptionalUserDep,
+) -> ChatbotInfoResponse:
+    """Public probe for chatbot access requirements. No auth required; a
+    logged-in owner is told they can edit the chatbot."""
+    chatbot = ChatbotRepository(session).get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
-    kb_repo = KnowledgeBaseRepository(session)
-    kb = kb_repo.get(chatbot.knowledge_base_id)
-    kb_status = kb.status if kb else KnowledgeBaseStatus.ERROR
-
-    return {
-        "id": str(chatbot.id),
-        "access_level": chatbot.access_level,
-        "enabled": chatbot.enabled,
-        "status": kb_status,
-    }
+    return ChatbotInfoResponse(
+        id=chatbot.id,
+        access_level=ChatbotAccessLevel(chatbot.access_level),
+        enabled=chatbot.enabled,
+        status=KnowledgeBaseStatus(chatbot.knowledge_base.status),
+        has_content=KnowledgebaseService(session).knowledge_base_has_content(
+            chatbot.knowledge_base_id
+        ),
+        can_edit=user is not None and chatbot.owner_id == user.id,
+    )
 
 
 @router.post("/chatbots/{chatbot_id}/access")
 def get_chatbot_public(
     session: SessionDep,
-    chatbot_id: str,
+    chatbot_id: UUID,
     user: OptionalUserDep,
     access_request: ChatbotAccessRequest,
 ) -> PublicChatbotResponse:
@@ -153,48 +170,22 @@ def get_chatbot_public(
     - password: requires correct password in request body
     - private: requires authentication and ownership
     """
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Chatbot not found")
-
-    chatbot_repo = ChatbotRepository(session)
-    kb_repo = KnowledgeBaseRepository(session)
-
-    chatbot = chatbot_repo.get(chatbot_uuid)
+    chatbot = ChatbotRepository(session).get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
     AccessService.verify_access(chatbot, user, access_request.password)
 
-    kb = kb_repo.get(chatbot.knowledge_base_id)
-    kb_status = kb.status if kb else "unknown"
-
-    prompt_suggestions = None
-    if chatbot.prompt_suggestions:
-        try:
-            parsed = json.loads(chatbot.prompt_suggestions)
-            if isinstance(parsed, list):
-                prompt_suggestions = [str(s) for s in parsed]
-        except (json.JSONDecodeError, TypeError):
-            pass
-
-    avatar_url = build_chatbot_avatar_url(chatbot.id, chatbot.avatar_storage_path)
-    header_logo_url = build_chatbot_header_logo_url(
-        chatbot.id, chatbot.header_logo_storage_path
-    )
-
     return PublicChatbotResponse(
         id=chatbot.id,
         name=chatbot.name,
         description=chatbot.description,
-        status=kb_status,
+        status=KnowledgeBaseStatus(chatbot.knowledge_base.status),
         enabled=chatbot.enabled,
-        access_level=chatbot.access_level,
-        personaType=ChatbotPersonaType(chatbot.personaType),
-        prompt_suggestions=prompt_suggestions,
-        avatar_url=avatar_url,
+        access_level=ChatbotAccessLevel(chatbot.access_level),
+        persona_type=ChatbotPersonaType(chatbot.persona_type),
+        prompt_suggestions=parse_prompt_suggestions(chatbot.prompt_suggestions),
+        opening_question=parse_opening_question(chatbot.opening_question),
         persist_session=chatbot.persist_session,
-        accent_color=chatbot.accent_color,
-        header_logo_url=header_logo_url,
+        branding=build_chatbot_branding(chatbot),
     )

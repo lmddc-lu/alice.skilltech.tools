@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate CREDITS.md from direct runtime dependencies of the Python and frontend projects.
 
 Usage: python3 scripts/generate_credits.py
@@ -25,6 +24,7 @@ OUTPUT = ROOT / "CREDITS.md"
 PY_PROJECTS: list[tuple[str, Path]] = [
     ("Api dependencies", ROOT / "api"),
     ("RAG pipeline dependencies", ROOT / "services" / "rag-pipeline"),
+    ("PII filter dependencies", ROOT / "services" / "pii-filter"),
     ("Sync worker dependencies", ROOT / "sync" / "worker"),
 ]
 
@@ -32,7 +32,7 @@ PY_PROJECTS: list[tuple[str, Path]] = [
 # Hand-curated: image license metadata isn't queryable in a standard way, and full
 # license texts aren't meaningful for multi-component images. Each entry lists the
 # image reference, the SPDX-ish license identifier(s), and an upstream URL.
-# The version tag is stripped for display (see strip_image_tag).
+# The version tag or digest is stripped for display (see strip_image_tag).
 DOCKER_IMAGES: list[dict[str, str]] = [
     # Build / base images (Dockerfiles)
     {
@@ -101,6 +101,32 @@ DOCKER_IMAGES: list[dict[str, str]] = [
         "license": "MIT",
         "url": "https://github.com/docling-project/docling-serve",
     },
+    # Firecrawl stack (services/firecrawl/docker-compose.yml)
+    {
+        "image": "ghcr.io/firecrawl/firecrawl:2.11.701",
+        "license": "AGPL-3.0",
+        "url": "https://github.com/firecrawl/firecrawl",
+    },
+    {
+        "image": "ghcr.io/firecrawl/playwright-service@sha256:eacaf2c256a6ff7fd1869e470d2969e97a037ff6c75ac01d38784d138a33f8eb",
+        "license": "AGPL-3.0 (Firecrawl repository; its package.json declares ISC) + Apache-2.0 (Playwright)",
+        "url": "https://github.com/firecrawl/firecrawl/tree/main/apps/playwright-service-ts",
+    },
+    {
+        "image": "ghcr.io/firecrawl/nuq-postgres@sha256:d719b36160eac2fcbe16dc7e7360ddb9c82c40ea5da183d07bf4a755c6a0b2ae",
+        "license": "AGPL-3.0 (Firecrawl repository) + PostgreSQL License (postgres base image)",
+        "url": "https://github.com/firecrawl/firecrawl/tree/main/apps/nuq-postgres",
+    },
+    {
+        "image": "caddy:2.11.7-alpine",
+        "license": "Apache-2.0 (Caddy) + various (Alpine base packages)",
+        "url": "https://github.com/caddyserver/caddy/blob/master/LICENSE",
+    },
+    {
+        "image": "redis:8.10-alpine",
+        "license": "RSALv2 OR SSPLv1 OR AGPL-3.0 (Redis 8) + various (Alpine base packages)",
+        "url": "https://github.com/redis/redis/blob/unstable/LICENSE.txt",
+    },
 ]
 
 
@@ -119,9 +145,10 @@ def normalize(name: str) -> str:
 
 
 def strip_image_tag(image: str) -> str:
-    # Drop the version tag (":tag") while preserving any registry host prefix.
+    # Drop the version tag (":tag") or digest ("@sha256:...") while preserving
+    # any registry host prefix.
     registry, _, remainder = image.rpartition("/")
-    name = remainder.split(":", 1)[0]
+    name = remainder.split("@", 1)[0].split(":", 1)[0]
     return f"{registry}/{name}" if registry else name
 
 

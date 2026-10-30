@@ -137,7 +137,7 @@ _ensure_module("docling_core.types", {"DoclingDocument": _StubDoclingDocument})
 _ensure_module("loguru", {"logger": MagicMock()})
 
 
-# redis stub: just what RedisSessionManager uses
+# redis stub: just what RedisSessionManager and RedisJobStore use
 
 
 class _StubConnectionError(Exception):
@@ -147,6 +147,7 @@ class _StubConnectionError(Exception):
 _redis_stub = _ensure_module("redis")
 _redis_stub.ConnectionError = _StubConnectionError  # type: ignore[attr-defined]
 _redis_stub.from_url = MagicMock()  # type: ignore[attr-defined]
+_ensure_module("redis.typing", {"EncodableT": object, "FieldT": object})
 
 
 # dotenv stub

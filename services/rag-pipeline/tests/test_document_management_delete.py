@@ -17,6 +17,10 @@ def _delete_documents():
 
 
 class _FakeStore:
+    # hybrid while the env default USE_SPARSE_EMBEDDINGS is false, so
+    # responses must report the collection's layout, not the env
+    use_sparse_embeddings = True
+
     def __init__(self, docs: list) -> None:
         self._docs = docs
         self.deleted_ids: list[str] = []
@@ -60,6 +64,7 @@ def test_delete_by_file_id_is_rename_proof():
     assert result["success"] is True
     assert result["total_documents_removed"] == 2
     assert set(store.deleted_ids) == {"a", "b"}
+    assert result["hybrid_search_enabled"] is True
 
 
 def test_unknown_file_id_removes_nothing():
@@ -138,3 +143,82 @@ def test_per_file_failure_fails_the_call():
     assert result["success"] is False
     assert "qdrant unreachable" in result["error"]
     assert result["errors"] and len(result["errors"]) == 1
+
+
+def _delete_index_with_client(monkeypatch, qdrant):
+    # import inside the helper so conftest stubs are installed first
+    from pipeline_wrappers.document_management import operations
+
+    monkeypatch.setattr(operations, "_get_client", lambda: qdrant)
+    return operations.delete_index
+
+
+def _no_store(index_name):
+    raise AssertionError(f"document store built for '{index_name}'")
+
+
+def test_delete_missing_index_reports_it_and_creates_nothing(monkeypatch):
+    """Building a document store would create the missing collection, so
+    existence is checked on the raw client first."""
+    from qdrant_client import QdrantClient
+
+    qdrant = QdrantClient(":memory:")
+    delete_index = _delete_index_with_client(monkeypatch, qdrant)
+
+    result = delete_index(_no_store, None, {}, "missing", True, "Document")
+
+    assert result["success"] is False
+    assert result["error"] == "Index 'missing' does not exist"
+    assert not qdrant.collection_exists("missing")
+    # no collection, so no layout to report
+    assert "hybrid_search_enabled" not in result
+
+
+def test_delete_existing_index_reports_counts_and_drops_cache(monkeypatch):
+    from qdrant_client import QdrantClient, models
+
+    qdrant = QdrantClient(":memory:")
+    qdrant.create_collection(
+        "kb", vectors_config=models.VectorParams(size=2, distance="Cosine")
+    )
+    delete_index = _delete_index_with_client(monkeypatch, qdrant)
+    store = _FakeStore([])
+    cache = {"kb": store}
+
+    result = delete_index(
+        lambda index_name: cache[index_name],
+        lambda ds, idx: {"success": True, "total_documents": 3, "total_files": 1},
+        cache,
+        "kb",
+        True,
+        "Document",
+    )
+
+    assert result["success"] is True
+    assert (result["documents_deleted"], result["files_deleted"]) == (3, 1)
+    assert not qdrant.collection_exists("kb")
+    assert cache == {}
+    assert result["hybrid_search_enabled"] is True
+
+
+def test_delete_index_keeps_the_index_when_stats_fail(monkeypatch):
+    from qdrant_client import QdrantClient, models
+
+    qdrant = QdrantClient(":memory:")
+    qdrant.create_collection(
+        "kb", vectors_config=models.VectorParams(size=2, distance="Cosine")
+    )
+    delete_index = _delete_index_with_client(monkeypatch, qdrant)
+
+    result = delete_index(
+        lambda index_name: _FakeStore([]),
+        lambda ds, idx: {"success": False, "error": "qdrant unreachable"},
+        {},
+        "kb",
+        True,
+        "Document",
+    )
+
+    assert result["success"] is False
+    assert "qdrant unreachable" in result["error"]
+    assert qdrant.collection_exists("kb")

@@ -2,6 +2,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -103,7 +104,6 @@ class HaystackClient:
         file_infos: list[dict],
         index_name: str,
         recreate_index: bool = False,
-        export_type: str = "doc_chunks",
         force_ocr: bool = False,
         client_job_id: str | None = None,
     ) -> str:
@@ -112,33 +112,34 @@ class HaystackClient:
         client_job_id is the platform's Job id; it rides along so the
         rag-pipeline can log and store it for cross-service correlation.
         """
-        files = []
-        file_metadata = []
-        for info in file_infos:
-            file_path = info["path"]
-            if not file_path.exists():
-                raise FileNotFoundError(f"File {file_path} not found")
-            files.append(("files", open(file_path, "rb")))
-            meta = {
-                "file_id": info.get("file_id"),
-                "filename": info.get("filename", file_path.name),
-                "stored_filename": file_path.name,
-                "mime_type": info.get("mime_type"),
-            }
-            if info.get("source_url"):
-                meta["source_url"] = info["source_url"]
-            if info.get("content_etag"):
-                # stamped into every chunk; incremental syncs compare it
-                # against the storage etag to skip unchanged files
-                meta["content_etag"] = info["content_etag"]
-            # stamped so incremental syncs re-process a file when the OCR
-            # setting changed since it was indexed
-            meta["force_ocr"] = bool(force_ocr)
-            file_metadata.append(meta)
+        # the ExitStack closes every handle opened so far on any exit,
+        # including a missing file later in file_infos
+        with ExitStack() as open_files:
+            files = []
+            file_metadata = []
+            for info in file_infos:
+                file_path = info["path"]
+                if not file_path.exists():
+                    raise FileNotFoundError(f"File {file_path} not found")
+                files.append(("files", open_files.enter_context(open(file_path, "rb"))))
+                meta = {
+                    "file_id": info.get("file_id"),
+                    "filename": info.get("filename", file_path.name),
+                    "stored_filename": file_path.name,
+                    "mime_type": info.get("mime_type"),
+                }
+                if info.get("source_url"):
+                    meta["source_url"] = info["source_url"]
+                if info.get("content_etag"):
+                    # stamped into every chunk; incremental syncs compare it
+                    # against the storage etag to skip unchanged files
+                    meta["content_etag"] = info["content_etag"]
+                # stamped so incremental syncs re-process a file when the OCR
+                # setting changed since it was indexed
+                meta["force_ocr"] = bool(force_ocr)
+                file_metadata.append(meta)
 
-        try:
             data = {
-                "export_type": export_type,
                 "recreate_index": recreate_index,
                 "index_name": index_name,
                 "file_metadata": json.dumps(file_metadata),
@@ -161,9 +162,6 @@ class HaystackClient:
             if not job_id:
                 raise RuntimeError(f"Submit did not return job_id: {result}")
             return job_id
-        finally:
-            for _, fh in files:
-                fh.close()
 
     def get_ingestion_status(self, job_id: str) -> dict:
         """Query job status from hayhooks."""
@@ -192,7 +190,6 @@ class HaystackClient:
         file_infos: list[dict],
         index_name: str,
         recreate_index: bool = False,
-        export_type: str = "doc_chunks",
         force_ocr: bool = False,
         on_progress: ProgressCallback | None = None,
         cancel_check: CancelCheck | None = None,
@@ -222,7 +219,6 @@ class HaystackClient:
             file_infos,
             index_name,
             recreate_index,
-            export_type,
             force_ocr,
             client_job_id=client_job_id,
         )
@@ -449,27 +445,5 @@ class HaystackClient:
 
         return self._make_request("POST", "document_management/run", json=data)
 
-    def query_rag(
-        self,
-        question: str,
-        index_name: str | None = None,
-        top_k: int | None = None,
-        conversation_history: list[dict] | None = None,
-    ) -> dict:
-        """Query the RAG system."""
-        data = {"question": question}
-
-        if top_k:
-            data["top_k"] = top_k
-        if conversation_history:
-            data["conversation_history"] = conversation_history
-        if index_name:
-            data["index_name"] = index_name
-
-        return self._make_request("POST", "rag_query/run", json=data)
-
     def get_status(self) -> dict:
         return self._make_request("GET", "status")
-
-    def get_pipeline_status(self, pipeline_name: str) -> dict:
-        return self._make_request("GET", f"status/{pipeline_name}")

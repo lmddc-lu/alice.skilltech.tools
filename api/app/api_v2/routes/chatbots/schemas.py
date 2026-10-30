@@ -5,9 +5,62 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.models.enums import ChatbotPersonaType, ReindexFrequency
+from app.core.config import settings
+from app.models.enums import (
+    ArchiveErrorCode,
+    ChatbotPersonaType,
+    ExportBlockReason,
+    ExportErrorCode,
+    FileStatus,
+    ImportProblemReason,
+    ImportScheduleOutcome,
+    InterfaceLanguage,
+    JobFileErrorCode,
+    JobFileState,
+    JobStatus,
+    PiiChoice,
+    ReindexFrequency,
+)
 
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _check_hex_color(value: str) -> str:
+    if not _HEX_COLOR_RE.match(value):
+        raise ValueError("Color must be a #rrggbb hex string")
+    return value
+
+
+# a chat-interface branding colour, applied by the frontend as a CSS value
+AccentColor = Annotated[str, AfterValidator(_check_hex_color)]
+
+# Mirrored by OPENING_QUESTION_MAX_CHARS in the frontend (core/chat-limits.ts).
+OPENING_QUESTION_MAX_CHARS = 500
+OpeningQuestion = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=OPENING_QUESTION_MAX_CHARS
+    ),
+]
+
+
+# Shared by chatbots and supervised sessions. Mirrored by MAX_PROMPT_SUGGESTIONS
+# and PROMPT_SUGGESTION_MAX_CHARS in the frontend (core/chat-limits.ts).
+MAX_PROMPT_SUGGESTIONS = 10
+PROMPT_SUGGESTION_MAX_CHARS = 150
+PromptSuggestion = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=PROMPT_SUGGESTION_MAX_CHARS
+    ),
+]
+PromptSuggestions = Annotated[
+    list[PromptSuggestion], Field(max_length=MAX_PROMPT_SUGGESTIONS)
+]
+# One list or question per interface language. A missing language (or an
+# empty list) means none in that language: the chat shows nothing then.
+LocalizedPromptSuggestions = dict[InterfaceLanguage, PromptSuggestions]
+LocalizedOpeningQuestion = dict[InterfaceLanguage, OpeningQuestion]
 
 
 class TextEntryContentResponse(BaseModel):
@@ -16,11 +69,81 @@ class TextEntryContentResponse(BaseModel):
     content: str
 
 
+class ChatbotFileInfo(BaseModel):
+    """One library file linked to a chatbot, with its last ingestion attempt."""
+
+    id: UUID
+    filename: str
+    size: int
+    mime_type: str
+    upload_date: datetime
+    status: FileStatus
+    # true for free-text entries, which are edited inline
+    is_free_text: bool
+    # from the latest job; null when the file was never part of one
+    ingestion_state: JobFileState | None
+    # short user-facing error; verbose detail is admin-only
+    ingestion_error: str | None
+    ingestion_error_code: JobFileErrorCode | None
+
+
+class ChatbotFilesResponse(BaseModel):
+    chatbot_id: UUID
+    files: list[ChatbotFileInfo]
+
+
+class JobProgressInfo(BaseModel):
+    current: int
+    total: int
+    percentage: float
+    message: str | None
+
+
+class ChatbotJobFile(BaseModel):
+    """Per-file progress of the latest job, as shown to the chatbot owner."""
+
+    id: UUID
+    external_file_id: str
+    filename: str
+    state: JobFileState
+    error_message: str | None
+    error_code: JobFileErrorCode | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChatbotJobStatusResponse(BaseModel):
+    """Latest indexing job of a chatbot. Every field is null or empty when the
+    chatbot never had one."""
+
+    status: JobStatus | None
+    # set while the job waits for Moodle metadata; the UI shows its own label
+    phase: Literal["waiting_metadata"] | None
+    progress: JobProgressInfo | None
+    files: list[ChatbotJobFile]
+    created_at: datetime | None
+    started_at: datetime | None
+
+
+class ChatbotCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    description: str | None = None
+    persona_type: ChatbotPersonaType = ChatbotPersonaType.ASSISTANT
+    custom_persona: str | None = Field(
+        default=None, max_length=settings.CHATBOT_PERSONA_MAX_CHARS
+    )
+    prompt_suggestions: LocalizedPromptSuggestions | None = None
+    opening_question: LocalizedOpeningQuestion | None = None
+    cite_sources: bool = True
+
+
 class ChatbotUpdate(BaseModel):
     name: str | None = None
     description: str | None = None
-    persona: str | None = None
-    personaType: ChatbotPersonaType | None = None
+    persona_type: ChatbotPersonaType | None = None
+    custom_persona: str | None = Field(
+        default=None, max_length=settings.CHATBOT_PERSONA_MAX_CHARS
+    )
     password: str | None = None
     enabled: bool | None = None
     access_level: str | None = None

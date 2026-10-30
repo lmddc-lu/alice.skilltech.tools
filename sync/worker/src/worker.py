@@ -1080,7 +1080,6 @@ class SyncWorker:
                     file_infos=[file_info],
                     index_name=kb_id,
                     recreate_index=recreate_index,
-                    export_type="doc_chunks",
                     force_ocr=force_ocr,
                     on_progress=on_haystack_progress,
                     cancel_check=lambda: self.mq_client.is_job_cancelled(job_id),
@@ -1209,11 +1208,7 @@ class SyncWorker:
         objects_to_sync: list[dict] = []
 
         for datasource in datasources:
-            try:
-                source_type = SourceType.parse(datasource.get("source_type"))
-            except ValueError as e:
-                logger.warning(f"Skipping datasource: {e}")
-                continue
+            source_type = _datasource_source_type(datasource)
 
             if not datasource.get("selected_files"):
                 logger.warning(

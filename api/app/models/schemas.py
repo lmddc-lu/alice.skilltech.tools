@@ -6,11 +6,15 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import (
+    ChatbotAccessLevel,
     ChatbotPersonaType,
     DataSourceSyncStatus,
     FileStatus,
     KnowledgeBaseStatus,
+    ReindexFrequency,
     SourceType,
+    SourceTypeName,
+    SyncErrorCode,
 )
 from app.models.tables import (
     ChatbotBase,
@@ -121,15 +125,11 @@ class MoodleCourseMappingResponse(MoodleCourseChatbotMappingBase):
 
 
 class ChatbotResponse(BaseModel):
+    """One chatbot of the owner's chatbot list."""
+
     id: uuid.UUID
     name: str
-    description: str | None = None
-    persona: str | None = None
-    personaType: ChatbotPersonaType = ChatbotPersonaType.ASSISTANT
-    knowledge_base_id: uuid.UUID
-    owner_id: uuid.UUID
-    owner_email: str | None = None
-    created_at: datetime
+    description: str | None
     updated_at: datetime
     status: KnowledgeBaseStatus
     persona_type: ChatbotPersonaType
@@ -146,86 +146,107 @@ class ChatbotInfoResponse(BaseModel):
     id: uuid.UUID
     access_level: ChatbotAccessLevel
     enabled: bool
-    access_level: str
-    api_enabled: bool = False
-    token: str | None = None
-    cite_sources: bool = True
-    pii_filter_enabled: bool = False
-    status: str = KnowledgeBaseStatus.READY
-    model_config = ConfigDict(from_attributes=True)
+    status: KnowledgeBaseStatus
+    # False until a source is linked: chat is refused, so the page says so
+    # before anyone types
+    has_content: bool
+    # True when the current user owns the chatbot and can add its sources
+    can_edit: bool
+
+
+class ChatbotBranding(BaseModel):
+    """Owner-chosen look of the chat interface. Each field is null when the
+    built-in default applies."""
+
+    avatar_url: str | None
+    # #rrggbb hex
+    accent_color: str | None
+    # #rrggbb hex, the chat header background
+    header_color: str | None
+    header_logo_url: str | None
 
 
 class PublicChatbotResponse(BaseModel):
+    """What the chat page needs once access is granted."""
+
     id: uuid.UUID
     name: str
-    description: str | None = None
-    status: str
+    description: str | None
+    status: KnowledgeBaseStatus
     enabled: bool
-    access_level: str
-    personaType: ChatbotPersonaType
-    prompt_suggestions: list[str] | None = None
-    avatar_url: str | None = None
-    persist_session: bool = False
-    accent_color: str | None = None
-    header_logo_url: str | None = None
-    model_config = ConfigDict(from_attributes=True)
+    access_level: ChatbotAccessLevel
+    persona_type: ChatbotPersonaType
+    # per interface language; a missing language has none
+    prompt_suggestions: dict[InterfaceLanguage, list[str]]
+    opening_question: dict[InterfaceLanguage, str]
+    persist_session: bool
+    branding: ChatbotBranding
 
 
-class ChatbotFileInfo(BaseModel):
-    id: str
-    filename: str
-    size: int
-    mime_type: str
-    upload_date: str
-    status: str
-    model_config = ConfigDict(from_attributes=True)
+class FileParsedContent(BaseModel):
+    """Indexed text of one file or page, reassembled from its chunks."""
+
+    file_name: str
+    total_chunks: int
+    content: str
+
+
+class ReindexSchedule(BaseModel):
+    """Scheduled reindex of a chatbot. Weekly uses day_of_week, monthly day_of_month."""
+
+    enabled: bool
+    frequency: ReindexFrequency | None
+    # 0=Monday ... 6=Sunday (APScheduler convention)
+    day_of_week: int | None
+    # 1-28, capped to avoid short-month edge cases
+    day_of_month: int | None
+    # hour of the day in SCHEDULER_TIMEZONE (Europe/Luxembourg by default)
+    hour: int | None
+    minute: int
 
 
 class DetailedChatbotResponse(BaseModel):
+    """Owner view of a chatbot, used by the edit page.
+
+    Files, Moodle courses and web pages come from their own endpoints.
+    """
+
     id: uuid.UUID
     name: str
-    description: str | None = None
-    persona: str | None = None
-    personaType: ChatbotPersonaType
+    description: str | None
+    persona_type: ChatbotPersonaType
+    # The owner's own prompt, used only when persona_type is custom. Preset
+    # prompts stay on the server.
+    custom_persona: str | None
     updated_at: datetime
     enabled: bool
-    access_level: str
-    api_enabled: bool = False
-    token: str | None = None
-    cite_sources: bool = True
-    force_ocr: bool = False
-    persist_session: bool = False
-    pii_filter_enabled: bool = False
-    status: str
-    last_sync_error: str | None = None
+    access_level: ChatbotAccessLevel
+    api_enabled: bool
+    # Bearer token of the OpenAI-compatible completions endpoint
+    api_token: str
+    cite_sources: bool
+    force_ocr: bool
+    persist_session: bool
+    pii_filter_enabled: bool
+    status: KnowledgeBaseStatus
+    # when the last sync completed: the chatbot answers with its Moodle
+    # courses and web pages as fetched then. None until a sync completes
+    last_sync: datetime | None
+    # Outcome of the last sync: a failure reason when status is error, or
+    # partial_failure on a ready chatbot whose last sync skipped some files
+    last_sync_error: SyncErrorCode | None
+    # the index was built under another configuration than the current one;
+    # the owner's explicit update rebuilds it with the current one
+    index_upgrade_available: bool
     chatbot_url: str
-    chatbot_token: str
-
-    knowledge_base_id: uuid.UUID | None = None
-    owner_id: uuid.UUID | None = None
-    owner_email: str | None = None
-    created_at: datetime | None = None
-    course_count: int | None = None
-
-    prompt_suggestions: list[str] | None = None
-    datasource_types: list[str] = []
-
-    avatar_storage_path: str | None = None
-    avatar_url: str | None = None
-
-    accent_color: str | None = None
-    header_logo_storage_path: str | None = None
-    header_logo_url: str | None = None
-
-    reindex_schedule_enabled: bool = False
-    reindex_schedule_frequency: str | None = None
-    reindex_schedule_day_of_week: int | None = None
-    reindex_schedule_day_of_month: int | None = None
-    reindex_schedule_hour: int | None = None
-    reindex_schedule_minute: int = 0
-
-    chat_request_count: int = 0
-    model_config = ConfigDict(from_attributes=True)
+    # per interface language; a missing language has none
+    prompt_suggestions: dict[InterfaceLanguage, list[str]]
+    opening_question: dict[InterfaceLanguage, str]
+    # kinds of the linked sources with a non-empty selection
+    datasource_types: list[SourceTypeName]
+    branding: ChatbotBranding
+    reindex_schedule: ReindexSchedule
+    chat_request_count: int
 
 
 class MoodleCourseInfo(BaseModel):

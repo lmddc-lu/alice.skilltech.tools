@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 @limiter.limit("10/minute")
 async def upload_chatbot_header_logo(
     request: Request,
-    chatbot_id: str,
+    chatbot_id: UUID,
     file: UploadFile = File(...),
     session: SessionDep = None,  # type: ignore[assignment]
     user: UserDep = None,  # type: ignore[assignment]
@@ -41,13 +41,8 @@ async def upload_chatbot_header_logo(
     new one is stored, so the chatbot is never left without a logo if the
     upload succeeds.
     """
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid chatbot ID format")
-
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(chatbot_uuid)
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
     AccessService.verify_ownership(chatbot, user)
@@ -107,21 +102,21 @@ async def upload_chatbot_header_logo(
 
 @router.delete("/chatbots/{chatbot_id}/header-logo")
 def delete_chatbot_header_logo(
-    chatbot_id: str,
+    chatbot_id: UUID,
     session: SessionDep,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
 ) -> DetailedChatbotResponse:
     """Remove a chatbot's custom header logo."""
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(chatbot_uuid)
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
     AccessService.verify_ownership(chatbot, user)
 
     previous_path = chatbot.header_logo_storage_path
     updated_chatbot = chatbot_repo.update_chatbot(
-        chatbot_id=chatbot_uuid,
+        chatbot_id=chatbot_id,
         chatbot_in={"header_logo_storage_path": None},
     )
 
@@ -136,7 +131,7 @@ def delete_chatbot_header_logo(
 
 @router.get("/chatbots/{chatbot_id}/header-logo")
 def get_chatbot_header_logo(
-    chatbot_id: str,
+    chatbot_id: UUID,
     session: SessionDep,
     v: str | None = Query(default=None),
 ) -> StreamingResponse:
@@ -145,13 +140,8 @@ def get_chatbot_header_logo(
     ``v`` is ignored on the server. It's a cache-busting query param driven
     off the stored filename, so replacing the logo forces a fresh fetch.
     """
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Chatbot not found")
-
     chatbot_repo = ChatbotRepository(session)
-    chatbot = chatbot_repo.get(chatbot_uuid)
+    chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot or not chatbot.header_logo_storage_path:
         raise HTTPException(status_code=404, detail="Header logo not found")
 

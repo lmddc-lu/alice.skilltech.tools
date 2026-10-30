@@ -34,9 +34,14 @@ export class OverviewComponent {
 
   readonly loadingChatbots = signal(true);
   readonly chatbotsCount = signal(0);
+  readonly chatbotsError = signal(false);
 
+  // A failed load is not an empty list, so the empty state stays hidden.
   readonly showEmptyState = computed(
-    () => !this.loadingChatbots() && this.chatbotsCount() === 0
+    () =>
+      !this.loadingChatbots() &&
+      !this.chatbotsError() &&
+      this.chatbotsCount() === 0
   );
 
   constructor() {
@@ -50,7 +55,9 @@ export class OverviewComponent {
           this.chatbotsCount.set(chatbots.length);
           this.loadingChatbots.set(false);
         },
-        error: () => {
+        error: (err) => {
+          console.error('Error loading chatbots:', err);
+          this.chatbotsError.set(true);
           this.loadingChatbots.set(false);
         },
       });

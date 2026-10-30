@@ -8,7 +8,8 @@ from typing import Any, Literal, TypedDict
 import httpx
 import requests
 from fastapi import HTTPException
-from sqlmodel import Session, select
+from pydantic import BaseModel
+from sqlmodel import Session
 
 from app.core.config import settings
 from app.models.enums import KnowledgeBaseStatus
@@ -33,6 +34,11 @@ logger = logging.getLogger(__name__)
 # cap concurrent Haystack inference requests; excess waits in queue
 HAYSTACK_INFERENCE_SEMAPHORE = asyncio.Semaphore(4)
 
+# The reverse proxy in front of the deployment kills any response silent for 90s, so every
+# budget here must stay below that: a stalled upstream has to surface as our
+# own timeout (logged, reported to the client as an SSE error event) instead
+# of an anonymous proxy 504. read is the maximum silence between two chunks
+# of the Hayhooks stream, not the total response time.
 HAYHOOKS_STREAM_TIMEOUT = httpx.Timeout(connect=10.0, read=80.0, write=30.0, pool=10.0)
 
 
@@ -83,9 +89,26 @@ async def validate_collection_before_query(index_name: str) -> None:
         raise HTTPException(status_code=404, detail=error_msg)
 
 
+class _HayhooksResultStatus(BaseModel):
+    success: bool
+
+
+class _HayhooksStatusReply(BaseModel):
+    result: _HayhooksResultStatus
+
+
+class _HayhooksFileContent(BaseModel):
+    total_chunks: int
+    content: str
+
+
+class _HayhooksFileContentReply(BaseModel):
+    result: _HayhooksFileContent
+
+
 async def _fetch_file_content(
-    index_name: str, file_id: str | None = None, file_name: str | None = None
-) -> dict[str, Any] | None:
+    index_name: str, file_id: str | None, file_name: str | None
+) -> _HayhooksFileContent | None:
     """Fetch file content from hayhooks by file_id (preferred) or file_name. Returns None on not-found."""
     api_url = f"{settings.HAYSTACK_INGESTION_URL}/document_management/run"
     headers = {"Content-Type": "application/json"}
@@ -104,11 +127,12 @@ async def _fetch_file_content(
         )
         response.raise_for_status()
 
-        data = response.json()
-        result = data.get("result", {})
-
-        if not result.get("success"):
+        if not _HayhooksStatusReply.model_validate_json(
+            response.content
+        ).result.success:
             return None
+        return _HayhooksFileContentReply.model_validate_json(response.content).result
+
 
         return {
             "file_name": result.get("file_name", file_name or ""),
@@ -120,22 +144,26 @@ async def _fetch_file_content(
 async def get_file_parsed_content(
     index_name: str,
     file_name: str,
-    stored_filename: str | None = None,  # noqa: ARG001
-    file_id: str | None = None,
-) -> dict[str, Any]:
+    file_id: str | None,
+) -> FileParsedContent:
     """Return parsed text of a file from its chunks in Qdrant.
 
-    Looks up by file_id (preferred) with file_name as fallback. Returns
-    a dict with file_name, total_chunks, and content.
+    Looks up by file_id (preferred) with file_name as fallback. The returned
+    file_name is file_name, or file_id when file_name is empty.
     """
+    if not file_id and not file_name:
+        raise ValueError("get_file_parsed_content needs a file_id or a file_name")
     lookup_label = file_id or file_name
     try:
         result = await _fetch_file_content(
             index_name, file_id=file_id, file_name=file_name
         )
         if result:
-            result["file_name"] = file_name or file_id
-            return result
+            return FileParsedContent(
+                file_name=file_name or lookup_label,
+                total_chunks=result.total_chunks,
+                content=result.content,
+            )
 
         logger.warning(
             "No documents found: index=%s, file_id=%s, file_name=%s",

@@ -148,7 +148,8 @@ export class EditChatbotComponent implements OnInit {
       next: (jobStatus) => {
         if (jobStatus.progress) this.jobProgress.set(jobStatus.progress);
         this.jobPhase.set(jobStatus.phase ?? null);
-        this.jobFiles.set(jobStatus.files ?? []);
+        this.jobFiles.set(jobStatus.files);
+        this.jobStartedAt.set(jobStatus.started_at);
       },
       error: (err) => console.error('Error polling job status:', err),
     });
@@ -205,9 +206,8 @@ export class EditChatbotComponent implements OnInit {
   );
   hasFailedFiles = computed(() => this.failedFiles().length > 0);
 
-  // Translation key per stable sync-error code stored in last_sync_error.
-  // Unknown or legacy (pre-code) values fall back to the generic key.
-  private readonly syncErrorKeys: Record<string, string> = {
+  // Translation key per sync-error code stored in last_sync_error.
+  private readonly syncErrorKeys: Record<SyncErrorCode, string> = {
     stalled: 'editChatbot.syncError.stalled',
     cancelled: 'editChatbot.syncError.cancelled',
     failed: 'editChatbot.syncError.failed',
@@ -222,9 +222,7 @@ export class EditChatbotComponent implements OnInit {
     if (cb?.status !== ChatbotStatus.ERROR || !cb.last_sync_error) {
       return null;
     }
-    return (
-      this.syncErrorKeys[cb.last_sync_error] ?? 'editChatbot.syncError.generic'
-    );
+    return this.syncErrorKeys[cb.last_sync_error];
   });
 
   toggleFilesExpanded(): void {
@@ -416,7 +414,8 @@ export class EditChatbotComponent implements OnInit {
           this.jobProgress.set(jobStatus.progress);
         }
         this.jobPhase.set(jobStatus.phase ?? null);
-        this.jobFiles.set(jobStatus.files ?? []);
+        this.jobFiles.set(jobStatus.files);
+        this.jobStartedAt.set(jobStatus.started_at);
       },
       error: (err) => console.error('Error fetching job status:', err),
     });
@@ -433,22 +432,15 @@ export class EditChatbotComponent implements OnInit {
   private initializeEditValues(chatbot: ChatbotItem): void {
     this.editNameValue.set(chatbot.name);
     this.editDescriptionValue.set(chatbot.description || '');
-    this.editPersonaValue.set(chatbot.persona || '');
-    this.editSuggestionsValue.set(chatbot.prompt_suggestions ?? []);
+    this.editPersonaValue.set(chatbot.custom_persona ?? '');
+    this.editSuggestionsValue.set(chatbot.prompt_suggestions);
+    this.editOpeningQuestionValue.set(chatbot.opening_question);
+    this.welcomeSameForAll.set(sameInEveryLanguage(chatbot.opening_question, chatbot.prompt_suggestions));
 
-    this.originalPersona.set(chatbot.persona || '');
+    this.originalPersona.set(chatbot.custom_persona ?? '');
 
-    const personaType = chatbot.personaType || 'assistant';
-    this.selectedPersonaCard.set(personaType);
-    this.originalPersonaCardId.set(personaType);
-
-    this.useCustomAvatar.set(!!chatbot.avatar_storage_path);
-    this.avatarPreviewUrl.set(null);
-    this.avatarError.set(null);
-
-    this.accentColorValue.set(chatbot.accent_color ?? DEFAULT_ACCENT_COLOR);
-    this.headerLogoPreviewUrl.set(null);
-    this.brandingError.set(null);
+    this.selectedPersonaCard.set(chatbot.persona_type);
+    this.originalPersonaCardId.set(chatbot.persona_type);
   }
 
   startEditingName(): void {
@@ -545,18 +537,28 @@ export class EditChatbotComponent implements OnInit {
   }
 
   savePersona(): void {
-    const newPersona = this.editPersonaValue().trim();
     const newPersonaType = this.selectedPersonaCard();
     const chatbot = this.chatbot();
 
+    // A preset keeps the stored custom prompt, so switching back to custom
+    // restores it.
+    const update: ChatbotUpdate =
+      newPersonaType === 'custom'
+        ? {
+            persona_type: newPersonaType,
+            custom_persona: this.editPersonaValue().trim(),
+          }
+        : { persona_type: newPersonaType };
+
     if (chatbot) {
       this.chatbotService
-        .updateChatbot(chatbot.id, { persona: newPersona, personaType: newPersonaType })
+        .updateChatbot(chatbot.id, update)
         .subscribe({
           next: (updatedChatbot) => {
             this.chatbot.set(updatedChatbot);
-            this.originalPersona.set(newPersona);
-            this.originalPersonaCardId.set(newPersonaType);
+            this.editPersonaValue.set(updatedChatbot.custom_persona ?? '');
+            this.originalPersona.set(updatedChatbot.custom_persona ?? '');
+            this.originalPersonaCardId.set(updatedChatbot.persona_type);
             this.isEditingPersona.set(false);
             this.flashSaved('persona');
           },
@@ -614,7 +616,7 @@ export class EditChatbotComponent implements OnInit {
       .subscribe({
         next: (updatedChatbot) => {
           this.chatbot.set(updatedChatbot);
-          this.editSuggestionsValue.set(updatedChatbot.prompt_suggestions ?? []);
+          this.editSuggestionsValue.set(updatedChatbot.prompt_suggestions);
           this.isEditingSuggestions.set(false);
           this.flashSaved('suggestions');
         },
@@ -684,10 +686,8 @@ export class EditChatbotComponent implements OnInit {
     this.actionError.set(null);
 
     this.chatbotService.synchronizeChatbot(chatbot.id).subscribe({
-      next: () => {
-        this.chatbot.update((c) =>
-          c ? { ...c, status: ChatbotStatus.PROCESSING } : null
-        );
+      next: (syncingChatbot) => {
+        this.chatbot.set(syncingChatbot);
         this.isSynchronising.set(false);
       },
       error: (err) => {
@@ -705,7 +705,7 @@ export class EditChatbotComponent implements OnInit {
     this.isCancelling.set(true);
 
     this.chatbotService.cancelIndexing(chatbot.id).subscribe({
-      next: () => {
+      next: (cancelledChatbot) => {
         this.jobProgress.set(null);
         this.jobPhase.set(null);
         this.jobFiles.set([]);

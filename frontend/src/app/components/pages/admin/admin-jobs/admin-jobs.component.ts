@@ -178,19 +178,6 @@ import {
                       height="16"
                     />
                   </button>
-                  } @if (job.status === 'failed') {
-                  <button
-                    class="btn-icon"
-                    (click)="retryJob(job.id)"
-                    title="Retry"
-                  >
-                    <img
-                      src="/icons/refresh.svg"
-                      alt="Retry"
-                      width="16"
-                      height="16"
-                    />
-                  </button>
                   }
                 </div>
               </td>

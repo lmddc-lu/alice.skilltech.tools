@@ -171,6 +171,42 @@ class JobRepository(BaseRepository[Job]):
         JOB_FAILURES.labels(job_type=job.job_type, error_kind=error_kind).inc()
         return job
 
+    def cancel_job(self, job_id: UUID, reason: str) -> Job | None:
+        """Mark a pending or running job as cancelled; returns None when the
+        job is missing or already finalized.
+
+        Callers broadcast the cancellation on the job_cancellations exchange
+        so workers stop processing it.
+        """
+        job = self.get(job_id)
+        if not job:
+            return None
+
+        if job.status not in (JobStatus.PENDING.value, JobStatus.RUNNING.value):
+            logger.info(
+                "Job already finalized, skipping cancellation",
+                extra={"job_id": str(job_id), "status": job.status},
+            )
+            return None
+
+        old_status = job.status
+        now = datetime.now(UTC)
+        job.status = JobStatus.CANCELLED.value
+        job.completed_at = now
+        job.error_message = reason
+        self.session.commit()
+
+        self._log_event(
+            job_id, "status_change", old_status, JobStatus.CANCELLED.value, reason
+        )
+        JOBS_COMPLETED.labels(
+            job_type=job.job_type, status=JobStatus.CANCELLED.value
+        ).inc()
+        JOB_TOTAL_DURATION_SECONDS.labels(
+            job_type=job.job_type, status=JobStatus.CANCELLED.value
+        ).observe(_job_age_seconds(job, now))
+        return job
+
     # weights for weighted progress. terminal states are 1.0. INGESTING
     # carries most of the weight because Docling is by far the slowest step.
     _PROGRESS_STATE_WEIGHTS: dict[str, float] = {
@@ -608,15 +644,27 @@ class JobRepository(BaseRepository[Job]):
         new_status: str | None = None,
         message: str | None = None,
     ) -> None:
-        event = JobEvent(
-            job_id=job_id,
-            event_type=event_type,
-            old_status=old_status,
-            new_status=new_status,
-            message=message,
-        )
-        self.session.add(event)
+        self._add_event(job_id, event_type, old_status, new_status, message)
         self.session.commit()
+
+    def _add_event(
+        self,
+        job_id: UUID,
+        event_type: str,
+        old_status: str | None,
+        new_status: str | None,
+        message: str | None,
+    ) -> None:
+        """Add a JobEvent to the session without committing."""
+        self.session.add(
+            JobEvent(
+                job_id=job_id,
+                event_type=event_type,
+                old_status=old_status,
+                new_status=new_status,
+                message=message,
+            )
+        )
 
     def get_all_jobs(
         self,
@@ -782,7 +830,7 @@ class JobRepository(BaseRepository[Job]):
                 ds.last_sync_error = SyncErrorCode.STALLED
                 logger.info(f"Reset datasource {ds.id} status to 'error'")
 
-        self._log_event(
+        self._add_event(
             job.id,
             "stalled",
             old_status=old_status,

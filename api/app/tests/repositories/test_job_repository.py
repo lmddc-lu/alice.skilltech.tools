@@ -292,6 +292,28 @@ class TestStalledJobDetection:
         assert pending.status == JobStatus.STALLED.value
         assert completed.status == JobStatus.COMPLETED.value
 
+    def test_sweep_commits_jobs_and_events_once(
+        self, db: Session, test_user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The sweep's single commit carries every job and its stalled event."""
+        job_repo = JobRepository(db)
+        jobs = [
+            job_repo.create_job(job_type=JobType.INGESTION, user_id=test_user.id)
+            for _ in range(2)
+        ]
+        commits: list[None] = []
+        commit = db.commit
+        monkeypatch.setattr(db, "commit", lambda: commits.append(commit()))
+
+        job_repo.mark_all_running_as_stalled()
+
+        assert len(commits) == 1
+        for job in jobs:
+            events = job_repo.get_job_events(job.id)
+            assert ("stalled", JobStatus.STALLED.value) in [
+                (e.event_type, e.new_status) for e in events
+            ]
+
 
 class TestConcurrentJobDetection:
     def test_get_active_for_knowledge_base(self, db: Session, test_user: User) -> None:

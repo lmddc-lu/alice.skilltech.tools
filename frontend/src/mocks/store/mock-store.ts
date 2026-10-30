@@ -139,7 +139,7 @@ class MockStore {
     const state = this.chatbots().find((s) => s.chatbot.id === id);
     if (!state) {
       return {
-        status: 'unknown',
+        status: null,
         phase: null,
         progress: null,
         files: [],
@@ -150,7 +150,7 @@ class MockStore {
     const total = state.jobProgress.total;
     const current = state.jobProgress.current;
     return {
-      status: state.chatbot.status,
+      status: state.chatbot.status === ChatbotStatus.PROCESSING ? 'running' : 'completed',
       phase: null,
       progress: total > 0
         ? {
@@ -280,14 +280,6 @@ class MockStore {
         };
       })
     );
-    this.persist();
-  }
-
-  setTextEntry(
-    fileId: string,
-    entry: TextEntryContentResponse
-  ): void {
-    this.textEntries[fileId] = entry;
     this.persist();
   }
 

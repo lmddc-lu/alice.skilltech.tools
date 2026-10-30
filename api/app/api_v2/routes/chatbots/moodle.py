@@ -4,7 +4,6 @@ Course selection is managed via ``PUT /chatbots/{id}/sources``.
 """
 
 import logging
-from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, Query
@@ -12,6 +11,7 @@ from fastapi import HTTPException, Query
 from app.api_v2.deps import ChatbotServiceDep, UserDep
 from app.models.schemas import (
     ChatbotMoodleCoursesResponse,
+    FileParsedContent,
     MoodleCourseStructureResponse,
 )
 from app.services.access_service import AccessService
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 @router.get("/chatbots/{chatbot_id}/moodle-courses")
 def get_chatbot_moodle_courses(
-    chatbot_id: str,
+    chatbot_id: UUID,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
 ) -> ChatbotMoodleCoursesResponse:
@@ -64,18 +64,13 @@ def get_chatbot_moodle_courses(
 
 @router.get("/chatbots/{chatbot_id}/moodle-courses/{course_id}/structure")
 def get_moodle_course_structure(
-    chatbot_id: str,
+    chatbot_id: UUID,
     course_id: str,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
 ) -> MoodleCourseStructureResponse:
     """Get the hierarchical structure of a Moodle course (sections, activities, files)."""
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid chatbot ID format")
-
-    chatbot = chatbot_service.get_chatbot(chatbot_uuid)
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -90,7 +85,7 @@ def get_moodle_course_structure(
 
 @router.get("/chatbots/{chatbot_id}/moodle-content/{course_id}/parsed")
 async def get_moodle_parsed_content(
-    chatbot_id: str,
+    chatbot_id: UUID,
     course_id: str,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
@@ -98,7 +93,7 @@ async def get_moodle_parsed_content(
     file_id: str | None = Query(default=None),
     section_id: str | None = Query(default=None),
     entry_id: str | None = Query(default=None),
-) -> dict[str, Any]:
+) -> FileParsedContent:
     """Return parsed text of a Moodle activity or file from the vector store.
 
     Constructs the deterministic file_id used during indexing:
@@ -107,12 +102,7 @@ async def get_moodle_parsed_content(
     - section text: moodle_section_{course_id}_{section_id}
     - glossary entry: moodle_glossary_{course_id}_{activity_id}_{entry_id}
     """
-    try:
-        chatbot_uuid = UUID(chatbot_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid chatbot ID format")
-
-    chatbot = chatbot_service.get_chatbot(chatbot_uuid)
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -148,10 +138,8 @@ async def get_moodle_parsed_content(
         lookup_file_id,
     )
 
-    result = await get_file_parsed_content(
+    return await get_file_parsed_content(
         index_name=index_name,
         file_name="",
         file_id=lookup_file_id,
     )
-
-    return result

@@ -95,12 +95,6 @@ class ManifestNotFoundError(ScormParsingError):
     pass
 
 
-class InvalidScormVersionError(ScormParsingError):
-    """Raised when SCORM version is unsupported."""
-
-    pass
-
-
 def lzw_decompress(compressed):
     """Decompress a list of LZW codes to a string."""
     if not compressed or not isinstance(compressed, list):
@@ -1210,9 +1204,13 @@ class ScormParser:
 
             return package
 
+        except ScormParsingError:
+            # specific parsing errors (ManifestNotFoundError, ...) keep their type
+            self.cleanup()
+            raise
         except Exception as e:
             self.cleanup()
-            raise ScormParsingError(f"Failed to parse package: {e}")
+            raise ScormParsingError(f"Failed to parse package: {e}") from e
 
     def extract_all_content(self, package: ScormPackage) -> list[dict[str, Any]]:
         extractor = ContentExtractor(Path(package.extracted_path))

@@ -13,21 +13,6 @@ export const moodleHandlers = [
     return HttpResponse.json(moodleCoursesData(params['id'] as string));
   }),
 
-  http.patch(`${base}/:id/moodle-courses`, async ({ params, request }) => {
-    const body = (await request.json()) as { course_ids: string[] };
-    return HttpResponse.json({
-      message: 'Courses updated',
-      chatbot_id: params['id'],
-      courses_added: body.course_ids ?? [],
-      courses_removed: [],
-      total_added: body.course_ids?.length ?? 0,
-      total_removed: 0,
-      current_courses: body.course_ids ?? [],
-      total_courses: body.course_ids?.length ?? 0,
-      reindexing: true,
-    });
-  }),
-
   http.get(`${base}/:id/moodle-courses/:courseId/structure`, ({ params }) => {
     return HttpResponse.json(moodleCourseStructure(params['courseId'] as string));
   }),

@@ -11,7 +11,6 @@ import hashlib
 import json
 import logging
 import re
-import shutil
 import tempfile
 from pathlib import Path
 from urllib.parse import unquote
@@ -784,6 +783,8 @@ class MoodleSourceAdapter(SourceAdapter):
             MoodleAuthenticationError,
             MoodleConnectionError,
             MoodleAccessException,
+            StorageListingError,
+            InvalidCourseManifestError,
         ):
             raise
         except Exception as e:
@@ -856,18 +857,11 @@ class MoodleSourceAdapter(SourceAdapter):
         )
 
     def _upload_file_to_storage(self, local_file_path: Path, storage_path: str) -> None:
+        # one PUT straight to the object key, without listing the bucket
         try:
-            with tempfile.TemporaryDirectory() as upload_temp_dir:
-                upload_temp_path = Path(upload_temp_dir)
-                storage_path_obj = Path(storage_path)
-                storage_dir = upload_temp_path / storage_path_obj.parent
-                storage_dir.mkdir(parents=True, exist_ok=True)
-                intended_filename = storage_path_obj.name
-                final_file_path = storage_dir / intended_filename
-                shutil.copy2(local_file_path, final_file_path)
-                self.storage.upload_directory(
-                    upload_temp_path, self.config.bucket_name, ""
-                )
+            self.storage._upload_with_retry(
+                self.config.bucket_name, storage_path, local_file_path
+            )
         except Exception as e:
             logger.error(f"Error uploading to storage: {e}")
             raise
@@ -1026,7 +1020,13 @@ class MoodleSourceAdapter(SourceAdapter):
                     if basename != "text_content_manifest.json":
                         actual_basenames.add(basename)
             except Exception as e:
-                logger.debug(f"Error listing storage for course {course_id}: {e}")
+                # an empty or partial listing would make every object look
+                # missing and re-download the whole course
+                raise StorageListingError(
+                    f"Failed to list storage objects for course {course_id} "
+                    f"under {course_path}: {e}"
+                ) from e
+            actual_basenames = {Path(path).name for path in actual_paths}
 
             missing = set(expected_hashes) - actual_basenames
             stale = actual_basenames - set(expected_hashes)
@@ -1052,11 +1052,20 @@ class MoodleSourceAdapter(SourceAdapter):
                     f"{len(stale)} stale, {len(changed)} changed, "
                     f"{len(renamed)} renamed object(s)"
                 )
-                return [course_selection]
-            return []
-        except (MoodleAuthenticationError, MoodleConnectionError):
+                return "reconcile"
+            return "current"
+        except (
+            MoodleAuthenticationError,
+            MoodleConnectionError,
+            StorageListingError,
+            InvalidCourseManifestError,
+        ):
             raise
         except Exception as e:
+            # an export the check cannot read (unexpected shape, text
+            # extraction failure) falls back to the re-download, which
+            # rebuilds the course from the same export and raises on its own
+            # if it cannot
             logger.warning(f"Error checking course {course_id}, will re-download: {e}")
             return [course_selection]
 
@@ -1156,37 +1165,42 @@ class MoodleSourceAdapter(SourceAdapter):
     def _load_text_content_manifest(self, course_path: str) -> dict:
         """Load the per-course manifest mapping S3 basenames to metadata.
 
-        Expected first-sync NoSuchKey logs at debug; corrupt JSON or S3
-        errors log at warning so operators can see why RAG citations
-        stopped showing source URLs.
+        A missing manifest (NoSuchKey: first sync or no text content) returns
+        {}. Any other S3 error raises StorageListingError and an unreadable
+        manifest raises InvalidCourseManifestError: callers use the manifest
+        to filter stale objects and to recover file_ids for pruning, so
+        degrading to {} would ingest stale objects and lose those file_ids.
         """
         manifest_path = f"{course_path}/text_content_manifest.json"
         try:
             response = self.storage.client.get_object(
                 self.config.bucket_name, manifest_path
             )
-            try:
-                manifest = json.loads(response.read())
-            finally:
-                response.close()
-                response.release_conn()
-            logger.info(
-                f"Loaded manifest with {len(manifest)} text content "
-                f"entries from {manifest_path}"
-            )
-            return manifest
         except S3Error as e:
             if e.code == "NoSuchKey":
                 logger.debug(
                     f"No text_content_manifest.json at {manifest_path} "
                     f"(first sync or no text content)"
                 )
-            else:
-                logger.warning(f"S3 error loading manifest {manifest_path}: {e}")
-        except json.JSONDecodeError as e:
-            logger.warning(
-                f"Manifest at {manifest_path} is not valid JSON: {e}. "
-                f"Proceeding without metadata enrichment."
+                return {}
+            raise StorageListingError(
+                f"Failed to read manifest {manifest_path}: {e}"
+            ) from e
+        try:
+            manifest = json.loads(response.read())
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            raise InvalidCourseManifestError(
+                f"Manifest {manifest_path} is not valid JSON: {e}. Delete it "
+                f"and run a forced sync to rebuild it"
+            ) from e
+        finally:
+            response.close()
+            response.release_conn()
+        if not isinstance(manifest, dict):
+            raise InvalidCourseManifestError(
+                f"Manifest {manifest_path} is a {type(manifest).__name__}, "
+                f"expected a JSON object. Delete it and run a forced sync to "
+                f"rebuild it"
             )
         except Exception as e:
             logger.warning(f"Unexpected error loading manifest {manifest_path}: {e}")

@@ -6,7 +6,6 @@ from config import (
     QDRANT_INDEX,
     QDRANT_TIMEOUT,
     QDRANT_URL,
-    USE_SPARSE_EMBEDDINGS,
 )
 from hayhooks import BasePipelineWrapper
 from haystack_integrations.document_stores.qdrant import QdrantDocumentStore
@@ -32,7 +31,7 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
 
         self.document_store = self._get_document_store()
         logger.info(
-            f"Connected to default document store with sparse embeddings: {USE_SPARSE_EMBEDDINGS}"
+            f"Connected to default document store with sparse embeddings: {self.document_store.use_sparse_embeddings}"
         )
 
     def _get_document_store(self, index_name: str = None) -> QdrantDocumentStore:
@@ -126,7 +125,6 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
                     "success": False,
                     "error": f"Unknown action: {action}. Valid actions: list, delete, stats, inventory, get_file_content",
                     "index_name": index_name or self._default_index,
-                    "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
                 }
         except Exception as e:
             logger.error(f"Error in document management action '{action}': {e}")
@@ -134,7 +132,6 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
                 "success": False,
                 "error": str(e),
                 "index_name": index_name or self._default_index,
-                "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
             }
 
     async def run_api_async(

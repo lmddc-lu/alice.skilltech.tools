@@ -7,10 +7,10 @@ import {
   ChatbotInfoResponse,
   ChatbotPublicInfo,
   ChatbotFile,
+  ChatbotUpdate,
   FileParsedContent,
   JobStatusResponse,
   ReindexSchedule,
-  ReindexResponse,
   TextEntryContentResponse,
 } from '../../interfaces/chatbot-i';
 import { environment } from '../../../environments/environment';
@@ -27,8 +27,6 @@ export interface CreateChatbotData {
 export interface ChatbotFilesResponse {
   chatbot_id: string;
   files: ChatbotFile[];
-  total_files: number;
-  failed_ingestion_count: number;
 }
 
 export interface ChatbotMoodleSourceLink {
@@ -143,13 +141,13 @@ export class ChatbotService {
 
   updateChatbot(
     id: string,
-    updates: Partial<ChatbotItem>
+    updates: ChatbotUpdate
   ): Observable<ChatbotItem> {
     return this.http.patch<ChatbotItem>(`${this.baseUrl}/${id}`, updates);
   }
 
-  deleteChatbot(id: string): Observable<DeleteChatbotResponse> {
-    return this.http.delete<DeleteChatbotResponse>(`${this.baseUrl}/${id}`);
+  deleteChatbot(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
 
   rotateChatbotToken(id: string): Observable<ChatbotItem> {
@@ -159,8 +157,8 @@ export class ChatbotService {
     );
   }
 
-  synchronizeChatbot(id: string): Observable<ReindexResponse> {
-    return this.http.post<ReindexResponse>(`${this.baseUrl}/${id}/reindex`, {});
+  synchronizeChatbot(id: string): Observable<ChatbotItem> {
+    return this.http.post<ChatbotItem>(`${this.baseUrl}/${id}/reindex`, {});
   }
 
   getReindexSchedule(id: string): Observable<ReindexSchedule> {
@@ -171,7 +169,7 @@ export class ChatbotService {
 
   setReindexSchedule(
     id: string,
-    payload: Omit<ReindexSchedule, 'chatbot_id'>
+    payload: ReindexSchedule
   ): Observable<ReindexSchedule> {
     return this.http.put<ReindexSchedule>(
       `${this.baseUrl}/${id}/reindex-schedule`,
@@ -185,8 +183,8 @@ export class ChatbotService {
     );
   }
 
-  cancelIndexing(chatbotId: string): Observable<{ message: string; chatbot_id: string; status: string }> {
-    return this.http.post<{ message: string; chatbot_id: string; status: string }>(
+  cancelIndexing(chatbotId: string): Observable<ChatbotItem> {
+    return this.http.post<ChatbotItem>(
       `${this.baseUrl}/${chatbotId}/cancel-indexing`,
       {}
     );

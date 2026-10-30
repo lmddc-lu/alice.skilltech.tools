@@ -47,46 +47,32 @@ class RedisSessionManager:
             logger.error(f"Failed to create session: {e}")
             raise
 
+    # Redis errors propagate from the methods below, so a Valkey outage is
+    # reported as an error and never read as "session not found".
+
     def get_sources(self, session_id: str) -> list[dict[str, Any]] | None:
         """Retrieve sources by session id, or None if not found."""
         key = f"rag_sources:{session_id}"
 
-        try:
-            sources_json = self.redis_client.get(key)
-            if sources_json:
-                return json.loads(sources_json)
-            return None
-
-        except Exception as e:
-            logger.error(f"Failed to retrieve sources for session {session_id}: {e}")
-            return None
+        sources_json = self.redis_client.get(key)
+        if sources_json:
+            return json.loads(sources_json)
+        return None
 
     def extend_session(self, session_id: str) -> bool:
         """Extend session TTL. Returns False if session not found."""
         key = f"rag_sources:{session_id}"
 
-        try:
-            return self.redis_client.expire(key, self.session_ttl)
-        except Exception as e:
-            logger.error(f"Failed to extend session {session_id}: {e}")
-            return False
+        return self.redis_client.expire(key, self.session_ttl)
 
     def delete_session(self, session_id: str) -> bool:
         """Delete a session. Returns False if not found."""
         key = f"rag_sources:{session_id}"
 
-        try:
-            result = self.redis_client.delete(key)
-            return result > 0
-        except Exception as e:
-            logger.error(f"Failed to delete session {session_id}: {e}")
-            return False
+        result = self.redis_client.delete(key)
+        return result > 0
 
     def cleanup_expired_sessions(self) -> int:
         """Return active session count. Redis handles real expiry; this is for monitoring."""
-        try:
-            keys = self.redis_client.keys("rag_sources:*")
-            return len(keys)
-        except Exception as e:
-            logger.error(f"Failed to count sessions: {e}")
-            return 0
+        keys = self.redis_client.keys("rag_sources:*")
+        return len(keys)

@@ -17,8 +17,8 @@ def _chatbot(persona_type: str, persona: str | None) -> Chatbot:
         name="cb",
         owner_id=uuid.uuid4(),
         knowledge_base_id=uuid.uuid4(),
-        personaType=persona_type,
-        persona=persona,
+        persona_type=persona_type,
+        custom_persona=persona,
     )
 
 
@@ -64,5 +64,5 @@ def test_missing_chatbot_returns_none() -> None:
 
 def test_default_persona_type_is_assistant() -> None:
     chatbot = Chatbot(name="cb", owner_id=uuid.uuid4(), knowledge_base_id=uuid.uuid4())
-    assert chatbot.personaType == ChatbotPersonaType.ASSISTANT
+    assert chatbot.persona_type == ChatbotPersonaType.ASSISTANT
     assert get_persona_for_chatbot(chatbot) == ASSISTANT_PERSONA

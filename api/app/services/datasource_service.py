@@ -195,20 +195,23 @@ class DatasourceService:
                 detail="You don't have permission to delete this datasource",
             )
 
-        storage_manager = StorageManager()
-
-        files_deleted, s3_errors = storage_manager.delete_datasource_files(
-            user_email=user.email, datasource_id=str(datasource_id)
+        # storage first so a failure surfaces before the row disappears
+        files_deleted, storage_errors = StorageManager().delete_connection_files(
+            user_id=user.id, datasource_id=datasource_id
         )
-
-        if s3_errors:
-            logger.warning(
-                f"Some S3 files could not be deleted for datasource {datasource_id}: {s3_errors}"
+        if storage_errors:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to delete stored files of datasource "
+                f"{datasource_id}: {storage_errors}",
             )
-        else:
-            logger.info(
-                f"Successfully deleted {files_deleted} files from S3 for datasource {datasource_id}"
-            )
+        logger.info(
+            "Deleted datasource storage objects",
+            extra={
+                "datasource_id": str(datasource_id),
+                "files_deleted": files_deleted,
+            },
+        )
 
         datasource_path = f"/app/data/{datasource_id}"
         if os.path.exists(datasource_path):

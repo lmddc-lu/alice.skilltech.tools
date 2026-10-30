@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Any
 
-from config import EMBEDDING_DIM, USE_SPARSE_EMBEDDINGS
+from config import EMBEDDING_DIM
 from index_config import _get_client
 from loguru import logger
 
@@ -148,7 +148,7 @@ def list_files(
             "total_files": 0,
             "total_documents": 0,
             "index_name": index_name or default_index,
-            "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
+            "hybrid_search_enabled": document_store.use_sparse_embeddings,
             "files": [],
         }
 
@@ -175,7 +175,7 @@ def delete_documents(
             "error": "No file_ids, file_paths, or file_names provided",
             "total_documents_removed": 0,
             "index_name": index_name or default_index,
-            "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
+            "hybrid_search_enabled": document_store.use_sparse_embeddings,
         }
 
     try:
@@ -301,7 +301,7 @@ def delete_documents(
             "error": "; ".join(errors) if errors else None,
             "total_documents_removed": removed_count,
             "index_name": index_name or default_index,
-            "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
+            "hybrid_search_enabled": document_store.use_sparse_embeddings,
             "removed_files": removed_files,
             "errors": errors if errors else None,
         }
@@ -314,7 +314,7 @@ def delete_documents(
             "error": str(e),
             "total_documents_removed": 0,
             "index_name": index_name or default_index,
-            "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
+            "hybrid_search_enabled": document_store.use_sparse_embeddings,
         }
 
 
@@ -376,7 +376,7 @@ def get_stats(
             "action": "stats",
             "error": str(e),
             "index_name": index_name or default_index,
-            "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
+            "hybrid_search_enabled": document_store.use_sparse_embeddings,
         }
 
 
@@ -481,7 +481,13 @@ def delete_index(
     confirm_deletion: bool,
     default_index: str,
 ) -> dict[str, Any]:
-    """Delete an entire index/collection."""
+    """Delete an entire index/collection.
+
+    Checks existence with a raw Qdrant client before building a document
+    store, because store initialization creates a missing collection.
+    ``hybrid_search_enabled`` is the built store's layout, so the unconfirmed,
+    missing-index and unexpected-error responses leave it out.
+    """
     if not confirm_deletion:
         return {
             "success": False,
@@ -489,34 +495,39 @@ def delete_index(
             "error": "Index deletion requires explicit confirmation. Set confirm_index_deletion=true",
             "index_name": index_name,
             "warning": "This action will permanently delete the entire index and all its documents",
-            "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
         }
 
     if index_name == default_index:
         logger.warning(f"Attempting to delete default index: {index_name}")
 
     try:
-        document_store = get_document_store_fn(index_name)
-
-        stats_before = get_stats_fn(document_store, index_name)
-        total_docs_before = stats_before.get("total_documents", 0)
-        total_files_before = stats_before.get("total_files", 0)
-
-        # need the underlying Qdrant client
-        document_store._initialize_client()
-
-        if not document_store._client.collection_exists(index_name):
+        client = _get_client()
+        if not client.collection_exists(index_name):
             return {
                 "success": False,
                 "action": "delete_index",
                 "error": f"Index '{index_name}' does not exist",
                 "index_name": index_name,
-                "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
             }
+
+        document_store = get_document_store_fn(index_name)
+
+        stats_before = get_stats_fn(document_store, index_name)
+        if not stats_before["success"]:
+            return {
+                "success": False,
+                "action": "delete_index",
+                "error": f"Could not count documents of index '{index_name}' "
+                f"before deletion, index kept: {stats_before['error']}",
+                "index_name": index_name,
+                "hybrid_search_enabled": document_store.use_sparse_embeddings,
+            }
+        total_docs_before = stats_before["total_documents"]
+        total_files_before = stats_before["total_files"]
 
         logger.info(f"Deleting index '{index_name}' with {total_docs_before} documents")
 
-        document_store._client.delete_collection(index_name)
+        client.delete_collection(index_name)
 
         if index_name in document_stores_cache:
             del document_stores_cache[index_name]
@@ -530,7 +541,7 @@ def delete_index(
             "documents_deleted": total_docs_before,
             "files_deleted": total_files_before,
             "message": f"Index '{index_name}' has been completely deleted",
-            "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
+            "hybrid_search_enabled": document_store.use_sparse_embeddings,
         }
 
     except Exception as e:
@@ -540,5 +551,4 @@ def delete_index(
             "action": "delete_index",
             "error": str(e),
             "index_name": index_name,
-            "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
         }

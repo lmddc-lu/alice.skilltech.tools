@@ -64,9 +64,11 @@ class AccessService:
             )
 
         elif chatbot.access_level == ChatbotAccessLevel.PASSWORD:
+            # updates reject this state, so a row in it is denied to everyone
+            # but the owner rather than opened up
             if not chatbot.password_hash:
                 raise HTTPException(
-                    status_code=500,
+                    status_code=403,
                     detail="Chatbot is password-protected but no password is set",
                 )
             if not password:
@@ -96,15 +98,4 @@ class AccessService:
         if not chatbot.enabled:
             raise HTTPException(status_code=403, detail="Chatbot is disabled")
 
-        elif chatbot.access_level == ChatbotAccessLevel.PASSWORD:
-            if chatbot.password_hash and password:
-                if not AccessService.verify_password(password, chatbot.password_hash):
-                    raise HTTPException(
-                        status_code=403,
-                        detail="Incorrect chatbot password",
-                    )
-            elif chatbot.password_hash and not password:
-                raise HTTPException(
-                    status_code=403,
-                    detail="This chatbot requires a password",
-                )
+        AccessService.verify_access(chatbot, user, password)

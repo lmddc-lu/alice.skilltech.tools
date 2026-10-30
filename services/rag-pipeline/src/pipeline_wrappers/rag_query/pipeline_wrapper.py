@@ -22,11 +22,8 @@ from config import (
     USE_SPARSE_EMBEDDINGS,
 )
 from fastapi import HTTPException
-from hayhooks import (
-    BasePipelineWrapper,
-    async_streaming_generator,
-    get_last_user_message,
-)
+from hayhooks import BasePipelineWrapper, async_streaming_generator
+from haystack import Pipeline
 from haystack.components.generators.chat import OpenAIChatGenerator
 from haystack.dataclasses import ChatMessage
 from haystack.utils import Secret
@@ -34,6 +31,7 @@ from index_config import resolve_embedding_config, resolve_sparse_for_index
 from loguru import logger
 from RedisSessionManager import RedisSessionManager
 
+from .chat_messages import NoUserMessageError, split_question_and_history
 from .pipeline_builder import create_document_store, create_rag_pipeline
 
 
@@ -244,6 +242,12 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         self, model: str, messages: list[dict], body: dict
     ) -> AsyncGenerator:
         """OpenAI-compatible async chat completion endpoint."""
+        knowledge_only_file_ids = knowledge_only_file_ids_from_body(body)
+        try:
+            question, conversation_history = split_question_and_history(messages)
+        except NoUserMessageError as e:
+            raise HTTPException(status_code=422, detail=str(e)) from e
+        use_sparse: bool | None = None
         try:
             top_k = body.get("top_k", TOP_K)
             index_name = body.get("index_name", None)
@@ -259,17 +263,6 @@ class RAGPipelineWrapper(BasePipelineWrapper):
             if not custom_chat_id:
                 timestamp = int(time.time() * 1000)
                 custom_chat_id = f"{model}-{timestamp}"
-
-            question = get_last_user_message(messages)
-
-            # everything except the last message becomes conversation history
-            conversation_history = []
-            if len(messages) > 1:
-                for msg in messages[:-1]:
-                    if msg.get("role") in ["user", "assistant"]:
-                        conversation_history.append(
-                            {"role": msg.get("role"), "content": msg.get("content", "")}
-                        )
 
             retrieval_query = question
             if contextualize_query:
@@ -299,13 +292,9 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         except Exception as e:
             raise HTTPException(
                 status_code=500,
-                detail={
-                    "success": False,
-                    "error": str(e),
-                    "processed_files": 0,
-                    "index_name": index_name or self._default_index,
-                    "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
-                },
+                detail=_error_detail(
+                    str(e), index_name or self._default_index, use_sparse
+                ),
             ) from e
 
     async def run_api_async(
@@ -326,6 +315,7 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         if contextualize_query is None:
             contextualize_query = CONTEXTUALIZE_QUERY_ENABLED
 
+        use_sparse: bool | None = None
         try:
             retrieval_query = question
             if contextualize_query:
@@ -389,13 +379,9 @@ class RAGPipelineWrapper(BasePipelineWrapper):
             logger.exception(f"Error in RAG pipeline: {e}")
             raise HTTPException(
                 status_code=500,
-                detail={
-                    "success": False,
-                    "error": str(e),
-                    "processed_files": 0,
-                    "index_name": index_name or self._default_index,
-                    "hybrid_search_enabled": USE_SPARSE_EMBEDDINGS,
-                },
+                detail=_error_detail(
+                    str(e), index_name or self._default_index, use_sparse
+                ),
             ) from e
 
 

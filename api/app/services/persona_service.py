@@ -15,7 +15,7 @@ PRESET_PERSONAS: dict[str, str] = {
 
 
 def get_persona_for_chatbot(chatbot: Chatbot | None) -> str | None:
-    """Return the persona prompt for a chatbot based on its personaType.
+    """Return the persona prompt for a chatbot based on its persona_type.
 
     Preset types map to a bundled prompt; CUSTOM uses the chatbot's own text.
     Unknown values fall back to the assistant preset.
@@ -23,7 +23,7 @@ def get_persona_for_chatbot(chatbot: Chatbot | None) -> str | None:
     if not chatbot:
         return None
 
-    if chatbot.personaType == ChatbotPersonaType.CUSTOM:
-        return chatbot.persona if chatbot.persona else None
+    if chatbot.persona_type == ChatbotPersonaType.CUSTOM:
+        return chatbot.custom_persona if chatbot.custom_persona else None
 
-    return PRESET_PERSONAS.get(chatbot.personaType, ASSISTANT_PERSONA)
+    return PRESET_PERSONAS.get(chatbot.persona_type, ASSISTANT_PERSONA)

@@ -224,24 +224,24 @@ async def oauth_refresh(request: Request, session: SessionDep) -> Response:
     return response
 
 
-@router.get("/oauth/logout")
-async def oauth_logout(request: Request, response: Response) -> Response:
-    """Logout from OAuth provider."""
-
-    if not oauth_manager:
-        response = RedirectResponse(url=settings.FRONTEND_HOST)
-        response.delete_cookie("token")
-        response.delete_cookie("refresh_token", path="/api/v2/oauth/refresh")
-        response.delete_cookie("oauth_id_token")
-        return response
-
-    id_token = request.cookies.get("oauth_id_token")
-
-    response = RedirectResponse(url=settings.FRONTEND_HOST)
+def _logout_redirect(url: str) -> RedirectResponse:
+    """Redirect to url and clear every auth cookie on that same response."""
+    response = RedirectResponse(url=url)
     response.delete_cookie("token")
     response.delete_cookie("refresh_token", path="/api/v2/oauth/refresh")
     response.delete_cookie("oauth_id_token")
     response.delete_cookie("oauth_session_id")
+    return response
+
+
+@router.get("/oauth/logout")
+async def oauth_logout(request: Request) -> Response:
+    """Logout from OAuth provider."""
+
+    if not oauth_manager:
+        return _logout_redirect(settings.FRONTEND_HOST)
+
+    id_token = request.cookies.get("oauth_id_token")
 
     if id_token:
         try:
@@ -249,8 +249,8 @@ async def oauth_logout(request: Request, response: Response) -> Response:
                 id_token, post_logout_redirect_uri=settings.FRONTEND_HOST
             )
             if logout_url:
-                return RedirectResponse(url=logout_url)
+                return _logout_redirect(logout_url)
         except Exception as e:
-            logger.error(f"Error getting logout URL: {e}")
+            logger.error("Error getting logout URL", extra={"error": str(e)})
 
-    return response
+    return _logout_redirect(settings.FRONTEND_HOST)

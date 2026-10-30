@@ -5,18 +5,17 @@ import { toChatbotI } from '../fixtures/chatbots.fixture';
 import {
   ChatbotFile,
   ChatbotItem,
+  ChatbotPersonaType,
   ChatbotStatus,
+  ChatbotUpdate,
   JobFileState,
+  ReindexSchedule,
 } from '../../app/interfaces/chatbot-i';
 
 const api = environment.apiBaseUrl;
 const base = `${api}/chatbots`;
-
-interface StagedTextEntryPayload {
-  title: string;
-  content: string;
-  file_id_to_replace?: string;
-}
+// Password accepted by the password-protected mock chatbots.
+const MOCK_CHATBOT_PASSWORD = 'demo1234';
 
 function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
@@ -41,8 +40,8 @@ function fileFromLibrary(file: LibraryFile): ChatbotFile {
 function newChatbot(
   name: string,
   description: string | null,
-  personaType: 'assistant' | 'teacher' | 'studycompanion' | 'custom',
-  persona: string | null,
+  personaType: ChatbotPersonaType,
+  customPersona: string | null,
   citeSources: boolean,
   forceOcr: boolean,
   promptSuggestions: string[] | null,
@@ -53,35 +52,32 @@ function newChatbot(
     id,
     name,
     description,
-    persona,
-    personaType,
+    persona_type: personaType,
+    custom_persona: customPersona,
     updated_at: new Date().toISOString(),
     enabled: true,
     access_level: 'public',
-    password: null,
     api_enabled: false,
-    token: null,
+    api_token: `api-token-${id}`,
     status: ChatbotStatus.PROCESSING,
     last_sync_error: null,
     chatbot_url: `https://example.com/chat/${id}`,
-    chatbot_token: `token-${id}`,
     datasource_types: datasourceTypes,
     prompt_suggestions: promptSuggestions,
     cite_sources: citeSources,
     force_ocr: forceOcr,
     persist_session: false,
     pii_filter_enabled: false,
-    avatar_storage_path: null,
-    avatar_url: null,
-    accent_color: null,
-    header_logo_storage_path: null,
-    header_logo_url: null,
-    reindex_schedule_enabled: false,
-    reindex_schedule_frequency: null,
-    reindex_schedule_day_of_week: null,
-    reindex_schedule_day_of_month: null,
-    reindex_schedule_hour: null,
-    reindex_schedule_minute: 0,
+    branding: { avatar_url: null, accent_color: null, header_color: null, header_logo_url: null },
+    reindex_schedule: {
+      enabled: false,
+      frequency: null,
+      day_of_week: null,
+      day_of_month: null,
+      hour: null,
+      minute: 0,
+    },
+    chat_request_count: 0,
   };
 }
 
@@ -187,7 +183,7 @@ export const chatbotHandlers = [
       status: chatbot.status,
       enabled: chatbot.enabled,
       access_level: chatbot.access_level,
-      personaType: chatbot.personaType,
+      persona_type: chatbot.persona_type,
       prompt_suggestions: chatbot.prompt_suggestions,
     });
   }),
@@ -224,12 +220,11 @@ export const chatbotHandlers = [
       status: chatbot.status,
       enabled: chatbot.enabled,
       access_level: chatbot.access_level,
-      personaType: chatbot.personaType,
+      persona_type: chatbot.persona_type,
       prompt_suggestions: chatbot.prompt_suggestions,
       avatar_url: chatbot.avatar_url,
       persist_session: chatbot.persist_session,
-      accent_color: chatbot.accent_color,
-      header_logo_url: chatbot.header_logo_url,
+      branding: chatbot.branding,
     });
   }),
 
@@ -238,8 +233,8 @@ export const chatbotHandlers = [
     const chatbot = newChatbot(
       body.name ?? 'Nouveau chatbot',
       body.description ?? null,
-      body.personaType ?? 'assistant',
-      body.persona ?? null,
+      body.persona_type ?? 'assistant',
+      body.custom_persona ?? null,
       body.cite_sources ?? true,
       body.force_ocr ?? false,
       body.prompt_suggestions ?? null,
@@ -255,37 +250,46 @@ export const chatbotHandlers = [
     return HttpResponse.json(chatbot);
   }),
 
-  http.post(`${base}/create-from-files`, async ({ request }) => {
-    const state = await buildStateFromFormData(request, ['FILE']);
-    mockStore.addChatbot(state);
-    mockStore.beginReindex(state.chatbot.id);
-    return HttpResponse.json(state.chatbot);
-  }),
-
-  http.post(`${base}/create-from-moodle`, async ({ request }) => {
-    const state = await buildStateFromFormData(request, ['MOODLE']);
-    mockStore.addChatbot(state);
-    mockStore.beginReindex(state.chatbot.id);
-    return HttpResponse.json(state.chatbot);
-  }),
-
   http.post(`${base}/:id/reindex`, ({ params }) => {
     const id = params['id'] as string;
     if (!mockStore.getChatbot(id)) return new HttpResponse(null, { status: 404 });
     mockStore.beginReindex(id);
-    return HttpResponse.json({ job_id: `job-${Date.now()}`, chatbot_id: id });
+    return HttpResponse.json(mockStore.getChatbot(id));
   }),
 
   http.post(`${base}/:id/cancel-indexing`, ({ params }) => {
     const id = params['id'] as string;
     const chatbot = mockStore.getChatbot(id);
     if (!chatbot) return new HttpResponse(null, { status: 404 });
-    const restored = mockStore.cancelReindex(id);
-    return HttpResponse.json({
-      message: 'Indexing cancelled',
-      chatbot_id: id,
-      status: restored,
+    mockStore.cancelReindex(id);
+    return HttpResponse.json(mockStore.getChatbot(id));
+  }),
+
+  http.post(`${base}/:id/rotate-token`, ({ params }) => {
+    const id = params['id'] as string;
+    const updated = mockStore.updateChatbot(id, {
+      api_token: crypto.randomUUID().replaceAll('-', ''),
     });
+    if (!updated) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(updated);
+  }),
+
+  // like the API, enabling keeps only the day field of the chosen frequency
+  // and disabling keeps the saved fields
+  http.put(`${base}/:id/reindex-schedule`, async ({ params, request }) => {
+    const id = params['id'] as string;
+    const chatbot = mockStore.getChatbot(id);
+    if (!chatbot) return new HttpResponse(null, { status: 404 });
+    const body = (await request.json()) as ReindexSchedule;
+    const schedule: ReindexSchedule = body.enabled
+      ? {
+          ...body,
+          day_of_week: body.frequency === 'weekly' ? body.day_of_week : null,
+          day_of_month: body.frequency === 'monthly' ? body.day_of_month : null,
+        }
+      : { ...chatbot.reindex_schedule, enabled: false };
+    mockStore.updateChatbot(id, { reindex_schedule: schedule });
+    return HttpResponse.json(schedule);
   }),
 
   http.patch(`${base}/:id`, async ({ params, request }) => {
@@ -302,95 +306,11 @@ export const chatbotHandlers = [
 
   http.get(`${base}/:id/files`, ({ params }) => {
     const id = params['id'] as string;
-    const files = mockStore.getFiles(id);
-    const failed = files.filter((f) => f.ingestion_state === 'failed').length;
-    return HttpResponse.json({
-      chatbot_id: id,
-      files,
-      total_files: files.length,
-      failed_ingestion_count: failed,
-    });
+    return HttpResponse.json({ chatbot_id: id, files: mockStore.getFiles(id) });
   }),
 
   http.get(`${base}/:id/job-status`, ({ params }) => {
     return HttpResponse.json(mockStore.getJobStatus(params['id'] as string));
-  }),
-
-  http.post(`${base}/:id/add-files`, async ({ params, request }) => {
-    const id = params['id'] as string;
-    if (!mockStore.getChatbot(id)) return new HttpResponse(null, { status: 404 });
-    const formData = await request.formData();
-    const uploaded = formData.getAll('files').filter((x): x is File => x instanceof File);
-    const newFiles = uploaded.map((f) => fileFromUpload(f));
-    newFiles.forEach((f) => mockStore.addFile(id, f));
-    mockStore.setStatus(id, ChatbotStatus.PROCESSING);
-    mockStore.setJobProgress(id, 0, mockStore.getFiles(id).length);
-    if (mockStore.autoAdvance()) mockStore.startTickLoop();
-    return HttpResponse.json(newFiles);
-  }),
-
-  http.delete(`${base}/:id/files/:fileId`, ({ params }) => {
-    mockStore.removeFile(params['id'] as string, params['fileId'] as string);
-    return new HttpResponse(null, { status: 204 });
-  }),
-
-  http.patch(`${base}/:id/files`, async ({ params, request }) => {
-    const id = params['id'] as string;
-    if (!mockStore.getChatbot(id)) return new HttpResponse(null, { status: 404 });
-    const formData = await request.formData();
-    const uploaded = formData.getAll('files').filter((x): x is File => x instanceof File);
-    const deleteIdsRaw = formData.get('file_ids_to_delete') as string | null;
-    const fileIdsToDelete = deleteIdsRaw ? (JSON.parse(deleteIdsRaw) as string[]) : [];
-    const entriesRaw = formData.get('text_entries') as string | null;
-    const textEntries = entriesRaw
-      ? (JSON.parse(entriesRaw) as StagedTextEntryPayload[])
-      : [];
-
-    fileIdsToDelete.forEach((fid) => mockStore.removeFile(id, fid));
-
-    const addedFromFiles = uploaded.map((f) => {
-      const file = fileFromUpload(f);
-      mockStore.addFile(id, file);
-      return {
-        id: file.id,
-        filename: file.filename,
-        size: file.size,
-        mime_type: file.mime_type,
-      };
-    });
-
-    const addedFromEntries = textEntries.map((entry) => {
-      if (entry.file_id_to_replace) mockStore.removeFile(id, entry.file_id_to_replace);
-      const file = fileFromTextEntry(entry.title);
-      mockStore.addFile(id, file);
-      mockStore.setTextEntry(file.id, {
-        id: file.id,
-        title: entry.title,
-        content: entry.content,
-      });
-      return {
-        id: file.id,
-        filename: file.filename,
-        size: file.size,
-        mime_type: file.mime_type,
-      };
-    });
-
-    const filesAdded = [...addedFromFiles, ...addedFromEntries];
-    const reindexing = filesAdded.length > 0 || fileIdsToDelete.length > 0;
-    if (reindexing) {
-      mockStore.beginReindex(id);
-    }
-
-    return HttpResponse.json({
-      message: 'Files updated',
-      chatbot_id: id,
-      files_added: filesAdded,
-      files_deleted: fileIdsToDelete,
-      total_added: filesAdded.length,
-      total_deleted: fileIdsToDelete.length,
-      reindexing,
-    });
   }),
 
   http.get(`${base}/:id/files/:fileId/parsed-content`, ({ params }) => {
@@ -426,8 +346,7 @@ export const chatbotHandlers = [
     }
     const avatarUrl = URL.createObjectURL(file);
     const updated = mockStore.updateChatbot(id, {
-      avatar_storage_path: `mock/avatars/${id}/${file.name}`,
-      avatar_url: avatarUrl,
+      branding: { ...mockStore.getChatbot(id)!.branding, avatar_url: avatarUrl },
     });
     return HttpResponse.json(updated);
   }),
@@ -436,8 +355,7 @@ export const chatbotHandlers = [
     const id = params['id'] as string;
     if (!mockStore.getChatbot(id)) return new HttpResponse(null, { status: 404 });
     const updated = mockStore.updateChatbot(id, {
-      avatar_storage_path: null,
-      avatar_url: null,
+      branding: { ...mockStore.getChatbot(id)!.branding, avatar_url: null },
     });
     return HttpResponse.json(updated);
   }),
@@ -455,8 +373,7 @@ export const chatbotHandlers = [
     }
     const logoUrl = URL.createObjectURL(file);
     const updated = mockStore.updateChatbot(id, {
-      header_logo_storage_path: `mock/header-logos/${id}/${file.name}`,
-      header_logo_url: logoUrl,
+      branding: { ...mockStore.getChatbot(id)!.branding, header_logo_url: logoUrl },
     });
     return HttpResponse.json(updated);
   }),
@@ -465,8 +382,7 @@ export const chatbotHandlers = [
     const id = params['id'] as string;
     if (!mockStore.getChatbot(id)) return new HttpResponse(null, { status: 404 });
     const updated = mockStore.updateChatbot(id, {
-      header_logo_storage_path: null,
-      header_logo_url: null,
+      branding: { ...mockStore.getChatbot(id)!.branding, header_logo_url: null },
     });
     return HttpResponse.json(updated);
   }),

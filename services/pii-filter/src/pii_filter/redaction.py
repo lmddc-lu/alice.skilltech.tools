@@ -12,10 +12,8 @@ def redact_with_placeholders(
     (case-insensitive): two occurrences of "Martine" both become `[NAME_1]`,
     while "Martine" + "Paul" become `[NAME_1]` and `[NAME_2]`.
 
-    Overlapping spans are resolved by keeping the highest-scoring one (the
-    pipeline's `aggregation_strategy="simple"` already merges sub-tokens, but
-    sliding-window chunking can occasionally surface duplicates at chunk
-    boundaries).
+    `entities` must not overlap; callers resolve overlaps with `drop_overlaps`
+    first.
 
     Returns the redacted text and a ``{placeholder: surface}`` mapping so callers
     can reverse the redaction (e.g. restore PII in an LLM response that echoes a
@@ -28,7 +26,7 @@ def redact_with_placeholders(
 
     counters: dict[str, dict[str, int]] = defaultdict(dict)
     mapping: dict[str, str] = {}
-    for span in sorted(spans, key=lambda e: e["start"]):
+    for span in sorted(entities, key=lambda e: e["start"]):
         per_type = counters[span["type"]]
         key = span["surface"].lower()
         if key not in per_type:
@@ -37,7 +35,7 @@ def redact_with_placeholders(
             mapping[f"[{span['type']}_{per_type[key]}]"] = span["surface"]
 
     out = text
-    for span in sorted(spans, key=lambda e: e["start"], reverse=True):
+    for span in sorted(entities, key=lambda e: e["start"], reverse=True):
         n = counters[span["type"]][span["surface"].lower()]
         placeholder = f"[{span['type']}_{n}]"
         out = out[: span["start"]] + placeholder + out[span["end"] :]

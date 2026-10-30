@@ -39,7 +39,6 @@ class DoclingServeConverter:
         document_timeout: float = 240.0,
         poll_interval: float = 2.0,
         max_wait_time: float = 600.0,
-        chunk_max_tokens: int | None = None,
     ):
         self.url = url.rstrip("/")
         self.timeout = timeout
@@ -67,7 +66,6 @@ class DoclingServeConverter:
         self.include_images = include_images
         self.abort_on_error = abort_on_error
         self.document_timeout = document_timeout
-        self.chunk_max_tokens = chunk_max_tokens
 
         self.poll_interval = poll_interval
         self.max_wait_time = max_wait_time
@@ -220,33 +218,9 @@ class DoclingServeConverter:
             headers=self._get_headers(),
         )
 
-        response.raise_for_status()
-        return response.json()
-
     def _get_mime_type(self, file_path: Path) -> str:
         mime_type, _ = mimetypes.guess_type(file_path.name)
         return mime_type or "application/octet-stream"
-
-    def _extract_content(self, result: dict[str, Any]) -> str:
-        doc = result.get("document", {})
-
-        format_to_field = {
-            "md": "md_content",
-            "json": "json_content",
-            "html": "html_content",
-            "text": "text_content",
-            "doctags": "doctags_content",
-        }
-
-        field = format_to_field.get(self.to_format, "md_content")
-        content = doc.get(field, "")
-
-        if isinstance(content, dict):
-            import json
-
-            content = json.dumps(content)
-
-        return content or ""
 
     def _extract_docling_document(
         self, result: dict[str, Any]

@@ -6,14 +6,19 @@ export enum ChatbotStatus {
   ERROR = 'error',
 }
 
+// Mirrors api/app/models/enums.py:SyncErrorCode.
+export type SyncErrorCode =
+  | 'stalled'
+  | 'cancelled'
+  | 'failed'
+  | 'partial_failure'
+  | 'moodle_download_denied';
+
+/** One chatbot of GET /chatbots. */
 export interface ChatbotI {
   id: string;
   name: string;
-  description?: string;
-  persona?: string;
-  personaType: ChatbotPersonaType;
-  knowledge_base_id: string;
-  user_email: string;
+  description: string | null;
   updated_at: string;
   status: ChatbotStatus;
   persona_type: ChatbotPersonaType;
@@ -26,8 +31,22 @@ export interface ChatbotI {
   url_count: number;
 }
 
-// Mirrors app/models.py:JobFileErrorCode. null means unclassified; UI falls back to ingestion_error.
-export type JobFileErrorCode = 'empty_content';
+// Mirrors api/app/models/enums.py:JobFileErrorCode. null means unclassified; UI falls back to ingestion_error.
+export type JobFileErrorCode =
+  | 'empty_content'
+  | 'download_failed'
+  | 'processor_failed'
+  | 'ingestion_failed'
+  | 'ingestion_timeout'
+  | 'unsupported_format';
+
+// Mirrors api/app/models/enums.py:FileStatus.
+export type FileStatus =
+  | 'uploading'
+  | 'uploaded'
+  | 'processing'
+  | 'processed'
+  | 'error';
 
 export interface ChatbotFile {
   id: string;
@@ -35,9 +54,9 @@ export interface ChatbotFile {
   size: number;
   mime_type: string;
   upload_date: string;
-  status: 'uploaded' | 'processing' | 'error';
+  status: FileStatus;
   // True for free-text entries; drives the inline edit affordance.
-  is_free_text?: boolean;
+  is_free_text: boolean;
   // null when the file has never been part of a job.
   ingestion_state: JobFileState | null;
   // Short user-facing error; verbose detail is admin-only.
@@ -126,12 +145,22 @@ export interface MoodleCourseStructure {
   sections: MoodleSection[];
 }
 
-export type DatasourceType = 'FILE' | 'MOODLE';
+// Mirrors api/app/models/enums.py:SourceTypeName.
+export type DatasourceType = 'MOODLE' | 'NEXTCLOUD' | 'FILE' | 'URL';
+
+// Owner-chosen look of the chat interface; null means the built-in default.
+export interface ChatbotBranding {
+  avatar_url: string | null;
+  // #rrggbb hex
+  accent_color: string | null;
+  // #rrggbb hex, the chat header background
+  header_color: string | null;
+  header_logo_url: string | null;
+}
 
 export type ReindexFrequency = 'weekly' | 'monthly';
 
 export interface ReindexSchedule {
-  chatbot_id: string;
   enabled: boolean;
   frequency: ReindexFrequency | null;
   // 0=Mon..6=Sun (APScheduler convention).
@@ -142,48 +171,55 @@ export interface ReindexSchedule {
   minute: number;
 }
 
-/** Response of POST /chatbots/{id}/reindex. */
-export interface ReindexResponse {
-  message: string;
-  chatbot_id: string;
-  job_id: string | null;
-  status: ChatbotStatus;
-}
-
+/** Owner view of a chatbot: GET /chatbots/{id}/details. */
 export interface ChatbotItem {
   id: string;
   name: string;
   description: string | null;
-  persona: string | null;
-  personaType: ChatbotPersonaType;
+  persona_type: ChatbotPersonaType;
+  // The owner's own prompt, used only when persona_type is 'custom'.
+  custom_persona: string | null;
   updated_at: string;
   enabled: boolean;
-  access_level : 'public' | 'private' | 'password';
-  password : string | null;
+  access_level: 'public' | 'private' | 'password';
   api_enabled: boolean;
-  token: string | null;
+  api_token: string;
   status: ChatbotStatus;
   last_sync_error: string | null;
   chatbot_url: string;
-  chatbot_token: string;
   datasource_types: DatasourceType[];
   prompt_suggestions: string[] | null;
   cite_sources: boolean;
   force_ocr: boolean;
   persist_session: boolean;
   pii_filter_enabled: boolean;
-  avatar_storage_path: string | null;
-  avatar_url: string | null;
-  accent_color: string | null;
-  header_logo_storage_path: string | null;
-  header_logo_url: string | null;
-  reindex_schedule_enabled: boolean;
-  reindex_schedule_frequency: ReindexFrequency | null;
-  reindex_schedule_day_of_week: number | null;
-  reindex_schedule_day_of_month: number | null;
-  reindex_schedule_hour: number | null;
-  reindex_schedule_minute: number;
+  branding: ChatbotBranding;
+  reindex_schedule: ReindexSchedule;
+  chat_request_count: number;
 }
+
+/** Body of PATCH /chatbots/{id}. Omitted fields are left unchanged. */
+export interface ChatbotUpdate {
+  name?: string;
+  description?: string;
+  persona_type?: ChatbotPersonaType;
+  custom_persona?: string;
+  password?: string | null;
+  enabled?: boolean;
+  access_level?: 'public' | 'private' | 'password';
+  api_enabled?: boolean;
+  // languages left out have none
+  prompt_suggestions?: LocalizedSuggestions;
+  // {} clears it
+  opening_question?: LocalizedText;
+  cite_sources?: boolean;
+  force_ocr?: boolean;
+  persist_session?: boolean;
+  pii_filter_enabled?: boolean;
+  accent_color?: string | null;
+  header_color?: string | null;
+}
+
 export enum ChatbotAccessLevel {
   PUBLIC = 'public',
   PASSWORD = 'password',
@@ -225,8 +261,18 @@ export interface JobFile {
 
 export type JobPhase = 'waiting_metadata';
 
+// Mirrors api/app/models/enums.py:JobStatus.
+export type JobStatus =
+  | 'pending'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'stalled';
+
+/** Latest indexing job of a chatbot; null and empty when there is none. */
 export interface JobStatusResponse {
-  status: string;
+  status: JobStatus | null;
   phase: JobPhase | null;
   progress: JobProgress | null;
   files: JobFile[];
@@ -252,6 +298,5 @@ export interface ChatbotPublicInfo {
   prompt_suggestions: string[] | null;
   avatar_url: string | null;
   persist_session: boolean;
-  accent_color: string | null;
-  header_logo_url: string | null;
+  branding: ChatbotBranding;
 }

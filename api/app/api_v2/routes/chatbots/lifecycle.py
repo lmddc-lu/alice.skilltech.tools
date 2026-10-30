@@ -1,9 +1,8 @@
-"""Per-chatbot lifecycle endpoints: status, partial update, delete."""
+"""Per-chatbot lifecycle endpoints: partial update, token rotation, delete."""
 
 import json
 import logging
 import uuid
-from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -18,51 +17,16 @@ from app.core.storage import StorageManager
 from app.models.enums import KnowledgeBaseStatus
 from app.models.schemas import DetailedChatbotResponse
 from app.repositories.chatbot import ChatbotRepository
-from app.repositories.knowledge_base import KnowledgeBaseRepository
-from app.repositories.user import UserRepository
 from app.services.access_service import AccessService
 from app.services.scheduler_service import scheduler_service
 
 from .router import router
 from .schemas import ChatbotUpdate
 
-logger = logging.getLogger(__name__)
-
-
-@router.get("/chatbots/{chatbot_id}/status")
-def get_chatbot_status(
-    chatbot_id: str, session: SessionDep, user: UserDep
-) -> dict[str, Any]:
-    """Get the current status of a chatbot (including indexing progress)."""
-    chatbot_repo = ChatbotRepository(session)
-    kb_repo = KnowledgeBaseRepository(session)
-
-    chatbot = chatbot_repo.get(UUID(chatbot_id))
-    if not chatbot:
-        raise HTTPException(status_code=404, detail="Chatbot not found")
-
-    AccessService.verify_ownership(chatbot, user)
-
-    kb = kb_repo.get(chatbot.knowledge_base_id)
-    if not kb:
-        raise HTTPException(
-            status_code=404, detail="Knowledge base not found for this chatbot"
-        )
-
-    return {
-        "chatbot_id": str(chatbot.id),
-        "chatbot_name": chatbot.name,
-        "status": kb.status,
-        "last_sync": kb.last_sync.isoformat() if kb.last_sync else None,
-        "last_sync_error": kb.last_sync_error,
-        "is_ready": kb.status == KnowledgeBaseStatus.READY,
-        "can_chat": kb.status == KnowledgeBaseStatus.READY,
-    }
-
 
 @router.patch("/chatbots/{chatbot_id}")
 def update_chatbot(
-    chatbot_id: str,
+    chatbot_id: UUID,
     chatbot_data: ChatbotUpdate,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
@@ -70,7 +34,7 @@ def update_chatbot(
     """Update a chatbot's metadata (name, description, persona)."""
     chatbot_repo = ChatbotRepository(chatbot_service.session)
 
-    existing_chatbot = chatbot_repo.get(UUID(chatbot_id))
+    existing_chatbot = chatbot_repo.get(chatbot_id)
     if not existing_chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -87,13 +51,25 @@ def update_chatbot(
     elif "password" in update_data:
         update_data.pop("password")
 
-    if "prompt_suggestions" in update_data:
-        suggestions = update_data["prompt_suggestions"]
-        if suggestions is not None:
-            update_data["prompt_suggestions"] = json.dumps(suggestions)
+    access_level = update_data.get("access_level", existing_chatbot.access_level)
+    password_hash = update_data.get("password_hash", existing_chatbot.password_hash)
+    if access_level == ChatbotAccessLevel.PASSWORD and not password_hash:
+        raise HTTPException(
+            status_code=400,
+            detail="Access level 'password' requires a password",
+        )
+
+    if update_data.get("prompt_suggestions") is not None:
+        update_data["prompt_suggestions"] = dump_prompt_suggestions(
+            update_data["prompt_suggestions"]
+        )
+    if update_data.get("opening_question") is not None:
+        update_data["opening_question"] = dump_opening_question(
+            update_data["opening_question"]
+        )
 
     updated_chatbot = chatbot_repo.update_chatbot(
-        chatbot_id=UUID(chatbot_id), chatbot_in=update_data
+        chatbot_id=chatbot_id, chatbot_in=update_data
     )
 
     return chatbot_service.build_detailed_response(updated_chatbot)
@@ -101,14 +77,14 @@ def update_chatbot(
 
 @router.post("/chatbots/{chatbot_id}/rotate-token")
 def rotate_chatbot_token(
-    chatbot_id: str,
+    chatbot_id: UUID,
     user: UserDep,
     chatbot_service: ChatbotServiceDep,
 ) -> DetailedChatbotResponse:
     """Generate a fresh API token for a chatbot, invalidating the previous one."""
     chatbot_repo = ChatbotRepository(chatbot_service.session)
 
-    existing_chatbot = chatbot_repo.get(UUID(chatbot_id))
+    existing_chatbot = chatbot_repo.get(chatbot_id)
     if not existing_chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
@@ -116,16 +92,15 @@ def rotate_chatbot_token(
 
     new_token = str(uuid.uuid4()).replace("-", "")
     updated_chatbot = chatbot_repo.update_chatbot(
-        chatbot_id=UUID(chatbot_id), chatbot_in={"token": new_token}
+        chatbot_id=chatbot_id, chatbot_in={"token": new_token}
     )
 
     return chatbot_service.build_detailed_response(updated_chatbot)
 
 
-@router.delete("/chatbots/{chatbot_id}")
+@router.delete("/chatbots/{chatbot_id}", status_code=204)
 def delete_chatbot(
-    chatbot_id: str,
-    session: SessionDep,
+    chatbot_id: UUID,
     user: UserDep,
     kb_service: KnowledgebaseServiceDep,
 ) -> dict[str, Any]:
