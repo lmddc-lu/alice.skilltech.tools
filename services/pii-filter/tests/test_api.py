@@ -70,7 +70,7 @@ def test_readyz_503_when_no_model(client: TestClient) -> None:
 
 def test_redact_503_when_no_model(client: TestClient) -> None:
     app.state.detector = None  # type: ignore[assignment]
-    r = client.post("/redact", json={"text": "hello"})
+    r = client.post("/redact", json={"text": "hello", "redact_types": None})
     assert r.status_code == 503
 
 
@@ -88,7 +88,7 @@ def test_redact_returns_redacted_text_and_entities(fake: FakeDetector) -> None:
     app.state.detector = fake
     client = TestClient(app)
 
-    r = client.post("/redact", json={"text": text})
+    r = client.post("/redact", json={"text": text, "redact_types": None})
     assert r.status_code == 200
     body = r.json()
     assert body["redacted_text"] == "Est-ce que [FIRST_NAME_1] est sympa?"
@@ -100,7 +100,9 @@ def test_redact_returns_redacted_text_and_entities(fake: FakeDetector) -> None:
 def test_redact_passes_min_score_to_detector(
     fake: FakeDetector, client: TestClient
 ) -> None:
-    client.post("/redact", json={"text": "anything", "min_score": 0.8})
+    client.post(
+        "/redact", json={"text": "anything", "min_score": 0.8, "redact_types": None}
+    )
     assert fake.calls == [("anything", 0.8)]
 
 
@@ -113,7 +115,9 @@ def test_redact_min_score_filters_low_confidence(fake: FakeDetector) -> None:
     app.state.detector = fake
     client = TestClient(app)
 
-    r = client.post("/redact", json={"text": text, "min_score": 0.5})
+    r = client.post(
+        "/redact", json={"text": text, "min_score": 0.5, "redact_types": None}
+    )
     body = r.json()
     assert len(body["entities"]) == 1
     assert body["entities"][0]["surface"] == "Marie"
@@ -122,13 +126,58 @@ def test_redact_min_score_filters_low_confidence(fake: FakeDetector) -> None:
 
 def test_redact_min_score_validation() -> None:
     client = TestClient(app)
-    r = client.post("/redact", json={"text": "x", "min_score": 1.5})
+    r = client.post(
+        "/redact", json={"text": "x", "min_score": 1.5, "redact_types": None}
+    )
     assert r.status_code == 422
 
 
 def test_redact_empty_text_returns_no_entities(client: TestClient) -> None:
-    r = client.post("/redact", json={"text": ""})
+    r = client.post("/redact", json={"text": "", "redact_types": None})
     assert r.status_code == 200
     body = r.json()
     assert body["entities"] == []
     assert body["redacted_text"] == ""
+
+
+def test_redact_types_leaves_other_types_in_text(fake: FakeDetector) -> None:
+    text = "Kevin LU28 0019 4006 4475 0000"
+    fake.entities_by_text[text] = [
+        Entity(type="PERSON", start=0, end=5, score=0.99, surface="Kevin"),
+        Entity(
+            type="IBAN_CODE",
+            start=6,
+            end=30,
+            score=1.0,
+            surface="LU28 0019 4006 4475 0000",
+        ),
+    ]
+    app.state.detector = fake
+    client = TestClient(app)
+
+    r = client.post("/redact", json={"text": text, "redact_types": ["IBAN_CODE"]})
+    body = r.json()
+    assert body["redacted_text"] == "Kevin [IBAN_CODE_1]"
+    assert body["mapping"] == {"[IBAN_CODE_1]": "LU28 0019 4006 4475 0000"}
+    # The name is still reported so the caller can ask the user about it.
+    assert [e["type"] for e in body["entities"]] == ["PERSON", "IBAN_CODE"]
+
+
+def test_redact_reports_only_the_kept_overlapping_entity(fake: FakeDetector) -> None:
+    text = "IBAN LU28 0019 4006 4475 0000"
+    fake.entities_by_text[text] = [
+        Entity(type="BANK_ACCOUNT_NUMBER", start=0, end=29, score=0.75, surface=text),
+        Entity(
+            type="IBAN_CODE",
+            start=5,
+            end=29,
+            score=1.0,
+            surface="LU28 0019 4006 4475 0000",
+        ),
+    ]
+    app.state.detector = fake
+    client = TestClient(app)
+
+    r = client.post("/redact", json={"text": text, "redact_types": None})
+    body = r.json()
+    assert [e["type"] for e in body["entities"]] == ["IBAN_CODE"]

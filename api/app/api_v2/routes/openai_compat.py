@@ -13,6 +13,7 @@ from starlette.responses import Response
 
 from app.api_v2.deps import SessionDep
 from app.core.rate_limit import limiter
+from app.models.enums import ChatEndpoint, PiiChoice
 from app.models.tables import Chatbot
 from app.repositories.chatbot import ChatbotRepository
 from app.services.citation_service import build_citations, fetch_and_encode_citations
@@ -85,6 +86,11 @@ async def chat_completions(
     messages: list[HayhooksMessage] = [
         {"role": m.role, "content": m.content} for m in body.messages
     ]
+    # No one to ask over the API: everything the filter detects is masked.
+    if chatbot.pii_filter_enabled:
+        messages = (
+            await redact_messages(messages, [PiiChoice.MASK for _ in messages])
+        ).messages
 
     if body.stream:
         return _streaming_response(chatbot, messages, source_doc_token, session)

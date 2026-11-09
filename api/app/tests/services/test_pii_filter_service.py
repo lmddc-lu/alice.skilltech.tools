@@ -8,8 +8,12 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
+from app.models.enums import PiiChoice
 from app.services import pii_filter_service
 from app.services.pii_filter_service import (
+    DetectedPii,
+    EntityScore,
+    RedactedText,
     StreamUnredactor,
     redact_messages,
     redact_text,
@@ -46,7 +50,7 @@ def _redact_handler(request: httpx.Request) -> httpx.Response:
 
 async def test_redacts_pii_and_returns_mapping(monkeypatch):
     _install_transport(monkeypatch, _redact_handler)
-    out, mapping = await redact_text("contact jean@lmddc.lu")
+    out, mapping = await redact_text("contact jean@lmddc.lu", PiiChoice.MASK)
     assert out == "contact [EMAIL_1]"
     assert mapping == {"[EMAIL_1]": "jean@lmddc.lu"}
 
@@ -56,7 +60,7 @@ async def test_blank_text_short_circuits(monkeypatch):
         raise AssertionError("PII service should not be called for blank text")
 
     _install_transport(monkeypatch, boom)
-    out, mapping = await redact_text("   ")
+    out, mapping = await redact_text("   ", PiiChoice.MASK)
     assert out == "   "
     assert mapping == {}
 
@@ -74,9 +78,15 @@ async def test_request_sends_text_to_redact_endpoint(monkeypatch):
         )
 
     _install_transport(monkeypatch, handler)
-    await redact_text("my name is Romain")
+    await redact_text("my name is Romain", PiiChoice.MASK)
     assert seen["path"] == "/redact"
-    assert seen["body"] == {"text": "my name is Romain"}
+    assert seen["body"] == {"text": "my name is Romain", "redact_types": None}
+
+    await redact_text("my name is Romain", PiiChoice.KEEP)
+    assert seen["body"] == {
+        "text": "my name is Romain",
+        "redact_types": ["CREDIT_CARD", "IBAN_CODE", "LU_NATIONAL_ID"],
+    }
 
 
 async def test_fails_closed_when_service_unreachable(monkeypatch):
@@ -85,7 +95,7 @@ async def test_fails_closed_when_service_unreachable(monkeypatch):
 
     _install_transport(monkeypatch, unreachable)
     with pytest.raises(HTTPException) as exc:
-        await redact_text("contact jean@lmddc.lu")
+        await redact_text("contact jean@lmddc.lu", PiiChoice.MASK)
     assert exc.value.status_code == 502
 
 
@@ -102,14 +112,40 @@ async def test_fails_closed_on_service_http_error(monkeypatch):
 # --- redact_messages --------------------------------------------------------
 
 
-async def test_redact_messages_only_touches_user_role(monkeypatch):
+def _redacted(text: str, mapping: dict[str, str]) -> RedactedText:
+    return RedactedText(text=text, mapping=mapping, entities=[], to_confirm=[])
+
+
+async def test_redact_messages_applies_each_message_choice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[str, PiiChoice]] = []
+
+    async def fake_redact(text: str, choice: PiiChoice) -> RedactedText:
+        seen.append((text, choice))
+        return _redacted(text, {})
+
+    monkeypatch.setattr(pii_filter_service, "redact_text_with_entities", fake_redact)
+    messages: list[HayhooksMessage] = [
+        {"role": "user", "content": "I am Kevin"},
+        {"role": "assistant", "content": "hi"},
+        {"role": "user", "content": "and Luca"},
+    ]
+    await redact_messages(messages, [PiiChoice.KEEP, PiiChoice.MASK, PiiChoice.MASK])
+    assert seen == [("I am Kevin", PiiChoice.KEEP), ("and Luca", PiiChoice.MASK)]
+
+
+async def test_redact_messages_only_touches_user_role(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _install_transport(monkeypatch, _redact_handler)
     messages = [
         {"role": "system", "content": "you are a helpful assistant jean@lmddc.lu"},
         {"role": "user", "content": "contact jean@lmddc.lu"},
         {"role": "assistant", "content": "sure, jean@lmddc.lu noted"},
     ]
-    out, mapping = await redact_messages(messages)
+    result = await redact_messages(messages, [PiiChoice.MASK] * len(messages))
+    out, mapping = result.messages, result.mapping
 
     assert out[1]["content"] == "contact [EMAIL_1]"
     assert out[0]["content"] == messages[0]["content"]
@@ -124,29 +160,30 @@ async def test_redact_messages_no_user_messages_is_noop(monkeypatch):
         raise AssertionError("PII service should not be called with no user messages")
 
     _install_transport(monkeypatch, boom)
-    messages = [{"role": "assistant", "content": "hi"}]
-    out, mapping = await redact_messages(messages)
-    assert out == messages
-    assert mapping == {}
+    messages: list[HayhooksMessage] = [{"role": "assistant", "content": "hi"}]
+    result = await redact_messages(messages, [PiiChoice.MASK])
+    assert result.messages == messages
+    assert result.mapping == {}
 
 
 async def test_redact_messages_renumbers_collisions_globally(monkeypatch):
     # Each message is redacted independently and both get a local [EMAIL_1];
     # the second must be renumbered to [EMAIL_2] in the conversation namespace.
-    async def fake_redact_text(text: str):
+    async def fake_redact(text: str, _choice: PiiChoice) -> RedactedText:
         if "jean" in text:
-            return "contact [EMAIL_1]", {"[EMAIL_1]": "jean@lmddc.lu"}
+            return _redacted("contact [EMAIL_1]", {"[EMAIL_1]": "jean@lmddc.lu"})
         if "marie" in text:
-            return "ping [EMAIL_1]", {"[EMAIL_1]": "marie@lmddc.lu"}
-        return text, {}
+            return _redacted("ping [EMAIL_1]", {"[EMAIL_1]": "marie@lmddc.lu"})
+        return _redacted(text, {})
 
-    monkeypatch.setattr(pii_filter_service, "redact_text", fake_redact_text)
-    messages = [
+    monkeypatch.setattr(pii_filter_service, "redact_text_with_entities", fake_redact)
+    messages: list[HayhooksMessage] = [
         {"role": "user", "content": "contact jean@lmddc.lu"},
         {"role": "assistant", "content": "ok"},
         {"role": "user", "content": "and marie@lmddc.lu"},
     ]
-    out, mapping = await redact_messages(messages)
+    result = await redact_messages(messages, [PiiChoice.MASK] * len(messages))
+    out, mapping = result.messages, result.mapping
     assert out[0]["content"] == "contact [EMAIL_1]"
     assert out[2]["content"] == "ping [EMAIL_2]"
     assert mapping == {
@@ -159,12 +196,13 @@ async def test_redact_messages_same_surface_shares_global_placeholder(monkeypatc
     async def fake_redact_text(_text: str):
         return "x [EMAIL_1]", {"[EMAIL_1]": "jean@lmddc.lu"}
 
-    monkeypatch.setattr(pii_filter_service, "redact_text", fake_redact_text)
-    messages = [
+    monkeypatch.setattr(pii_filter_service, "redact_text_with_entities", fake_redact)
+    messages: list[HayhooksMessage] = [
         {"role": "user", "content": "jean@lmddc.lu first"},
         {"role": "user", "content": "jean@lmddc.lu again"},
     ]
-    out, mapping = await redact_messages(messages)
+    result = await redact_messages(messages, [PiiChoice.MASK] * len(messages))
+    out, mapping = result.messages, result.mapping
     # Same surface in both messages -> same placeholder, single map entry.
     assert out[0]["content"] == "x [EMAIL_1]"
     assert out[1]["content"] == "x [EMAIL_1]"

@@ -1,5 +1,5 @@
 from pii_filter.detector import Entity
-from pii_filter.redaction import _drop_overlaps, redact_with_placeholders
+from pii_filter.redaction import drop_overlaps, redact_with_placeholders
 
 
 def _ent(type_: str, start: int, end: int, text: str, score: float = 0.99) -> Entity:
@@ -80,7 +80,7 @@ def test_overlapping_spans_keep_highest_score() -> None:
         _ent("FIRST_NAME", 0, 12, text, score=0.7),  # whole span, lower score
         _ent("FIRST_NAME", 0, 5, text, score=0.95),  # just first name, higher
     ]
-    kept = _drop_overlaps(overlapping)
+    kept = drop_overlaps(overlapping)
     assert len(kept) == 1
     assert kept[0]["score"] == 0.95
     assert kept[0]["end"] == 5

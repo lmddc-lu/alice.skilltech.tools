@@ -162,9 +162,19 @@ class ChatbotAccessRequest(BaseModel):
     password: str | None = None
 
 
+class ChatMessageIn(BaseModel):
+    # The persona is the only system prompt; the RAG pipeline ignores client
+    # system messages, so they are refused rather than dropped.
+    role: Literal["user", "assistant"]
+    content: str
+    # Set on a user message once the user answered the PII confirmation, and
+    # re-sent with it on every later turn so the choice keeps applying.
+    pii_choice: PiiChoice | None = None
+
+
 class ChatRequest(BaseModel):
     password: str | None = None
-    messages: list[dict[str, str]]
+    messages: list[ChatMessageIn]
     # Opt-in for the owner/admin retrieved-chunks debug view. Only the editor's
     # preview window sets this; honored only when the caller is owner/admin.
     debug: bool = False

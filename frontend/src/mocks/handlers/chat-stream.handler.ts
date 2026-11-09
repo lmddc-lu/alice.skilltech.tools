@@ -8,12 +8,16 @@ const api = environment.apiBaseUrl;
 interface ChatMessage {
   role: string;
   content: string;
+  pii_choice: 'mask' | 'keep' | null;
 }
 
 interface ChatStreamRequest {
   messages: ChatMessage[];
   password?: string;
 }
+
+// Emails and long numbers stand in for what the real filter detects.
+const PII_LIKE = /\S+@\S+|\b\d{4,}\b/g;
 
 function sseFrame(payload: unknown): string {
   return `data: ${JSON.stringify(payload)}\n\n`;
@@ -25,7 +29,23 @@ export const chatStreamHandler = http.post(
     const body = (await request.json()) as ChatStreamRequest;
     const chatbot = mockStore.getChatbot(params['id'] as string);
     const citeSources = chatbot?.cite_sources ?? false;
-    const lastMessage = body.messages[body.messages.length - 1]?.content ?? '';
+    const last = body.messages[body.messages.length - 1];
+    const lastMessage = last?.content ?? '';
+
+    // Mirror the backend: with the PII filter on, a message that looks like
+    // it carries personal data is refused until the user picked mask or keep.
+    const piiLike = lastMessage.match(PII_LIKE) ?? [];
+    if (chatbot?.pii_filter_enabled && piiLike.length > 0 && !last?.pii_choice) {
+      return HttpResponse.json(
+        {
+          detail: {
+            code: 'pii_confirmation_required',
+            detected: piiLike.map((surface) => ({ type: 'PII', surface })),
+          },
+        },
+        { status: 409 }
+      );
+    }
     const reply = pickReplyFromFixture(lastMessage, citeSources);
 
     const encoder = new TextEncoder();
@@ -42,12 +62,12 @@ export const chatStreamHandler = http.post(
         };
         signal.addEventListener('abort', abort);
 
-        // Mirror the backend: when the PII filter is on and the message looks
-        // like it carries personal data, signal that redaction happened so the
-        // chat UI shows its warning.
-        const looksLikePii = /@|\b\d{4,}\b/.test(lastMessage);
-        if (chatbot?.pii_filter_enabled && looksLikePii) {
-          controller.enqueue(encoder.encode(sseFrame({ pii_filtered: true })));
+        // A masked message: send it back as the AI received it, so the
+        // bubble shows its placeholders.
+        if (chatbot?.pii_filter_enabled && piiLike.length > 0 && last?.pii_choice === 'mask') {
+          let n = 0;
+          const sentContent = lastMessage.replace(PII_LIKE, () => `[PII_${++n}]`);
+          controller.enqueue(encoder.encode(sseFrame({ sent_content: sentContent })));
         }
 
         const tick = () => {

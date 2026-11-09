@@ -417,6 +417,7 @@ export class ChatInterfaceComponent {
             id: msg.id,
             role: msg.role,
             content: msg.content,
+            sentContent: msg.sentContent,
             timestamp: msg.timestamp,
             citations: msg.citations,
           })
@@ -483,88 +484,18 @@ export class ChatInterfaceComponent {
   // from the thinking phase (model generating, empty deltas streaming).
   streamStarted = signal<boolean>(false);
   isInputFocused = signal<boolean>(false);
-  // True once the PII filter has actually stripped personal data from a message
-  // in this conversation; drives the "don't share personal info" warning.
+  // True once the PII filter masked personal data in a message the user was
+  // not asked about (IBANs, card numbers, matricules); drives the "don't
+  // share personal info" warning. A message the user chose to mask shows its
+  // placeholders in the bubble instead.
   piiFiltered = signal<boolean>(false);
   piiWarningDismissed = signal<boolean>(false);
-
-  private currentAssistantMessageId: string | null = null;
-
-  // Mermaid ships a 3.6MB bundle, so it is dynamically imported and attached to
-  // the global scope only once a finalized message actually contains a diagram
-  // (ngx-markdown's renderMermaid reads a global `mermaid`).
-  mermaidLoaded = signal<boolean>(false);
-  private mermaidLoading = false;
-
-  private async ensureMermaid(): Promise<void> {
-    if (this.mermaidLoaded() || this.mermaidLoading) return;
-    this.mermaidLoading = true;
-    const mermaid = (await import('mermaid')).default;
-    (globalThis as { mermaid?: unknown }).mermaid = mermaid;
-    this.mermaidLoaded.set(true);
-  }
-
-  // A message is still streaming while it is the last one and a response is
-  // being generated. Mermaid must not run on a partial diagram (it throws), so
-  // rendering is gated until the message is finalized.
-  isMessageStreaming(message: ChatMessage): boolean {
-    const msgs = this.messages();
-    return (
-      this.isLoading() &&
-      message.role === 'assistant' &&
-      msgs.length > 0 &&
-      msgs[msgs.length - 1].id === message.id
-    );
-  }
-
-  renderMermaidFor(message: ChatMessage): boolean {
-    return this.mermaidLoaded() && !this.isMessageStreaming(message);
-  }
-
-  // Click-to-zoom on a rendered diagram. A clone of the SVG is shown in a
-  // full-screen overlay, so the diagram stays in the message and the chat
-  // layout never reflows. Clicking the overlay (or Escape) restores the
-  // normal size.
-  diagramZoomed = signal<boolean>(false);
-  @ViewChild('diagramZoomContent')
-  private diagramZoomContent?: ElementRef<HTMLElement>;
-
-  onMessageTextClick(event: MouseEvent): void {
-    const diagram = (event.target as Element).closest('.mermaid');
-    const svg = diagram?.querySelector('svg');
-    if (!svg) return;
-    this.diagramZoomed.set(true);
-    // The overlay host only exists once the @if block is rendered.
-    this.cdr.detectChanges();
-    const host = this.diagramZoomContent?.nativeElement;
-    if (!host) {
-      throw new Error('Diagram zoom overlay was not rendered');
-    }
-    host.replaceChildren(svg.cloneNode(true));
-  }
-
-  closeDiagramZoom(): void {
-    this.diagramZoomed.set(false);
-  }
-
-  // Message ids whose retrieved-chunks debug panel is expanded.
-  private expandedDebug = signal<Set<string>>(new Set());
-
-  isDebugChunksOpen(messageId: string): boolean {
-    return this.expandedDebug().has(messageId);
-  }
-
-  toggleDebugChunks(messageId: string): void {
-    this.expandedDebug.update((open) => {
-      const next = new Set(open);
-      if (next.has(messageId)) {
-        next.delete(messageId);
-      } else {
-        next.add(messageId);
-      }
-      return next;
-    });
-  }
+  // A message the API held back because it contains personal data, waiting
+  // in its bubble for the user to mask it, send it as is, or edit it. Nothing
+  // else can be sent meanwhile.
+  hasHeldMessage = computed(() =>
+    this.messages().some((m) => m.role === 'user' && !!m.piiDetected?.length && !m.piiChoice)
+  );
 
   hasStreamingMessage = computed(() => {
     const msgs = this.messages();
@@ -704,7 +635,7 @@ export class ChatInterfaceComponent {
 
   sendMessage(): void {
     const input = this.userInput().trim();
-    if (!input || this.isLoading()) return;
+    if (!input || this.isLoading() || this.hasHeldMessage()) return;
 
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -712,9 +643,48 @@ export class ChatInterfaceComponent {
       content: input,
       timestamp: new Date(),
     };
-
     this.messages.update((msgs) => [...msgs, userMessage]);
     this.userInput.set('');
+    this.submit(userMessage);
+    // the Send button (or a suggestion chip) that had focus is gone now
+    this.composer()?.nativeElement.focus();
+  }
+
+  // Stops the answer being generated; the text received so far stays.
+  stopAnswer(): void {
+    this.activeRequest?.abort();
+  }
+
+  // Answer from the bubble of a held-back message: send it again with the choice.
+  sendWithPiiChoice(messageId: string, choice: PiiChoice): void {
+    const held = this.messages().find((m) => m.id === messageId);
+    if (!held || this.isLoading()) return;
+    const userMessage: ChatMessage = { ...held, piiChoice: choice };
+    this.messages.update((msgs) => msgs.map((m) => (m.id === messageId ? userMessage : m)));
+    this.submit(userMessage);
+  }
+
+  // Asks again for the failed answer `assistantId`: it is removed, partial
+  // text included, and the user message before it is sent again.
+  retryAnswer(assistantId: string): void {
+    if (assistantId !== this.retryMessageId()) return;
+    const msgs = this.messages();
+    const userMessage = msgs.at(-2);
+    if (userMessage?.role !== 'user') return;
+    this.messages.set(msgs.slice(0, -1));
+    this.submit(userMessage);
+  }
+
+  // The user wants to rewrite a held-back message: it goes back to the input.
+  editHeldMessage(messageId: string): void {
+    const held = this.messages().find((m) => m.id === messageId);
+    if (!held) return;
+    this.messages.update((msgs) => msgs.filter((m) => m.id !== messageId));
+    this.userInput.set(held.content);
+  }
+
+  // Sends the conversation ending with `userMessage`, already in the list.
+  private submit(userMessage: ChatMessage): void {
     this.isLoading.set(true);
     this.streamStarted.set(false);
     this.scrollToBottom();
@@ -751,7 +721,23 @@ export class ChatInterfaceComponent {
       });
 
       if (response.status === 429) {
-        this.failAssistantMessage('chat.errorRateLimited');
+        this.failAssistantMessage(assistantId, 'chat.errorRateLimited');
+        return;
+      }
+      if (await isNoContentRefusal(response)) {
+        this.failAssistantMessage(assistantId, 'chat.errorNoContent');
+        return;
+      }
+
+      const detected = await readPiiConfirmation(response);
+      if (detected) {
+        // not sent: the bubble asks the user what to do with the detected words
+        this.isLoading.set(false);
+        this.messages.update((msgs) =>
+          msgs.map((m) => (m.id === userMessage.id ? { ...m, piiDetected: detected } : m))
+        );
+        this.cdr.detectChanges();
+        requestAnimationFrame(() => this.messageList()?.focusPiiPrompt());
         return;
       }
 

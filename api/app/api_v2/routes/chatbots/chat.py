@@ -3,7 +3,6 @@
 import json
 import logging
 from collections.abc import AsyncIterator
-from typing import cast
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, Request
@@ -11,15 +10,28 @@ from fastapi.responses import StreamingResponse
 
 from app.api_v2.deps import OptionalUserDep, SessionDep
 from app.core.rate_limit import limiter
-from app.models.enums import KnowledgeBaseStatus
+from app.models.enums import ChatEndpoint, PiiChoice
 from app.repositories.chatbot import ChatbotRepository
 from app.repositories.knowledge_base import KnowledgeBaseRepository
 from app.repositories.user import UserRepository
 from app.services.access_service import AccessService
 from app.services.citation_service import fetch_chat_trailer_events
-from app.services.index_manifest import enforce_index_freshness
-from app.services.pii_filter_service import StreamUnredactor
-from app.services.rag_service import HayhooksMessage, chat_with_knowledgebase_stream
+from app.services.persona_service import get_persona_for_chatbot
+from app.services.pii_filter_service import (
+    StreamUnredactor,
+    pii_confirmation_http_error,
+    redact_messages,
+)
+from app.services.rag_service import (
+    HayhooksMessage,
+    kb_stream_target,
+    stream_kb_answer,
+)
+from app.services.sse_format import (
+    content_event,
+    openai_sse_content,
+    rewrite_openai_sse_chunk,
+)
 from app.services.stream_guard import SSE_HEADERS, stream_with_error_reporting
 
 from .router import router
@@ -66,31 +78,41 @@ async def chat_with_chatbot_stream(
         and (chatbot.owner_id == user.id or UserRepository(session).is_admin(user))
     )
 
-    kb = kb_repo.get(chatbot.knowledge_base_id)
-    if not kb:
-        raise HTTPException(
-            status_code=404, detail="Knowledge base not found for this chatbot"
+    kb = ensure_chatbot_ready(session, chatbot)
+
+    messages: list[HayhooksMessage] = [
+        {"role": m.role, "content": m.content} for m in req.messages
+    ]
+
+    # With the PII filter on, the messages are redacted before anything is
+    # streamed, so a new message with personal data can be refused with a 409
+    # asking the user to mask or keep it. Placeholders in the LLM's answer are
+    # then swapped back to the user's original text.
+    pii_enabled = bool(getattr(chatbot, "pii_filter_enabled", False))
+    pii_map: dict[str, str] = {}
+    # The new message as the LLM receives it, when the filter changed it.
+    sent_content: str | None = None
+    if pii_enabled:
+        redacted = await redact_messages(
+            messages, [m.pii_choice or PiiChoice.MASK for m in req.messages]
         )
-
-    if kb.status != KnowledgeBaseStatus.READY:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Chatbot is not ready for chat. Status: {kb.status}",
-        )
-
-    # Detect index drift (embedding/sparse config changed since this KB was built).
-    enforce_index_freshness(kb)
-
-    for msg in req.messages:
-        if not isinstance(msg, dict) or "role" not in msg or "content" not in msg:
-            raise HTTPException(
-                status_code=400,
-                detail="Each message must have 'role' and 'content' fields",
-            )
-        if msg["role"] not in ["user", "assistant", "system"]:
-            raise HTTPException(
-                status_code=400,
-                detail="Message role must be 'user', 'assistant', or 'system'",
+        # Only the new message is asked about: earlier ones carry their answer.
+        new_message_to_confirm = redacted.to_confirm[-1] if req.messages else []
+        if (
+            req.messages
+            and req.messages[-1].pii_choice is None
+            and new_message_to_confirm
+        ):
+            raise pii_confirmation_http_error(new_message_to_confirm)
+        messages, pii_map = redacted.messages, redacted.mapping
+        if req.messages and messages[-1]["content"] != req.messages[-1].content:
+            sent_content = messages[-1]["content"]
+        if pii_map:
+            # Log placeholder keys only
+            logger.info(
+                "PII filter: redacted %d placeholder(s), sent %s to the LLM",
+                len(pii_map),
+                sorted(pii_map),
             )
 
     chatbot_repo.increment_chat_request_count(chatbot.id)
@@ -98,17 +120,13 @@ async def chat_with_chatbot_stream(
     try:
         source_doc_token = f"alice-{uuid4()}"
 
-        # When the PII filter is on, the redaction map is populated by the
-        # stream generator before its first chunk; we then swap placeholders in
-        # the LLM's response back to the user's original text.
-        pii_enabled = bool(getattr(chatbot, "pii_filter_enabled", False))
-        pii_map: dict[str, str] = {}
-
         async def stream_response() -> AsyncIterator[bytes]:
             collected_text: list[str] = []
-            # Emitted once, the first time we observe that real PII was redacted
-            # from this exchange, so the client can warn the user.
-            pii_notice_sent = False
+            # Sent first, so the user's bubble shows what the AI received.
+            if sent_content is not None:
+                yield (
+                    "data: " + json.dumps({"sent_content": sent_content}) + "\n"
+                ).encode()
             unredactor = StreamUnredactor(pii_map)
             stream_generator = chat_with_knowledgebase_stream(
                 # roles/keys validated in the loop above, safe to narrow
@@ -124,30 +142,9 @@ async def chat_with_chatbot_stream(
                     continue
                 text = chunk.decode("utf-8") if isinstance(chunk, bytes) else chunk
 
-                # The redaction map is filled before the first chunk; a non-empty
-                # map means actual personal data was stripped from the user's
-                # message. Tell the client once so it can surface a warning.
-                if pii_enabled and pii_map and not pii_notice_sent:
-                    pii_notice_sent = True
-                    yield b'data: {"pii_filtered": true}\n'
-
                 if not pii_enabled:
                     # Fast path: collect content tokens for citations, pass through.
-                    for line in text.strip().split("\n"):
-                        line = line.strip()
-                        if not line.startswith("data:"):
-                            continue
-                        payload = line[len("data:") :].strip()
-                        if payload == "[DONE]":
-                            continue
-                        try:
-                            parsed = json.loads(payload)
-                            delta = parsed.get("choices", [{}])[0].get("delta", {})
-                            content = delta.get("content", "")
-                            if content:
-                                collected_text.append(content)
-                        except (json.JSONDecodeError, IndexError):
-                            pass
+                    collected_text.append(openai_sse_content(text))
                     yield chunk
                     continue
 

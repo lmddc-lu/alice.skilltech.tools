@@ -9,6 +9,14 @@ class RedactRequest(BaseModel):
         le=1.0,
         description="Drop entities below this confidence score",
     )
+    redact_types: list[str] | None = Field(
+        ...,
+        description=(
+            "Entity types to replace with placeholders; null replaces every "
+            "detected type. Detected entities of other types are returned in "
+            "`entities` but left in the text."
+        ),
+    )
 
 
 class Entity(BaseModel):
@@ -29,7 +37,13 @@ class RedactResponse(BaseModel):
             "the entity spans directly rather than this string."
         ),
     )
-    entities: list[Entity]
+    entities: list[Entity] = Field(
+        ...,
+        description=(
+            "Detected entities after overlap resolution (one per span of text), "
+            "whether or not their type was redacted"
+        ),
+    )
     mapping: dict[str, str] = Field(
         default_factory=dict,
         description=(

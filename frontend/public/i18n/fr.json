@@ -485,6 +485,14 @@
         "errorProcessing": "Désolé, une erreur s'est produite. Veuillez réessayer.",
         "errorRateLimited": "Trop de requêtes. Veuillez patienter un instant avant de réessayer.",
         "piiFilterWarning": "Des données personnelles ont été détectées et supprimées de votre message avant son envoi à l'IA. Par précaution, évitez de partager des informations personnelles dans cette conversation.",
+        "piiConfirm": {
+            "title": "Informations personnelles détectées",
+            "message": "Les passages surlignés semblent être des informations personnelles. Vous pouvez les masquer avant l'envoi à l'IA.",
+            "edit": "Modifier",
+            "keep": "Envoyer tel quel",
+            "mask": "Masquer et envoyer",
+            "maskedWord": "Masqué pour l'IA"
+        },
         "dismiss": "Fermer",
         "retrievedChunks": "Extraits récupérés (débogage)",
         "copyResponse": "Copier la réponse",

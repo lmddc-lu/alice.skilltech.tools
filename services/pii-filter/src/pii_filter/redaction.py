@@ -22,8 +22,6 @@ def redact_with_placeholders(
     if not entities:
         return text, {}
 
-    spans = _drop_overlaps(entities)
-
     counters: dict[str, dict[str, int]] = defaultdict(dict)
     mapping: dict[str, str] = {}
     for span in sorted(entities, key=lambda e: e["start"]):
@@ -42,7 +40,7 @@ def redact_with_placeholders(
     return out, mapping
 
 
-def _drop_overlaps(entities: list[Entity]) -> list[Entity]:
+def drop_overlaps(entities: list[Entity]) -> list[Entity]:
     """Keep highest-scoring span when two entities overlap."""
     ordered = sorted(entities, key=lambda e: (e["start"], -e["score"]))
     kept: list[Entity] = []

@@ -8119,7 +8119,19 @@ CHAT PAGE
           max-width: 80%;
           font-size: .95rem;
         }
-        
+
+        // Held back by the PII filter until the user chooses: grayed with a
+        // dashed border, so it reads as not sent yet.
+        .message-text.pii-pending {
+          background-color: var(--gray-100);
+          color: var(--gray-600);
+          border: 2px dashed var(--gray-400);
+
+          p {
+            color: inherit;
+          }
+        }
+
         .message-footer {
           justify-content: flex-end;
         }

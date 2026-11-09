@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 
 from pii_filter.detector import DetectorProtocol, PiiDetector
-from pii_filter.redaction import redact_with_placeholders
+from pii_filter.redaction import drop_overlaps, redact_with_placeholders
 from pii_filter.schemas import (
     Entity,
     HealthResponse,
@@ -17,24 +17,13 @@ from pii_filter.schemas import (
 logger = logging.getLogger(__name__)
 
 MODEL_NAME = os.environ["PII_MODEL_NAME"]
-# -1 = CPU. For GPU, pass "0" (cuda:0) etc. Strings like "cuda" / "mps" also work.
-DEVICE_ENV = os.getenv("PII_DEVICE", "-1")
-STRIDE = int(os.getenv("PII_STRIDE", "64"))
-
-
-def _parse_device(raw: str) -> int | str:
-    try:
-        return int(raw)
-    except ValueError:
-        return raw
+# Torch device for the GLiNER model: "cpu", "cuda", "cuda:1"...
+DEVICE = os.getenv("PII_DEVICE", "cpu")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    device = _parse_device(DEVICE_ENV)
-    app.state.detector = PiiDetector(
-        model_name=MODEL_NAME, device=device, stride=STRIDE
-    )
+    app.state.detector = PiiDetector(model_name=MODEL_NAME, device=DEVICE)
     yield
 
 
@@ -69,10 +58,15 @@ def readyz() -> HealthResponse:
 @app.post("/redact", response_model=RedactResponse, tags=["pii"])
 def redact(req: RedactRequest) -> RedactResponse:
     detector = _detector(app)
-    raw_entities = detector.detect(req.text, min_score=req.min_score)
-    redacted_text, mapping = redact_with_placeholders(req.text, raw_entities)
+    detected = drop_overlaps(detector.detect(req.text, min_score=req.min_score))
+    to_redact = (
+        detected
+        if req.redact_types is None
+        else [e for e in detected if e["type"] in req.redact_types]
+    )
+    redacted_text, mapping = redact_with_placeholders(req.text, to_redact)
     return RedactResponse(
         redacted_text=redacted_text,
-        entities=[Entity(**e) for e in raw_entities],
+        entities=[Entity(**e) for e in detected],
         mapping=mapping,
     )

@@ -157,9 +157,8 @@ services:
     ports:
       - "1418:8000"
     environment:
-      - PII_MODEL_NAME=${PII_MODEL_NAME:-tabularisai/eu-pii-safeguard}
-      - PII_DEVICE=${PII_DEVICE:--1}
-      - PII_STRIDE=${PII_STRIDE:-64}
+      - PII_MODEL_NAME=${PII_MODEL_NAME:-urchade/gliner_multi_pii-v1}
+      - PII_DEVICE=${PII_DEVICE:-cpu}
       - HF_HOME=/models
     volumes:
       - pii_model_cache:/models

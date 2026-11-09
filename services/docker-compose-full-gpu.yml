@@ -193,8 +193,7 @@ services:
       - "1418:8000"
     environment:
       - PII_MODEL_NAME=${PII_MODEL_NAME}
-      - PII_DEVICE=${PII_DEVICE:-0}
-      - PII_STRIDE=${PII_STRIDE:-64}
+      - PII_DEVICE=${PII_DEVICE:-cuda}
       - HF_HOME=/models
     volumes:
       - pii_model_cache:/models

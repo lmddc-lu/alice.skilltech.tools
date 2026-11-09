@@ -485,6 +485,14 @@
         "errorProcessing": "Pardon, et ass e Feeler opgetrueden. Probéiert w.e.g. nach emol.",
         "errorRateLimited": "Ze vill Ufroen. Waart e Moment a probéiert nach emol.",
         "piiFilterWarning": "Perséinlech Donnéeë goufen erkannt an aus Ärer Noriicht ewechgeholl, ier se bei d'KI komm ass. Als Virsiichtsmoossnam deelt w.e.g. keng perséinlech Informatiounen an dësem Chat.",
+        "piiConfirm": {
+            "title": "Perséinlech Informatiounen erkannt",
+            "message": "Déi markéiert Passagen gesinn aus wéi perséinlech Informatiounen. Dir kënnt se maskéieren, ier d'Noriicht un d'KI geschéckt gëtt.",
+            "edit": "Änneren",
+            "keep": "Esou schécken",
+            "mask": "Maskéieren a schécken",
+            "maskedWord": "Fir d'KI maskéiert"
+        },
         "dismiss": "Zoumaachen",
         "retrievedChunks": "Erofgeluede Stécker (Debug)",
         "copyResponse": "Äntwert kopéieren",
