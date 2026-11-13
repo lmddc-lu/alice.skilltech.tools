@@ -153,8 +153,12 @@ Rules:
 {% if cite_sources %}- Only the numbered <source> entries are citable. Cite them using [1], [2], etc. corresponding to the source id. Place citations inline at the end of the relevant sentence or claim. When multiple sources support the same sentence, write each id in its own brackets back-to-back, e.g. [1][3]: never combine them as [1,3] or [1-3]. Never use any citation label other than a source number (no "[Persona]", "[Rules]", etc.). Do not add a bibliography or source list at the end of your response.
 {% endif %}- If the source material appears unreadable or low quality, mention it and answer as best you can."""
 
+# Jinja2, rendered with documents, query and knowledge_only_file_ids. Sources
+# from knowledge-only files get no id and no file name, so the LLM can use
+# them but never cite or name them. The other sources keep their position as
+# id, which is how the API maps [N] back to the stored session sources.
 RAG_USER_TEMPLATE = """<context>
-{% if documents %}{% for doc in documents %}<source id="{{ loop.index }}" file="{{ doc.meta.get('file_name', doc.meta.get('source', 'unknown')) }}"{% if doc.meta.get('headings') %} section="{{ doc.meta.get('headings', []) | join(' > ') }}"{% endif %}>
+{% if documents %}{% for doc in documents %}<source{% if doc.meta.get('file_id') not in knowledge_only_file_ids %} id="{{ loop.index }}" file="{{ doc.meta.get('file_name', doc.meta.get('source', 'unknown')) }}"{% endif %}{% if doc.meta.get('headings') %} section="{{ doc.meta.get('headings', []) | join(' > ') }}"{% endif %}>
 {{ doc.content }}
 </source>
 {% endfor %}{% else %}No context available.{% endif %}</context>

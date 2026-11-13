@@ -216,4 +216,11 @@ async def _non_streaming_response(
     }
     if citations:
         result["citations"] = citations
+    if include_retrieved_chunks:
+        # API token holders are end users: knowledge-only chunks stay hidden
+        result["retrieved_chunks"] = [
+            chunk
+            for chunk in build_debug_chunks(sources)
+            if not chunk["knowledge_only"]
+        ]
     return result

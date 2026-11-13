@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from app.models.enums import FileStatus
 from app.models.tables import UploadedFile
@@ -32,6 +32,13 @@ class UploadedFileRepository(BaseRepository[UploadedFile]):
             .limit(limit)
         )
         return list(self.session.exec(statement))
+
+    def total_size(self, datasource_id: UUID) -> int:
+        """Sum of file_size over every file of the datasource, whatever its status."""
+        statement = select(func.coalesce(func.sum(UploadedFile.file_size), 0)).where(
+            UploadedFile.datasource_id == datasource_id
+        )
+        return int(self.session.exec(statement).one())
 
     def get_uploaded_and_processed(self, datasource_id: UUID) -> list[UploadedFile]:
         statement = (

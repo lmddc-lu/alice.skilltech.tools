@@ -1,0 +1,1066 @@
+// On the dashboard "My library" tab the panel grows with its rows. In the
+// picker (:host(.picker)) the library fills the dialog body and only the list
+// scrolls.
+:host {
+  display: block;
+}
+
+.library-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  padding-bottom: 3rem;
+}
+
+// Paginated: the page stretches down to the screen bottom (the dashboard
+// stretches the levels above it), so the pagination at the end of the panel
+// sits at the bottom of the screen even on a short page.
+.library-layout:has(app-pagination) {
+  flex: 1;
+  align-items: stretch;
+  padding-bottom: 0;
+}
+
+// ------------------------------------------------------------------
+// Source-type rail
+// ------------------------------------------------------------------
+
+.library-rail {
+  width: 230px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+// .rail-item and .rail-count are global (styles.scss): the Sessions tab
+// uses the same rail.
+
+.rail-pending {
+  flex-shrink: 0;
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  padding: 4px;
+  box-sizing: content-box;
+  border-radius: 999px;
+  background: var(--primary-color);
+  background-clip: content-box;
+  cursor: help;
+
+  + .rail-count {
+    margin-left: 0;
+  }
+}
+
+.rail-divider {
+  border-top: 1px solid var(--gray-200);
+  margin: 12px 0 8px;
+}
+
+.rail-summary {
+  font-size: 0.75rem;
+  color: var(--gray-400);
+  padding: 0 12px;
+}
+
+// ------------------------------------------------------------------
+// Selected type panel
+// ------------------------------------------------------------------
+
+.library-panel {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  &.dragging {
+    outline: 1.5px dashed var(--primary-color);
+    outline-offset: 4px;
+    border-radius: var(--border-radius);
+  }
+}
+
+.library-controls {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+
+  .btn {
+    padding: 0.375rem 0.875rem;
+    font-size: 0.8125rem;
+    min-height: 2.125rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--gray-900);
+  }
+}
+
+.library-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.library-search {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--border-radius);
+  background: var(--white);
+
+  &:focus-within {
+    border-color: var(--primary-color);
+  }
+
+  // the icon draws in black as an <img>, so dim it to a placeholder gray
+  img {
+    opacity: 0.45;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 0.85rem;
+    color: var(--gray-900);
+    background: transparent;
+  }
+}
+
+.selection-count {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--gray-500);
+}
+
+.library-drop-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border: 1.5px dashed var(--gray-300);
+  border-radius: var(--border-radius);
+  font-size: 0.8rem;
+  color: var(--gray-500);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: var(--primary-color);
+    background: var(--gray-50);
+  }
+}
+
+.library-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gray-500);
+  font-size: 0.85rem;
+}
+
+.library-alert {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.library-alert-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--error-color);
+
+  .failure-name {
+    font-weight: 600;
+  }
+
+  .alert-message {
+    flex: 1;
+  }
+}
+
+.library-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--border-radius);
+  background: var(--primary-light);
+  border: 1px solid var(--primary-color);
+  font-size: 0.85rem;
+  color: var(--gray-700);
+
+  app-linked-chatbots {
+    flex: 1;
+  }
+}
+
+// close button of a notice or an alert
+.notice-close {
+  display: inline-flex;
+  padding: 4px;
+  border: none;
+  background: none;
+  color: var(--gray-500);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--gray-900);
+  }
+}
+
+.library-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px;
+  color: var(--gray-500);
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.empty-inline {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--gray-400);
+}
+
+// ------------------------------------------------------------------
+// "Used by" filter
+// ------------------------------------------------------------------
+
+.filter-anchor {
+  position: relative;
+}
+
+.library-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--border-radius);
+  background: var(--white);
+  font-family: inherit;
+  font-size: 0.8rem;
+  color: var(--gray-700);
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    border-color: var(--gray-400);
+  }
+
+  &.active {
+    border-color: var(--primary-color);
+    background: var(--primary-light);
+  }
+
+  .filter-label {
+    color: var(--gray-500);
+  }
+
+  .filter-value {
+    font-weight: 600;
+    color: var(--gray-900);
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// Opens leftwards from the button's right edge: the button ends the toolbar,
+// so a left-aligned menu ran past the panel's edge and was clipped.
+.filter-menu {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  z-index: 5;
+  width: 260px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  // same size as the "Used by" button
+  font-size: 0.8rem;
+  color: var(--gray-900);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gray-50);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--primary-light);
+  }
+
+  // the option the arrow keys are on: focus stays on the "Used by" combobox
+  &[role='option'][data-active='true'] {
+    outline: 2px solid var(--gray-700);
+    outline-offset: -2px;
+  }
+
+  // drawn only: the option holds the selection
+  input[inert] {
+    flex-shrink: 0;
+  }
+
+  .option-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .option-count {
+    font-size: 0.75rem;
+    color: var(--gray-500);
+  }
+}
+
+.add-anchor {
+  position: relative;
+}
+
+// Opens below the "Add source" button, from its right edge like the filter menu.
+.add-menu {
+  top: calc(100% + 6px);
+  width: 220px;
+}
+
+.add-option {
+  user-select: none;
+
+  &:focus-visible {
+    background: var(--gray-50);
+  }
+
+  &[aria-disabled='true'],
+  &[aria-disabled='true']:hover {
+    opacity: 0.45;
+    background: none;
+    cursor: not-allowed;
+  }
+
+  svg,
+  img {
+    flex-shrink: 0;
+    color: var(--gray-500);
+  }
+}
+
+.filter-menu-divider {
+  height: 1px;
+  background: var(--gray-200);
+  margin: 4px 6px;
+}
+
+// Summary of the active filter, with its shortcuts.
+.filter-active {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.8rem;
+  color: var(--gray-600);
+
+  .filter-sep {
+    color: var(--gray-400);
+  }
+}
+
+.text-link {
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #b7791f;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &.muted {
+    color: var(--gray-500);
+  }
+}
+
+// ------------------------------------------------------------------
+// Rows
+// ------------------------------------------------------------------
+
+.library-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.picker-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  // the panel of a tab that is not selected
+  &[inert] {
+    display: none;
+  }
+}
+
+.drop-overlay {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 12px;
+  border-radius: var(--border-radius);
+  background: var(--primary-light);
+  color: var(--gray-900);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
+.picker-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.picker-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -1px;
+  padding: 8px 12px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--gray-600);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+
+  &:hover:not([aria-disabled='true']) {
+    color: var(--gray-900);
+  }
+
+  &[aria-selected='true'] {
+    color: var(--gray-900);
+    font-weight: 600;
+    border-bottom-color: #232323;
+  }
+
+  &[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .tab-count {
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--gray-100);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--gray-700);
+  }
+}
+
+.library-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  background: var(--white);
+
+  &.added {
+    background: var(--white);
+    border-color: #232323;
+  }
+
+  // linked and deselected: saving unlinks it
+  &.removed {
+    background: #fef2f2;
+    border-color: #fca5a5;
+
+    .row-name {
+      color: var(--gray-500);
+      text-decoration: line-through;
+    }
+  }
+}
+
+:host(.picker) .library-row {
+  position: relative;
+  margin-left: 32px;
+
+  > label.row-main > input[type='checkbox'] {
+    position: absolute;
+    left: -32px;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  > input[type='checkbox'] {
+    flex-shrink: 0;
+  }
+}
+
+:host(.picker) label.row-main,
+.course-row {
+  cursor: pointer;
+}
+
+.library-row.expandable {
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--gray-300);
+  }
+}
+
+.row-expand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius);
+  background: none;
+  color: var(--gray-500);
+  cursor: pointer;
+
+  .library-row:hover & {
+    color: #232323;
+  }
+
+  .chevron {
+    transition: transform 0.15s;
+  }
+
+  &[aria-expanded='false'] .chevron {
+    transform: rotate(-90deg);
+  }
+}
+
+.row-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 34px;
+  min-height: 34px;
+  border-radius: var(--border-radius);
+  flex-shrink: 0;
+  background: var(--gray-100);
+  color: var(--gray-700);
+
+  &.text-entry {
+    background: var(--primary-light);
+    color: #b7791f;
+  }
+
+  &.moodle {
+    background: #fff3e8;
+  }
+
+  &.url {
+    background: #eef4ff;
+  }
+}
+
+.row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.row-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.row-name {
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--gray-900);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-rename {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.row-rename-input {
+  min-width: 0;
+  flex: 1;
+  padding: 2px 6px;
+  border: 1px solid var(--gray-300);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--gray-900);
+
+  &:focus {
+    border-color: var(--primary-color);
+  }
+}
+
+.row-rename-extension {
+  flex-shrink: 0;
+  color: var(--gray-500);
+}
+
+.row-change {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  line-height: 16px;
+
+  &.added {
+    background: var(--primary-color);
+    color: var(--gray-900);
+  }
+
+  &.removed {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+}
+
+.row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--gray-500);
+}
+
+.row-sep {
+  color: var(--gray-400);
+}
+
+.row-url {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+// A block, not a flex box, so a long chatbot name ends in an ellipsis.
+.row-pill-label {
+  font-size: 0.75rem;
+  color: var(--gray-500);
+}
+
+.row-pill {
+  display: block;
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  font-size: 0.69rem;
+  font-weight: 600;
+  line-height: 16px;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  // a status, not a name: always shown in full
+  &.knowledge-only {
+    max-width: none;
+  }
+}
+
+
+.url-pages-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--gray-500);
+  text-decoration: underline;
+  text-decoration-color: var(--gray-300);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 0.2s, text-decoration-color 0.2s;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--gray-900);
+    text-decoration-color: currentColor;
+  }
+}
+
+.row-sync {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--gray-600);
+
+  .sync-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--success-color);
+    flex-shrink: 0;
+  }
+
+  &.sync-processing .sync-dot {
+    background: var(--warning-color);
+  }
+
+  &.sync-error {
+    color: #b91c1c;
+
+    .sync-dot {
+      background: var(--error-color);
+    }
+  }
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+
+  // drawn icons in black, like the image ones beside them
+  .btn-icon {
+    color: #232323;
+  }
+
+  .btn-icon.knowledge-only {
+    color: var(--gray-400);
+
+    &.active {
+      color: var(--gray-900);
+    }
+  }
+
+  .btn-icon[disabled] {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+@media (hover: hover) {
+  .library-row .row-actions {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  // :focus-visible, not :focus-within: a mouse click on the checkbox leaves
+  // the focus in the row, which kept the actions shown after the pointer left
+  .library-row:hover .row-actions,
+  .library-row:has(:focus-visible) .row-actions {
+    opacity: 1;
+  }
+}
+
+// ------------------------------------------------------------------
+// Courses of a Moodle connection, in the picker
+// ------------------------------------------------------------------
+
+.connection-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.course-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 28px;
+}
+
+.course-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 4px;
+}
+
+.select-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--gray-700);
+  cursor: pointer;
+}
+
+.course-row {
+  padding: 8px 12px;
+
+  .row-info {
+    gap: 0;
+  }
+}
+
+// ------------------------------------------------------------------
+// Picker: fills the dialog body, only the list scrolls
+// ------------------------------------------------------------------
+
+:host(.picker) {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+
+  // min-width: the scrolling rail on phones must not widen the dialog
+  .library-layout {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    align-items: stretch;
+    gap: 0;
+    padding-bottom: 0;
+  }
+
+  // wide enough for "Toutes les sources" and "Pages web" with its Beta
+  // badge, the pending dot and the count
+  .library-rail {
+    width: 260px;
+    background: var(--gray-50);
+    border-right: 1px solid var(--gray-200);
+    padding: 16px 12px;
+  }
+
+  .rail-item {
+    gap: 8px;
+    font-size: 0.85rem;
+
+    // the rail fits the longest label (French), and a label allowed to
+    // shrink can lose a fraction of a pixel to rounding, which Firefox
+    // already shows as an ellipsis
+    .rail-label {
+      flex-shrink: 0;
+    }
+
+    &:hover:not(.active):not(:disabled) {
+      background: var(--gray-100);
+    }
+
+    &.active {
+      background: var(--white);
+    }
+
+    &.active .rail-count {
+      background: var(--primary-light);
+    }
+  }
+
+  .library-panel {
+    min-height: 0;
+    padding: 16px 20px 12px;
+    gap: 12px;
+    overflow: hidden;
+
+    &.dragging {
+      outline-offset: -6px;
+    }
+  }
+
+  // the negative margin puts the scrollbar at the panel edge while rows keep
+  // the panel padding
+  .library-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 -20px;
+    padding: 2px 20px 8px;
+  }
+}
+
+// ------------------------------------------------------------------
+// Responsive
+// ------------------------------------------------------------------
+
+@media (max-width: 900px) {
+  .library-layout {
+    flex-direction: column;
+  }
+
+  .library-rail {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .rail-divider,
+  .rail-summary {
+    display: none;
+  }
+
+  :host(.picker) {
+    .library-rail {
+      width: auto;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      gap: 6px;
+      padding: 8px 12px;
+      border-right: none;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    .rail-item {
+      flex-shrink: 0;
+      padding: 7px 10px;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .library-search {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .filter-menu {
+    width: min(260px, calc(100vw - 24px));
+  }
+
+  .library-row {
+    gap: 10px;
+    padding: 8px 10px;
+  }
+
+  .row-main {
+    gap: 10px;
+  }
+
+  .row-tile {
+    display: none;
+  }
+
+  // meta items wrap onto their own lines here, so a separator would dangle
+  .row-sep {
+    display: none;
+  }
+
+  .course-list {
+    padding-left: 12px;
+  }
+
+  :host(.picker) {
+    .library-panel {
+      padding: 12px 12px 8px;
+      gap: 10px;
+    }
+
+    .library-list {
+      margin: 0 -12px;
+      padding: 2px 12px 8px;
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// Dialogs
+// ------------------------------------------------------------------
+
+.url-dialog {
+  max-width: 640px;
+}

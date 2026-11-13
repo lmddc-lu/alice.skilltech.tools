@@ -134,11 +134,46 @@ async def _fetch_file_content(
         return _HayhooksFileContentReply.model_validate_json(response.content).result
 
 
-        return {
-            "file_name": result.get("file_name", file_name or ""),
-            "total_chunks": result.get("total_chunks", 0),
-            "content": result.get("content", ""),
-        }
+class IndexedFileRenameError(Exception):
+    """The RAG pipeline could not write a file's new name on its chunks."""
+
+
+class _HayhooksRenameResult(BaseModel):
+    success: bool
+    documents_renamed: int
+    error: str | None
+
+
+class _HayhooksRenameReply(BaseModel):
+    result: _HayhooksRenameResult
+
+
+async def rename_indexed_file(index_name: str, file_id: str, file_name: str) -> int:
+    """Write a file's new display name on its chunks in one index.
+
+    Citations read the name from the chunks, so this is what makes a rename
+    show in answers without a re-index. Returns the number of chunks renamed
+    (0 when the file is not indexed there yet). Raises
+    ``IndexedFileRenameError`` when the pipeline reports a failure and
+    ``httpx.HTTPError`` when it cannot be reached.
+    """
+    api_url = f"{settings.HAYSTACK_INGESTION_URL}/document_management/run"
+    payload = {
+        "action": "rename",
+        "index_name": index_name,
+        "file_id": file_id,
+        "file_name": file_name,
+    }
+    async with httpx.AsyncClient() as client:
+        response = await client.post(api_url, json=payload, timeout=30.0)
+        response.raise_for_status()
+
+    result = _HayhooksRenameReply.model_validate_json(response.content).result
+    if not result.success:
+        raise IndexedFileRenameError(
+            f"Renaming file {file_id} in index {index_name} failed: {result.error}"
+        )
+    return result.documents_renamed
 
 
 async def get_file_parsed_content(
@@ -199,13 +234,18 @@ async def chat_with_hayhooks_stream(
     source_doc_token: str | None = None,
     skip_validation: bool = False,
     cite_sources: bool = True,
-    embedding_config: dict | None = None,
+    embedding_config: EmbeddingWireConfig | None = None,
+    *,
+    knowledge_only_file_ids: list[str],
 ) -> AsyncIterator[bytes]:
     """Stream a response from the Hayhooks RAG pipeline.
 
     ``embedding_config`` is the identity to embed the query with; pass the
     collection's stored config so it is served with the model it was built with.
     Falls back to the desired config when omitted.
+
+    ``knowledge_only_file_ids`` are files the pipeline shows the LLM without a
+    source id or file name, and marks as knowledge only in the session sources.
     """
     if not skip_validation:
         await validate_collection_before_query(index_name)
@@ -222,6 +262,7 @@ async def chat_with_hayhooks_stream(
         "system_prompt": persona,
         "custom_id": source_doc_token if source_doc_token else "empty",
         "cite_sources": cite_sources,
+        "knowledge_only_file_ids": knowledge_only_file_ids,
         # dictate the embedding config so the query embeds with the same model
         # the collection was built with (must match what ingest sent).
         "embedding_config": embedding_config or wire_embedding_config(),

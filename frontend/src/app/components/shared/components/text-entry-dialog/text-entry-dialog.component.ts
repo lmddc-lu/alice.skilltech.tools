@@ -118,6 +118,9 @@ export class TextEntryDialogComponent {
   initialContent = input<string>('');
   isLoading = input<boolean>(false);
   isSaving = input<boolean>(false);
+  // why the last save failed, shown inside the dialog so it is not hidden
+  // behind the backdrop
+  errorMessage = input<string | null>(null);
   // Parent bumps this to re-seed title/content; without it the effect would
   // overwrite the user's typing whenever inputs changed.
   resetToken = input<number>(0);

@@ -15,17 +15,22 @@ class DocumentToRedisComponent:
 
     @component.output_types(documents=list[Document], session_id=str | None)
     def run(
-        self, documents: list[Document], session_id: str | None = None
+        self,
+        documents: list[Document],
+        knowledge_only_file_ids: list[str],
+        session_id: str | None = None,
     ) -> dict[str, Any]:
         """Store documents in Redis and pass them through.
 
+        :param knowledge_only_file_ids: files whose sources are stored with
+            ``knowledge_only`` set, so the API never cites them.
         :param session_id: optional, generated if not provided.
         """
         result_session_id = None
 
         if self.session_manager and documents:
             try:
-                sources = self._format_sources(documents)
+                sources = self._format_sources(documents, set(knowledge_only_file_ids))
 
                 result_session_id = self.session_manager.create_session(
                     sources, session_id
@@ -40,13 +45,17 @@ class DocumentToRedisComponent:
 
         return {"documents": documents, "session_id": result_session_id}
 
-    def _format_sources(self, documents: list[Document]) -> list[dict[str, Any]]:
+    def _format_sources(
+        self, documents: list[Document], knowledge_only_file_ids: set[str]
+    ) -> list[dict[str, Any]]:
         sources = []
         for doc in documents:
-            source = {
+            file_id = doc.meta.get("file_id") if doc.meta else None
+            source: dict[str, Any] = {
                 "content": doc.content,
                 "score": doc.score,
                 "document_id": doc.id,
+                "knowledge_only": file_id in knowledge_only_file_ids,
             }
 
             if doc.meta:

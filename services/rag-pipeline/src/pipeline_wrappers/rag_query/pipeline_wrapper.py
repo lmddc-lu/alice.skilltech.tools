@@ -207,6 +207,8 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         use_sparse: bool = False,
         retrieval_query: str | None = None,
         top_k: int | None = None,
+        *,
+        knowledge_only_file_ids: list[str],
     ) -> dict[str, Any]:
         # The prompt sees the user's real question; the embedder sees the
         # (possibly rewritten) retrieval query. They diverge only when
@@ -220,9 +222,14 @@ class RAGPipelineWrapper(BasePipelineWrapper):
                 "query": question,
                 "conversation_history": chat_messages,
                 "cite_sources": cite_sources,
+                "knowledge_only_file_ids": knowledge_only_file_ids,
             },
-            "redis_storage": {"session_id": session_id},
-            "retriever": {"top_k": top_k if top_k is not None else TOP_K},
+            "redis_storage": {
+                "session_id": session_id,
+                "knowledge_only_file_ids": knowledge_only_file_ids,
+            },
+            "retriever": {"top_k": sources_top_k * RETRIEVAL_CANDIDATE_FACTOR},
+            "duplicate_filter": {"top_k": sources_top_k},
         }
 
         if system_prompt is not None:
@@ -283,6 +290,7 @@ class RAGPipelineWrapper(BasePipelineWrapper):
                 use_sparse=use_sparse,
                 retrieval_query=retrieval_query,
                 top_k=top_k,
+                knowledge_only_file_ids=knowledge_only_file_ids,
             )
 
             return async_streaming_generator(
@@ -300,6 +308,7 @@ class RAGPipelineWrapper(BasePipelineWrapper):
     async def run_api_async(
         self,
         question: str,
+        knowledge_only_file_ids: list[str],
         top_k: int | None = None,
         conversation_history: list[dict[str, str]] | None = None,
         index_name: str | None = None,
@@ -335,6 +344,7 @@ class RAGPipelineWrapper(BasePipelineWrapper):
                 use_sparse=use_sparse,
                 retrieval_query=retrieval_query,
                 top_k=top_k,
+                knowledge_only_file_ids=knowledge_only_file_ids,
             )
 
             result = await pipeline.run_async(

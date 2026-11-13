@@ -1,0 +1,1064 @@
+<div class="library-layout">
+  <!-- Source-type rail -->
+  <nav class="library-rail" aria-label="Source types">
+    <button
+      type="button"
+      class="rail-item"
+      [class.active]="selectedView() === 'all'"
+      [attr.aria-current]="selectedView() === 'all' ? 'true' : null"
+      (click)="selectView('all')"
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1"/>
+        <rect x="14" y="3" width="7" height="7" rx="1"/>
+        <rect x="3" y="14" width="7" height="7" rx="1"/>
+        <rect x="14" y="14" width="7" height="7" rx="1"/>
+      </svg>
+      <span class="rail-label">{{ 'library.allSources' | translate }}</span>
+      @if (changedViews().has('all')) {
+      <ng-container *ngTemplateOutlet="pendingDot" />
+      }
+      <span class="rail-count">{{ totalItemCount() }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="rail-item"
+      [class.active]="selectedView() === 'files'"
+      [attr.aria-current]="selectedView() === 'files' ? 'true' : null"
+      (click)="selectView('files')"
+    >
+      <ng-container *ngTemplateOutlet="filesIcon" />
+      <span class="rail-label">{{ 'library.myFiles' | translate }}</span>
+      @if (changedViews().has('files')) {
+      <ng-container *ngTemplateOutlet="pendingDot" />
+      }
+      <span class="rail-count">{{ regularFiles().length }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="rail-item"
+      [class.active]="selectedView() === 'text'"
+      [attr.aria-current]="selectedView() === 'text' ? 'true' : null"
+      (click)="selectView('text')"
+    >
+      <ng-container *ngTemplateOutlet="textIcon" />
+      <span class="rail-label">{{ 'library.textEntries' | translate }}</span>
+      @if (changedViews().has('text')) {
+      <ng-container *ngTemplateOutlet="pendingDot" />
+      }
+      <span class="rail-count">{{ textEntries().length }}</span>
+    </button>
+
+    <button
+      type="button"
+      class="rail-item"
+      [class.active]="selectedView() === 'moodle'"
+      [attr.aria-current]="selectedView() === 'moodle' ? 'true' : null"
+      (click)="selectView('moodle')"
+    >
+      <ng-container *ngTemplateOutlet="moodleIcon" />
+      <span class="rail-label">{{ 'library.moodle' | translate }}</span>
+      @if (changedViews().has('moodle')) {
+      <ng-container *ngTemplateOutlet="pendingDot" />
+      }
+      <span class="rail-count">{{ connections().length }}</span>
+    </button>
+
+    @if (showUrlsRail()) {
+    <button
+      type="button"
+      class="rail-item"
+      [class.active]="selectedView() === 'urls'"
+      [attr.aria-current]="selectedView() === 'urls' ? 'true' : null"
+      (click)="selectView('urls')"
+    >
+      <ng-container *ngTemplateOutlet="urlsIcon" />
+      <span class="rail-label">{{ 'library.urls' | translate }}</span>
+      <span class="beta-badge">Beta</span>
+      @if (changedViews().has('urls')) {
+      <ng-container *ngTemplateOutlet="pendingDot" />
+      }
+      <span class="rail-count">{{ urls().length }}</span>
+    </button>
+    }
+
+    <div class="rail-divider"></div>
+    <span class="rail-summary">
+      {{ 'library.totalSummary' | pluralKey: totalItemCount() | translate: {
+        count: totalItemCount()
+      } }}
+    </span>
+    @if (storageLimit(); as limit) {
+    <span class="rail-summary">
+      {{ 'library.storageUsage' | translate: {
+        used: formatFileSize(totalFileSize()),
+        limit: formatFileSize(limit)
+      } }}
+    </span>
+    }
+  </nav>
+
+  <!-- Selected type panel; files can be dropped anywhere on it -->
+  <div
+    class="library-panel"
+    ngTabs
+    [class.dragging]="isDraggingFiles()"
+    (dragover)="onFilesDragOver($event)"
+    (dragleave)="onFilesDragLeave($event)"
+    (drop)="onFilesDrop($event)"
+  >
+    <div class="library-controls">
+      <div class="panel-header">
+        <h2>
+          <!-- the rail already carries the counts -->
+          {{ panelTitleKey() | translate }}
+        </h2>
+        @switch (selectedView()) {
+          @case ('all') {
+            <div class="add-anchor">
+              <button type="button" class="btn btn-primary" ngMenuTrigger [menu]="addMenu">
+                {{ 'library.addSource' | translate }}
+                <ng-container *ngTemplateOutlet="plusIcon" />
+              </button>
+
+              <div class="filter-menu add-menu" ngMenu #addMenu="ngMenu" (itemSelected)="onAddMenuItem($event)">
+                <ng-template ngMenuContent>
+                  <div ngMenuItem value="files" class="filter-option add-option">
+                    <ng-container *ngTemplateOutlet="filesIcon" />
+                    <span class="option-name">{{ 'library.addSourceFiles' | translate }}</span>
+                  </div>
+                  <div ngMenuItem value="text" class="filter-option add-option">
+                    <ng-container *ngTemplateOutlet="textIcon" />
+                    <span class="option-name">{{ 'library.addSourceText' | translate }}</span>
+                  </div>
+                  <div ngMenuItem value="moodle" class="filter-option add-option">
+                    <ng-container *ngTemplateOutlet="moodleIcon" />
+                    <span class="option-name">{{ 'library.addSourceMoodle' | translate }}</span>
+                  </div>
+                  @if (urlsEnabled()) {
+                  <div ngMenuItem value="urls" class="filter-option add-option" [disabled]="urlLimits() === null">
+                    <ng-container *ngTemplateOutlet="urlsIcon" />
+                    <span class="option-name">{{ 'library.addSourceUrls' | translate }}</span>
+                    <span class="beta-badge">Beta</span>
+                  </div>
+                  }
+                </ng-template>
+              </div>
+            </div>
+          }
+          @case ('files') {
+            <button type="button" class="btn btn-primary" (click)="fileInput.click()">
+              {{ 'library.uploadFiles' | translate }}
+              <ng-container *ngTemplateOutlet="plusIcon" />
+            </button>
+          }
+          @case ('text') {
+            <button type="button" class="btn btn-primary" (click)="openCreateTextDialog()">
+              {{ 'textEntry.addButton' | translate }}
+              <ng-container *ngTemplateOutlet="plusIcon" />
+            </button>
+          }
+          @case ('moodle') {
+            <button type="button" class="btn btn-primary" (click)="openConnectionDialog(null)">
+              {{ 'library.addConnection' | translate }}
+              <ng-container *ngTemplateOutlet="plusIcon" />
+            </button>
+          }
+          @case ('urls') {
+            @if (urlsEnabled()) {
+            <button type="button" class="btn btn-primary" [disabled]="urlLimits() === null" (click)="urlDialogOpen.set(true)">
+              {{ 'library.addUrls' | translate }}
+              <ng-container *ngTemplateOutlet="plusIcon" />
+            </button>
+            }
+          }
+        }
+      </div>
+
+      <input
+        #fileInput
+        type="file"
+        multiple
+        [accept]="fileInputAccept"
+        (change)="onFilesSelected($event)"
+        style="display: none"
+      />
+
+      <!-- tabs first: pick which sources to see, then search within them -->
+      @if (shownPickerTab(); as tab) {
+      <div class="picker-tabs" ngTabList [selectedTab]="tab" (selectedTabChange)="onPickerTab($event)">
+        @for (option of pickerTabs; track option.id) {
+        <button ngTab [value]="option.id" class="picker-tab" [disabled]="tabTotals()[option.id] === 0">
+          {{ option.label | translate }}
+          <span class="tab-count">{{ tabTotals()[option.id] }}</span>
+        </button>
+        }
+      </div>
+      }
+
+      @if (viewCount() > 0) {
+      <div class="library-toolbar">
+        <div class="library-search">
+          <img src="/icons/search.svg" alt="" width="15" height="15" aria-hidden="true" />
+          <input
+            type="search"
+            [placeholder]="(picker() ? 'library.search' : 'library.searchLibrary') | translate"
+            [value]="searchQuery()"
+            (input)="searchQuery.set($any($event.target).value)"
+            [attr.aria-label]="(picker() ? 'library.search' : 'library.searchLibrary') | translate"
+          />
+        </div>
+
+        <!-- everything in the linked tab is used by this chatbot already -->
+        @if (activeTab() !== 'linked') {
+        <div class="filter-anchor">
+          <div
+            class="library-filter"
+            ngCombobox
+            #usedByCombobox="ngCombobox"
+            [class.active]="usedByFilter().size > 0"
+            [attr.aria-labelledby]="usedByLabelId"
+          >
+            <span class="filter-label" [id]="usedByLabelId">{{ 'library.usedByFilter' | translate }}</span>
+            <span class="filter-value">
+              @if (usedByFilter().size === 0) {
+                {{ 'library.filterAll' | translate }}
+              } @else if (usedByFilter().size === 1 && selectedUsedByNames().length === 1) {
+                {{ selectedUsedByNames()[0] }}
+              } @else if (usedByFilter().size === 1) {
+                {{ unusedLabelKey() | translate }}
+              } @else {
+                {{ 'library.usedByCount' | translate: { count: usedByFilter().size } }}
+              }
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </div>
+
+          <!-- stays open while options are ticked; the checkboxes are only drawn, the option holds the selection.
+               A click keeps focus on the combobox (no mousedown focus), which handles the keys, Escape included -->
+          <ng-template ngComboboxPopup [combobox]="usedByCombobox">
+            <div
+              class="filter-menu"
+              (mousedown)="$event.preventDefault()"
+              ngListbox
+              ngComboboxWidget
+              #usedByListbox="ngListbox"
+              [multi]="true"
+              focusMode="activedescendant"
+              selectionMode="explicit"
+              [tabindex]="-1"
+              [value]="usedByValues()"
+              (valueChange)="setUsedBy($event)"
+              [activeDescendant]="usedByListbox.activeDescendant()"
+              [attr.aria-labelledby]="usedByLabelId"
+            >
+              <div ngOption [value]="unusedFilterId" [label]="unusedLabelKey() | translate" class="filter-option">
+                <input type="checkbox" class="st2" inert [checked]="usedByFilter().has(unusedFilterId)" />
+                <span class="option-name">{{ unusedLabelKey() | translate }}</span>
+                <span class="option-count">{{ unusedCount() }}</span>
+              </div>
+              @if (usedByOptions().length > 0) {
+              <div class="filter-menu-divider" aria-hidden="true"></div>
+              }
+              @for (option of usedByOptions(); track option.id) {
+              <div ngOption [value]="option.id" [label]="option.name" class="filter-option">
+                <input type="checkbox" class="st2" inert [checked]="usedByFilter().has(option.id)" />
+                <span class="option-name" [title]="option.name">{{ option.name }}</span>
+                <span class="option-count">{{ option.count }}</span>
+              </div>
+              }
+            </div>
+          </ng-template>
+        </div>
+        }
+
+      </div>
+
+      @if (usedByFilter().size > 0 && activeTab() !== 'linked') {
+      <div class="filter-active" role="status" aria-live="polite">
+        <span>
+          {{ 'library.filteredOn' | translate: {
+            names: filterSummaryNames(),
+            count: visibleCount()
+          } }}
+        </span>
+        @if (picker() && selectableVisibleFileIds().length > 0) {
+        <button type="button" class="text-link" (click)="selectAllVisibleFiles()">
+          {{ 'library.selectAllVisible' | translate: { count: selectableVisibleFileIds().length } }}
+        </button>
+        <span class="filter-sep" aria-hidden="true">·</span>
+        }
+        <button type="button" class="text-link muted" (click)="clearUsedBy()">
+          {{ 'library.clearFilter' | translate }}
+        </button>
+      </div>
+      }
+      }
+
+      <!-- dropping works on the whole panel; the bar only shows on an empty list -->
+      @if (selectedView() === 'files' && viewCount() === 0) {
+      <div
+        class="library-drop-bar"
+        role="button"
+        tabindex="0"
+        (click)="fileInput.click()"
+        (keydown.enter)="fileInput.click()"
+        (keydown.space)="fileInput.click()"
+      >
+        <img src="/icons/icon_upload2.svg" alt="" width="18" height="18" aria-hidden="true" />
+        <span>{{ 'library.dropHint' | translate }}</span>
+      </div>
+      }
+
+      @if (isUploading()) {
+      <div class="library-status" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <span>{{ 'library.uploading' | translate }}</span>
+      </div>
+      }
+
+      @if (uploadFailures().length > 0) {
+      <div class="library-alert" role="alert">
+        @for (failure of uploadFailures(); track failure.filename) {
+        <div class="library-alert-item">
+          <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+          <span class="failure-name">{{ failure.filename }}</span>
+          <span>{{ failure.error }}</span>
+        </div>
+        }
+      </div>
+      }
+
+      @if (filesError() && showFiles()) {
+      <ng-container *ngTemplateOutlet="alert; context: { message: filesError(), error: filesError }" />
+      }
+      @if (connectionsError() && showConnections()) {
+      <ng-container *ngTemplateOutlet="alert; context: { message: connectionsError(), error: connectionsError }" />
+      }
+      @if (urlsError() && showUrls()) {
+      <ng-container *ngTemplateOutlet="alert; context: { message: urlsError(), error: urlsError }" />
+      }
+
+      @if (syncNotice(); as notice) {
+      @if (notice.chatbots_syncing.length > 0) {
+      <div class="library-notice" role="status">
+        <span>{{ 'library.chatbotsUpdating' | translate }}</span>
+        <app-linked-chatbots [chatbots]="notice.chatbots_syncing" />
+        <button
+          type="button"
+          class="notice-close"
+          (click)="syncNotice.set(null)"
+          [attr.aria-label]="'library.dismiss' | translate"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      }
+      @if (notice.sync_errors.length > 0) {
+      <div class="library-alert" role="alert">
+        <div class="library-alert-item" [title]="notice.sync_errors.join('\n')">
+          <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+          <span>{{ 'library.chatbotsUpdateFailed' | translate: { count: notice.sync_errors.length } }}</span>
+        </div>
+      </div>
+      }
+      }
+    </div>
+
+    <div class="library-list">
+      @if (isDraggingFiles()) {
+      <div class="drop-overlay" aria-hidden="true">{{ 'library.dropHint' | translate }}</div>
+      }
+
+      <!-- in the picker, each tab has its own panel showing the list -->
+      @if (shownPickerTab()) {
+      @for (option of pickerTabs; track option.id) {
+      <div ngTabPanel [value]="option.id" class="picker-tab-panel">
+        <ng-template ngTabContent>
+          <ng-container *ngTemplateOutlet="listContent" />
+        </ng-template>
+      </div>
+      }
+      } @else {
+      <ng-container *ngTemplateOutlet="listContent" />
+      }
+    </div>
+
+    @if (totalPages() > 1) {
+    <app-pagination [(currentPage)]="currentPage" [totalPages]="totalPages()" />
+    }
+  </div>
+</div>
+
+<!-- The rows of the list, or its loading or empty state -->
+<ng-template #listContent>
+  @if (panelLoading()) {
+  <div class="library-status" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <span>{{ 'editChatbot.loadingFiles' | translate }}</span>
+  </div>
+  } @else if (visibleCount() === 0) {
+  <div class="library-empty">
+    <img src="/icons/file.svg" alt="" width="48" height="48" />
+    <p>{{ (viewCount() === 0 ? emptyMessageKey() : 'library.noSearchResults') | translate }}</p>
+  </div>
+  } @else {
+  @for (section of pagedSections(); track section.group) {
+  @for (row of section.rows; track rowKey(row)) {
+  @switch (row.kind) {
+    @case ('file') {
+      <ng-container *ngTemplateOutlet="fileRow; context: { row: row, file: row.file, linked: section.group === 'linked' }" />
+    }
+    @case ('connection') {
+      <ng-container *ngTemplateOutlet="connectionRow; context: { row: row, connection: row.connection, linked: section.group === 'linked' }" />
+    }
+    @case ('url') {
+      <ng-container *ngTemplateOutlet="urlRow; context: { row: row, entry: row.entry, linked: section.group === 'linked' }" />
+    }
+  }
+  }
+  }
+  }
+</ng-template>
+
+<!-- ------------------------------------------------------------------ -->
+<!-- Row templates                                                       -->
+<!-- ------------------------------------------------------------------ -->
+
+<ng-template #fileRow let-row="row" let-file="file" let-linked="linked">
+  @let change = fileChange(file);
+  <div
+    class="library-row"
+    [class.added]="change === 'added'"
+    [class.removed]="change === 'removed'"
+  >
+    @if (picker()) {
+    <label class="row-main">
+      <input
+        type="checkbox"
+        class="st2"
+        [checked]="selected().fileIds.has(file.id)"
+        (change)="toggleFile(file.id)"
+        [attr.aria-label]="'library.pickerSelectItem' | translate: { name: file.filename }"
+      />
+      <ng-container *ngTemplateOutlet="fileInfo; context: { file: file, change: change, linked: linked }" />
+    </label>
+    } @else {
+    <div class="row-main">
+      <ng-container *ngTemplateOutlet="fileInfo; context: { file: file, change: change, linked: linked }" />
+    </div>
+    }
+    <div class="row-actions">
+      @if (file.is_free_text) {
+      <button
+        class="btn-icon edit-text"
+        (click)="openEditTextDialog(file)"
+        [title]="'textEntry.editButton' | translate"
+        [attr.aria-label]="'textEntry.editButton' | translate"
+        type="button"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+        </svg>
+      </button>
+      } @else {
+      <button
+        class="btn-icon rename"
+        (click)="startRename(file)"
+        [title]="'library.renameHint' | translate"
+        [attr.aria-label]="'library.rename' | translate"
+        type="button"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+        </svg>
+      </button>
+      <button
+        class="btn-icon preview"
+        (click)="openFile(file)"
+        [title]="'editChatbot.preview' | translate"
+        [attr.aria-label]="'editChatbot.preview' | translate"
+        type="button"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+      }
+      <button
+        class="btn-icon knowledge-only"
+        [class.active]="file.knowledge_only"
+        [attr.aria-pressed]="file.knowledge_only"
+        (click)="toggleKnowledgeOnly(file)"
+        [title]="(file.knowledge_only ? 'library.knowledgeOnlyDisable' : 'library.knowledgeOnlyEnable') | translate"
+        type="button"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </button>
+      <ng-container *ngTemplateOutlet="deleteButton; context: { row: row, chatbots: file.linked_chatbots }" />
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #connectionRow let-row="row" let-connection="connection" let-linked="linked">
+  @let expanded = picker() !== null && expandedConnectionIds().has(connection.id);
+  <div class="connection-group">
+    <div class="library-row" [class.expandable]="picker()">
+      <!-- in the picker, the card is a label of the chevron button, so a click
+           anywhere on it folds the courses; the button carries the keyboard -->
+      <label class="row-main" [attr.for]="picker() ? 'connection-expand-' + connection.id : null">
+        <span class="row-tile moodle">
+          <img src="/icons/moodle.svg" alt="" width="18" height="18" />
+        </span>
+        <span class="row-info">
+          <span class="row-title">
+            <span class="row-name" [title]="connection.name">{{ connection.name }}</span>
+            <span class="row-sync" [class]="'sync-' + connection.sync_status">
+              <span class="sync-dot" aria-hidden="true"></span>
+              @switch (connection.sync_status) {
+                @case ('processing') { {{ 'library.syncing' | translate }} }
+                @case ('error') { {{ 'library.syncFailed' | translate }} }
+                @default { {{ 'library.synced' | translate }} }
+              }
+            </span>
+          </span>
+          <span class="row-meta">
+            <span class="row-url">{{ connection.domain }}</span>
+            <span class="row-sep" aria-hidden="true">·</span>
+            <span>{{ connection.course_count }} {{ 'library.courses' | translate }}</span>
+            <ng-container *ngTemplateOutlet="usedBy; context: { chatbots: connection.linked_chatbots, linked: linked }" />
+          </span>
+          @if (connection.last_sync) {
+          <app-last-refreshed [at]="connection.last_sync" />
+          }
+        </span>
+      </label>
+      <div class="row-actions">
+        <button
+          class="btn-icon"
+          (click)="openConnectionDialog(connection)"
+          [title]="'library.editConnection' | translate"
+          [attr.aria-label]="'library.editConnection' | translate"
+          type="button"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+          </svg>
+        </button>
+        <button
+          class="btn-icon"
+          (click)="syncConnection(connection)"
+          [disabled]="syncingConnectionIds().has(connection.id) || connection.sync_status === 'processing'"
+          [title]="
+            connection.linked_chatbots.length > 0
+              ? ('library.syncConnectionAndChatbots' | translate: { count: connection.linked_chatbots.length })
+              : ('library.syncConnection' | translate)
+          "
+          type="button"
+        >
+          <img src="/icons/refresh2.svg" alt="" width="16" height="16" />
+        </button>
+        <ng-container *ngTemplateOutlet="deleteButton; context: { row: row, chatbots: connection.linked_chatbots }" />
+      </div>
+      @if (picker()) {
+      <button
+        type="button"
+        class="row-expand"
+        [id]="'connection-expand-' + connection.id"
+        [attr.aria-expanded]="expanded"
+        [attr.aria-label]="'editChatbot.moodleCourses' | translate"
+        (click)="toggleConnection(connection.id)"
+      >
+        <ng-container *ngTemplateOutlet="chevron" />
+      </button>
+      }
+    </div>
+
+    @if (expanded) {
+    <div class="course-list">
+      @if (loadingCourseIds().has(connection.id)) {
+      <div class="library-status" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <span>{{ 'moodleModal.loadingCourses' | translate }}</span>
+      </div>
+      } @else {
+      @let courses = visibleCourses().get(connection.id) ?? [];
+      <div class="course-toolbar">
+        @if (courses.length > 0) {
+        <label class="select-all">
+          <input
+            class="st2"
+            type="checkbox"
+            [checked]="allCoursesSelected(connection.id)"
+            (change)="toggleAllCourses(connection.id)"
+          />
+          {{ 'moodleModal.selectAll' | translate }}
+        </label>
+        }
+      </div>
+      @for (course of courses; track course.course_id) {
+      @let change = courseChange(connection.id, course);
+      <label
+        class="library-row course-row"
+        [class.added]="change === 'added'"
+        [class.removed]="change === 'removed'"
+      >
+        <input
+          type="checkbox"
+          class="st2"
+          [checked]="selected().courseKeys.has(connection.id + ':' + course.course_id)"
+          (change)="toggleCourse(connection.id, course)"
+          [attr.aria-label]="'library.pickerSelectItem' | translate: { name: course.course_name }"
+        />
+        <span class="row-info">
+          <span class="row-title">
+            <span class="row-name">{{ course.course_name | mlang }}</span>
+            <ng-container *ngTemplateOutlet="changeBadge; context: { change: change }" />
+          </span>
+          <span class="row-meta">
+            {{ course.total_activities }}
+            {{ 'moodleModal.activities' | translate }}
+          </span>
+        </span>
+      </label>
+      } @empty {
+      <p class="empty-inline">{{ 'moodleModal.noCoursesFound' | translate }}</p>
+      }
+      }
+    </div>
+    }
+  </div>
+</ng-template>
+
+<ng-template #urlRow let-row="row" let-entry="entry" let-linked="linked">
+  @let change = urlChange(entry);
+  <div
+    class="library-row"
+    [class.added]="change === 'added'"
+    [class.removed]="change === 'removed'"
+  >
+    @if (picker()) {
+    @let overBudget = urlOverBudget(entry);
+    <label
+      class="row-main"
+      [title]="overBudget ? ('library.urlOverBudget' | translate: { max: urlLimits()?.chatbot_pages }) : ''"
+    >
+      <input
+        type="checkbox"
+        class="st2"
+        [checked]="selected().urlIds.has(entry.id)"
+        (change)="toggleUrl(entry.id)"
+        [disabled]="overBudget"
+        [attr.aria-label]="'library.pickerSelectItem' | translate: { name: urlName(entry) }"
+      />
+      <ng-container *ngTemplateOutlet="urlInfo; context: { entry: entry, change: change, linked: linked }" />
+    </label>
+    } @else {
+    <div class="row-main">
+      <ng-container *ngTemplateOutlet="urlInfo; context: { entry: entry, change: change, linked: linked }" />
+    </div>
+    }
+    <div class="row-actions">
+      <!-- crawl settings and fetching again need web pages turned on -->
+      @if (urlsEnabled()) {
+      <button
+        class="btn-icon"
+        (click)="openUrlCrawl(entry)"
+        [disabled]="refetchingUrlIds().has(entry.id) || entry.fetch_status === 'fetching'"
+        [title]="'library.urlCrawlEdit' | translate"
+        [attr.aria-label]="'library.urlCrawlEdit' | translate"
+        type="button"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+        </svg>
+      </button>
+      <button
+        class="btn-icon"
+        (click)="refetchUrl(entry)"
+        [disabled]="refetchingUrlIds().has(entry.id) || entry.fetch_status === 'fetching'"
+        [title]="
+          entry.linked_chatbots.length > 0
+            ? ('library.urlRefetchAndChatbots' | translate: { count: entry.linked_chatbots.length })
+            : ('library.urlRefetch' | translate)
+        "
+        type="button"
+      >
+        <img src="/icons/refresh2.svg" alt="" width="16" height="16" />
+      </button>
+      }
+      <button
+        class="btn-icon preview"
+        (click)="openUrl(entry)"
+        [title]="'library.urlOpenPage' | translate"
+        [attr.aria-label]="'library.urlOpenPage' | translate"
+        type="button"
+      >
+        <ng-container *ngTemplateOutlet="externalIcon" />
+      </button>
+      <ng-container *ngTemplateOutlet="deleteButton; context: { row: row, chatbots: entry.linked_chatbots }" />
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #fileInfo let-file="file" let-change="change" let-linked="linked">
+  <span class="row-tile" [class.text-entry]="file.is_free_text">
+    @if (file.is_free_text) {
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 20h9"/>
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+    </svg>
+    } @else {
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      @switch (fileKind(file.filename)) {
+        @case ('slides') {
+        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+        <line x1="8" y1="21" x2="16" y2="21"/>
+        <line x1="12" y1="17" x2="12" y2="21"/>
+        }
+        @case ('spreadsheet') {
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+        <line x1="3" y1="9" x2="21" y2="9"/>
+        <line x1="3" y1="15" x2="21" y2="15"/>
+        <line x1="9" y1="3" x2="9" y2="21"/>
+        }
+        @case ('image') {
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <polyline points="21 15 16 10 5 21"/>
+        }
+        @case ('package') {
+        <line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/>
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+        <line x1="12" y1="22.08" x2="12" y2="12"/>
+        }
+        @case ('document') {
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        }
+      }
+    </svg>
+    }
+  </span>
+  <span class="row-info">
+    <span class="row-title">
+      @if (renamingFileId() === file.id) {
+      @let name = splitExtension(file.filename);
+      <span class="row-rename">
+        <input
+          #renameInput
+          type="text"
+          class="row-rename-input"
+          maxlength="255"
+          [value]="name.stem"
+          [attr.aria-label]="'library.rename' | translate"
+          (keydown.enter)="saveRename(file, renameInput.value)"
+          (keydown.escape)="cancelRename($event)"
+          (blur)="saveRename(file, renameInput.value)"
+        />
+        <span class="row-rename-extension">{{ name.extension }}</span>
+      </span>
+      } @else {
+      <span class="row-name" [title]="file.filename">{{ file.filename }}</span>
+      }
+      <ng-container *ngTemplateOutlet="changeBadge; context: { change: change }" />
+    </span>
+    <span class="row-meta">
+      <span>{{ formatFileSize(file.size) }}</span>
+      @if (file.knowledge_only) {
+      <span class="row-pill knowledge-only">{{ 'library.knowledgeOnly' | translate }}</span>
+      }
+      <ng-container *ngTemplateOutlet="usedBy; context: { chatbots: file.linked_chatbots, linked: linked }" />
+    </span>
+  </span>
+</ng-template>
+
+<ng-template #urlInfo let-entry="entry" let-change="change" let-linked="linked">
+  <span class="row-tile url">
+    <img src="/icons/globe.svg" alt="" width="16" height="16" aria-hidden="true" />
+  </span>
+  <span class="row-info">
+    <!-- name and usage on one line; address, state and pages below -->
+    <span class="row-title">
+      <span class="row-name" [title]="entry.url">{{ urlName(entry) }}</span>
+      <ng-container *ngTemplateOutlet="changeBadge; context: { change: change }" />
+      <ng-container *ngTemplateOutlet="usedBy; context: { chatbots: entry.linked_chatbots, linked: linked }" />
+    </span>
+    <app-url-fetch-status [entry]="entry">
+      <!-- an untitled page is named by its address already -->
+      @if (urlName(entry) !== entry.display_name) {
+      <span [title]="entry.url">{{ entry.display_name }}</span>
+      }
+      @if (entry.pages.length > 0) {
+      <button
+        fetchAction
+        class="url-pages-link"
+        (click)="$event.preventDefault(); browsedUrlId.set(entry.id)"
+        type="button"
+      >
+        {{ (entry.crawl_depth > 0 ? 'library.urlBrowsePagesShort' : 'library.urlViewText') | translate }}
+      </button>
+      }
+    </app-url-fetch-status>
+  </span>
+</ng-template>
+
+<!-- Chatbots using an item. The picker leaves out its own chatbot and shows
+     plain pills, so a click cannot leave the picker with unsaved changes. -->
+<ng-template #usedBy let-chatbots="chatbots" let-linked="linked">
+  @if (picker()) {
+  @let others = otherChatbots(chatbots);
+  @if (others.length > 0) {
+  <span class="row-pill-label">{{ (linked ? 'library.alsoUsedIn' : 'library.usedByFilter') | translate }}</span>
+  }
+  @for (chatbot of others; track chatbot.id) {
+  <span class="row-pill" [title]="chatbot.name">{{ chatbot.name }}</span>
+  } @empty {
+  <!-- unticked but still saved on this chatbot until the dialog is saved.
+       "Not used" is the norm in the picker, so it gets no pill. -->
+  @if (!linked && onlyThisChatbot(chatbots)) {
+  <span class="row-pill">{{ 'library.usedByThisChatbot' | translate }}</span>
+  }
+  }
+  } @else {
+  <app-linked-chatbots [chatbots]="chatbots" />
+  }
+</ng-template>
+
+<ng-template #deleteButton let-row="row" let-chatbots="chatbots">
+  <button
+    class="btn-icon btn-remove"
+    (click)="confirmDelete(row)"
+    [disabled]="chatbots.length > 0"
+    [title]="
+      chatbots.length === 0
+        ? ('editChatbot.markForDeletion' | translate)
+        : onlyThisChatbot(chatbots)
+          ? ('library.deleteBlockedThisChatbot' | translate)
+          : ('library.deleteBlockedShort' | translate)
+    "
+    type="button"
+  >
+    <img src="/icons/trash_red.svg" alt="Delete" width="16" height="16" />
+  </button>
+</ng-template>
+
+<ng-template #changeBadge let-change="change">
+  @if (change === 'added') {
+  <span class="row-change added">{{ 'library.pickerToAdd' | translate }}</span>
+  } @else if (change === 'removed') {
+  <span class="row-change removed">{{ 'library.pickerToRemove' | translate }}</span>
+  }
+</ng-template>
+
+<!-- error: the signal holding the message, cleared by the close button -->
+<ng-template #alert let-message="message" let-error="error">
+  <div class="library-alert" role="alert">
+    <div class="library-alert-item">
+      <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+      <span class="alert-message">{{ message }}</span>
+      <button
+        type="button"
+        class="notice-close"
+        (click)="error.set(null)"
+        [attr.aria-label]="'library.dismiss' | translate"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #pendingDot>
+  <span
+    class="rail-pending"
+    role="img"
+    [attr.aria-label]="'library.pickerPending' | translate"
+    [title]="'library.pickerPending' | translate"
+  ></span>
+</ng-template>
+
+<!-- source type icons, shared by the rail and the add menu -->
+<ng-template #filesIcon>
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+    <polyline points="14 2 14 8 20 8"/>
+  </svg>
+</ng-template>
+
+<ng-template #textIcon>
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 20h9"/>
+    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+  </svg>
+</ng-template>
+
+<ng-template #moodleIcon>
+  <img src="/icons/moodle.svg" alt="" width="17" height="17" aria-hidden="true" />
+</ng-template>
+
+<ng-template #urlsIcon>
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10"/>
+    <line x1="2" y1="12" x2="22" y2="12"/>
+    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+  </svg>
+</ng-template>
+
+<ng-template #plusIcon>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+    <path d="M12 5v14M5 12h14"/>
+  </svg>
+</ng-template>
+
+<ng-template #chevron>
+  <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <polyline points="6 9 12 15 18 9"/>
+  </svg>
+</ng-template>
+
+<ng-template #externalIcon>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+    <polyline points="15 3 21 3 21 9"/>
+    <line x1="10" y1="14" x2="21" y2="3"/>
+  </svg>
+</ng-template>
+
+<!-- ------------------------------------------------------------------ -->
+<!-- Dialogs. Escape closes the dialog it is pressed in and stops there, -->
+<!-- so a picker around the library stays open.                          -->
+<!-- ------------------------------------------------------------------ -->
+
+<div class="library-dialogs" tabindex="-1" (keydown.escape)="$event.stopPropagation()">
+  @if (browsedUrl(); as entry) {
+  <app-library-url-browser [entry]="entry" (closed)="browsedUrlId.set(null)" />
+  }
+
+  @if (pendingReindex(); as pending) {
+  <app-reindex-confirm-dialog
+    [chatbotNames]="pending.chatbotNames"
+    (confirmed)="runPendingReindex(pending)"
+    (cancelled)="pendingReindex.set(null)"
+  />
+  }
+
+  @if (pendingDelete(); as row) {
+  @let key = deleteConfirmKey(row);
+  <app-confirm-dialog
+    [title]="(key + '.title') | translate"
+    [message]="(key + '.body') | translate"
+    [cancelLabel]="(key + '.cancel') | translate"
+    [confirmLabel]="(key + '.confirm') | translate"
+    confirmClass="btn-error"
+    (confirmed)="deleteRow(row)"
+    (cancelled)="pendingDelete.set(null)"
+  />
+  }
+
+  @if (previewedFile(); as preview) {
+  <app-file-preview-modal
+    [fileName]="preview.fileName"
+    [url]="preview.url"
+    (closed)="previewedFile.set(null)"
+  />
+  }
+
+  @if (textDialogOpen()) {
+  <app-text-entry-dialog
+    [mode]="textDialogMode()"
+    [initialTitle]="textDialogInitialTitle()"
+    [initialContent]="textDialogInitialContent()"
+    [isLoading]="textDialogLoading()"
+    [errorMessage]="textDialogError()"
+    [resetToken]="textDialogResetToken()"
+    (closed)="closeTextDialog()"
+    (save)="onTextDialogSave($event)"
+  />
+  }
+
+  @if (connectionDialogOpen()) {
+  <app-moodle-connection-dialog
+    [connection]="editingConnection()"
+    (saved)="onConnectionSaved()"
+    (closed)="connectionDialogOpen.set(false)"
+  />
+  }
+
+  <!-- the web page list brings the limits, so an entry always has them -->
+  @if (editingUrlCrawl(); as entry) {
+  @if (urlLimits(); as limits) {
+  <app-url-crawl-dialog
+    [entry]="entry"
+    [limits]="limits"
+    [isSaving]="urlCrawlSaving()"
+    [errorMessage]="urlCrawlError()"
+    (closed)="editingUrlCrawl.set(null)"
+    (save)="onUrlCrawlSave(entry, $event, limits)"
+  />
+  }
+  }
+
+  <!-- the add buttons stay disabled until the web page list brings the limits -->
+  @if (urlDialogOpen() && urlLimits(); as limits) {
+  <dialog
+    appModalDialog
+    class="modal-container url-dialog"
+    [attr.aria-labelledby]="urlDialogTitleId"
+    (dismissed)="urlDialogOpen.set(false)"
+  >
+    <div class="modal-header">
+      <h2 [id]="urlDialogTitleId">{{ 'library.addUrls' | translate }} <span class="beta-badge">Beta</span></h2>
+      <button
+        type="button"
+        class="close-button"
+        aria-label="Close modal"
+        (click)="urlDialogOpen.set(false)"
+      >
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-content">
+      <app-url-adder #urlAdder [limits]="limits" (added)="onUrlsAdded($event)" (completed)="urlDialogOpen.set(false)" />
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" (click)="urlDialogOpen.set(false)">
+        {{ 'moodleModal.cancel' | translate }}
+      </button>
+      @let urlCount = urlAdder.pastedUrls().length;
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="urlAdder.add()"
+        [disabled]="!urlAdder.canAdd()"
+      >
+        {{ (urlCount === 0 ? 'library.urlAddEmpty' : ('library.urlAdd' | pluralKey: urlCount)) | translate: { count: urlCount } }}
+        @if (urlAdder.adding()) {
+        <span class="button-spinner" aria-hidden="true"></span>
+        }
+      </button>
+    </div>
+  </dialog>
+  }
+</div>

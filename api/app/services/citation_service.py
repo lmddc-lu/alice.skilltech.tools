@@ -20,6 +20,8 @@ def build_citations(
     """
     citations: list[dict[str, Any]] = []
     for idx, source in enumerate(sources):
+        if source["knowledge_only"]:
+            continue
         meta = source.get("meta", {})
         citations.append(
             {
@@ -61,6 +63,7 @@ def build_debug_chunks(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "chunk_index": meta.get("chunk_index"),
                 "total_chunks": meta.get("total_chunks"),
                 "headings": meta.get("headings", []),
+                "knowledge_only": source["knowledge_only"],
             }
         )
     return chunks

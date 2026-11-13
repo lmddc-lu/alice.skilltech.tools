@@ -18,7 +18,8 @@ class RAGPromptBuilder:
     def run(
         self,
         query: str,
-        documents: list[Any] = None,
+        knowledge_only_file_ids: list[str],
+        documents: list[Any] | None = None,
         conversation_history: list[ChatMessage] | None = None,
         session_id: str | None = None,
         system_prompt: str | None = None,
@@ -30,6 +31,8 @@ class RAGPromptBuilder:
         :param system_prompt: persona text rendered into the system template as
             ``persona``. Not used as a raw system message.
         :param cite_sources: include citation instructions in the system prompt.
+        :param knowledge_only_file_ids: files whose sources are rendered without
+            an id or file name and left out of ``citations``.
         """
         active_rag_template = rag_template or self.default_rag_template
 
@@ -46,7 +49,12 @@ class RAGPromptBuilder:
         docs = documents or []
 
         template = Template(active_rag_template)
-        current_query = template.render(documents=docs, query=query)
+        knowledge_only = set(knowledge_only_file_ids)
+        current_query = template.render(
+            documents=with_rewritten_markers(docs),
+            query=query,
+            knowledge_only_file_ids=knowledge_only,
+        )
 
         messages.append(ChatMessage.from_user(current_query))
 
@@ -54,6 +62,8 @@ class RAGPromptBuilder:
         citations = []
         for i, doc in enumerate(docs):
             meta = doc.meta if hasattr(doc, "meta") else {}
+            if meta.get("file_id") in knowledge_only:
+                continue
             citations.append(
                 {
                     "id": i + 1,

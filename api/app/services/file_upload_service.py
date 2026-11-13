@@ -8,12 +8,12 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.core.storage import StorageManager, get_file_storage_path
 from app.models.enums import FileStatus, SourceType
 from app.models.schemas import FileUploadRequest, UploadedFileResponse
-from app.models.tables import UploadedFile, User
+from app.models.tables import DataSource, UploadedFile, User
 from app.repositories.datasource import DataSourceRepository
 from app.repositories.uploaded_file import UploadedFileRepository
 
@@ -52,10 +52,47 @@ class FileUploadManager:
     def calculate_file_hash(self, file_content: bytes) -> str:
         return hashlib.sha256(file_content).hexdigest()
 
-    def generate_stored_filename(self, original_filename: str) -> str:
-        unique_id = str(uuid.uuid4())[:12]
-        clean_name = original_filename.replace(" ", "_")
-        return f"{unique_id}_{clean_name}"
+    def file_extension(self, filename: str) -> str:
+        """Lowercased extension including the dot, or empty string."""
+        if "." not in filename.rsplit("/", 1)[-1]:
+            return ""
+        return "." + filename.rsplit(".", 1)[-1].lower()
+
+    def check_library_file(self, filename: str, size: int) -> LibraryFileProblem | None:
+        """The library rule a file breaks, or None when it can be stored.
+
+        Size is checked before type, so a file that breaks both reports
+        its size.
+        """
+        if size > LIBRARY_MAX_FILE_BYTES:
+            return LibraryFileProblem.FILE_TOO_LARGE
+        if self.file_extension(filename) not in LIBRARY_SUPPORTED_EXTENSIONS:
+            return LibraryFileProblem.UNSUPPORTED_TYPE
+        return None
+
+    def check_storage_limit(
+        self, session: Session, datasource_id: UUID, added_bytes: int
+    ) -> None:
+        """Raise LibraryUploadError when adding ``added_bytes`` to the file
+        pool would take it past LIBRARY_STORAGE_LIMIT_BYTES.
+
+        Locks the pool row until the caller's next commit, so a concurrent
+        upload waits and then counts the row this one creates. A negative
+        ``added_bytes`` (a text entry made shorter) always passes.
+        """
+        session.exec(
+            select(DataSource).where(DataSource.id == datasource_id).with_for_update()
+        ).one()
+        used = UploadedFileRepository(session).total_size(datasource_id)
+        limit = settings.LIBRARY_STORAGE_LIMIT_BYTES
+        if added_bytes > 0 and used + added_bytes > limit:
+            free = max(limit - used, 0)
+            raise LibraryUploadError(
+                LibraryUploadErrorCode.STORAGE_LIMIT_REACHED,
+                f"This needs {format_bytes(added_bytes)} but only "
+                f"{format_bytes(free)} of your {format_bytes(limit)} library "
+                "storage is free. Delete some files to add more.",
+            )
 
     def validate_file(self, upload_file: UploadFile) -> tuple[bool, str]:
         if not upload_file.filename:
@@ -131,6 +168,9 @@ class FileUploadManager:
             file_id=file_id,
             extension=extension,
         )
+
+        # the row create below commits, which releases the pool lock
+        self.check_storage_limit(session, datasource_id, file_size)
 
         uploaded_file = None
         try:
@@ -402,6 +442,9 @@ class FileUploadManager:
             file_id=file_id,
             extension=".txt",
         )
+
+        # the row create below commits, which releases the pool lock
+        self.check_storage_limit(session, datasource_id, file_size)
 
         uploaded_file = None
         try:

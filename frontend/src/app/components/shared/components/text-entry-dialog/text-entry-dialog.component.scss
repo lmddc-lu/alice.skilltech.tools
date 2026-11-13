@@ -75,3 +75,16 @@
   gap: 12px;
   color: var(--text-secondary, #6b7280);
 }
+
+.dialog-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--error-color);
+
+  .warning-icon {
+    width: 16px;
+    height: 16px;
+  }
+}

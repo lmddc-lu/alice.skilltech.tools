@@ -122,6 +122,10 @@ class UploadedFile(SQLModel, table=True):
     # dialog rather than an actual upload. drives inline edit on the frontend.
     is_free_text: bool = Field(default=False)
 
+    # true when chatbots may answer from this file but never cite it, and end
+    # users can never preview or download it.
+    knowledge_only: bool = Field(default=False)
+
     status: FileStatus = Field(default=FileStatus.UPLOADING)
     upload_date: datetime = Field(default_factory=lambda: datetime.now(UTC))
     processed_date: datetime | None = None

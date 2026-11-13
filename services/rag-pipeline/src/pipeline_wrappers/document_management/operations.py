@@ -4,6 +4,10 @@ from typing import Any
 from config import EMBEDDING_DIM
 from index_config import _get_client
 from loguru import logger
+from qdrant_client import models
+
+# meta keys DoclingChunker stamps a file's display name into
+FILE_NAME_META_KEYS = ("filename", "file_name", "source")
 
 
 def get_index_inventory(index_name: str) -> dict[str, Any]:
@@ -84,6 +88,65 @@ def get_index_inventory(index_name: str) -> dict[str, Any]:
             "index_name": index_name,
             "total_files": 0,
             "files": [],
+        }
+
+
+def rename_file(index_name: str, file_id: str, file_name: str) -> dict[str, Any]:
+    """Write a new display name on every chunk of a file, in place.
+
+    Only the name changes, so nothing is re-parsed or re-embedded: citations
+    show the new name right away, and the sync worker finds chunks whose name
+    already matches the library and skips the file. Uses a raw Qdrant client
+    so a missing collection is never created; it holds no chunks to rename.
+    """
+    try:
+        client = _get_client()
+        if not client.collection_exists(index_name):
+            return {
+                "success": True,
+                "action": "rename",
+                "error": None,
+                "index_name": index_name,
+                "documents_renamed": 0,
+            }
+
+        file_filter = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="meta.file_id", match=models.MatchValue(value=file_id)
+                )
+            ]
+        )
+        documents_renamed = client.count(
+            collection_name=index_name, count_filter=file_filter, exact=True
+        ).count
+        if documents_renamed:
+            client.set_payload(
+                collection_name=index_name,
+                payload=dict.fromkeys(FILE_NAME_META_KEYS, file_name),
+                key="meta",
+                points=file_filter,
+                wait=True,
+            )
+        logger.info(
+            f"Renamed {documents_renamed} documents of file_id {file_id} "
+            f"in index '{index_name}'"
+        )
+        return {
+            "success": True,
+            "action": "rename",
+            "error": None,
+            "index_name": index_name,
+            "documents_renamed": documents_renamed,
+        }
+    except Exception as e:
+        logger.error(f"Error renaming file_id '{file_id}' in index '{index_name}': {e}")
+        return {
+            "success": False,
+            "action": "rename",
+            "error": str(e),
+            "index_name": index_name,
+            "documents_renamed": 0,
         }
 
 

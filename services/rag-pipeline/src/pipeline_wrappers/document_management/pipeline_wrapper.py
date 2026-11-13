@@ -19,11 +19,12 @@ from .operations import (
     get_index_inventory,
     get_stats,
     list_files,
+    rename_file,
 )
 
 
 class DocumentManagementPipelineWrapper(BasePipelineWrapper):
-    """Document management operations (list, delete, stats)."""
+    """Document management operations (list, delete, stats, rename)."""
 
     def setup(self) -> None:
         self._document_stores = {}
@@ -70,9 +71,11 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
     ) -> dict[str, Any]:
         """Document management API.
 
-        :param action: 'list', 'delete', 'stats', 'inventory', or
-            'get_file_content'.
-        :param file_id: file UUID, preferred over file_name for get_file_content.
+        :param action: 'list', 'delete', 'stats', 'inventory',
+            'get_file_content', or 'rename'.
+        :param file_id: file UUID, preferred over file_name for
+            get_file_content; the file to rename for rename.
+        :param file_name: the new display name for rename.
         :param file_ids: stable meta.file_id values for rename-proof delete.
         """
         try:
@@ -81,6 +84,17 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
             # missing collection is a valid empty inventory.
             if action == "inventory":
                 return get_index_inventory(index_name or self._default_index)
+            # rename also uses a raw client, for the same reason
+            if action == "rename":
+                if not index_name or not file_id or not file_name:
+                    return {
+                        "success": False,
+                        "action": "rename",
+                        "error": "rename requires index_name, file_id and file_name",
+                        "index_name": index_name,
+                        "documents_renamed": 0,
+                    }
+                return rename_file(index_name, file_id, file_name)
 
             # delete with index_name but no file selectors targets the whole index
             is_index_deletion = (
@@ -123,7 +137,7 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
             else:
                 return {
                     "success": False,
-                    "error": f"Unknown action: {action}. Valid actions: list, delete, stats, inventory, get_file_content",
+                    "error": f"Unknown action: {action}. Valid actions: list, delete, stats, inventory, get_file_content, rename",
                     "index_name": index_name or self._default_index,
                 }
         except Exception as e:

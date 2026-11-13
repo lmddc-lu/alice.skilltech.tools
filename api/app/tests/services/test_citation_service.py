@@ -1,11 +1,14 @@
 from app.services.citation_service import build_citations, build_debug_chunks
 
 
-def _source(idx: int, *, content: str = "chunk text", **meta) -> dict:
+def _source(
+    idx: int, *, content: str = "chunk text", knowledge_only: bool = False
+) -> dict[str, str | float | bool | _ChunkMeta]:
     return {
         "content": content,
         "score": 0.9 - idx * 0.1,
         "document_id": f"doc-{idx}",
+        "knowledge_only": knowledge_only,
         "meta": {
             "filename": f"file-{idx}.pdf",
             "file_id": f"f-{idx}",
@@ -36,7 +39,9 @@ class TestBuildDebugChunks:
         assert chunks[0]["score"] == 0.9
 
     def test_tolerates_missing_meta(self) -> None:
-        chunks = build_debug_chunks([{"content": "bare", "score": None}])
+        chunks = build_debug_chunks(
+            [{"content": "bare", "score": None, "knowledge_only": False}]
+        )
 
         assert chunks[0]["file_name"] == "unknown"
         assert chunks[0]["headings"] == []

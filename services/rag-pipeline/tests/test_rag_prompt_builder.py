@@ -21,7 +21,7 @@ def _doc(content: str, **meta) -> StubDocument:
 class TestRAGPromptBuilder:
     def test_default_system_prompt_uses_helpful_assistant(self, builder_cls):
         builder = builder_cls()
-        result = builder.run(query="hi")
+        result = builder.run(knowledge_only_file_ids=[], query="hi")
 
         messages = result["prompt"]
         assert messages[0].role == "system"
@@ -30,7 +30,11 @@ class TestRAGPromptBuilder:
 
     def test_persona_is_injected_into_system_prompt(self, builder_cls):
         builder = builder_cls()
-        result = builder.run(query="hi", system_prompt="You are a SCORM expert.")
+        result = builder.run(
+            knowledge_only_file_ids=[],
+            query="hi",
+            system_prompt="You are a SCORM expert.",
+        )
 
         assert "You are a SCORM expert." in result["prompt"][0].content
         # default fallback must not appear when persona is set
@@ -38,12 +42,12 @@ class TestRAGPromptBuilder:
 
     def test_cite_sources_true_includes_citation_rule(self, builder_cls):
         builder = builder_cls()
-        result = builder.run(query="hi", cite_sources=True)
+        result = builder.run(knowledge_only_file_ids=[], query="hi", cite_sources=True)
         assert "Cite them using [1], [2]" in result["prompt"][0].content
 
     def test_cite_sources_false_omits_citation_rule(self, builder_cls):
         builder = builder_cls()
-        result = builder.run(query="hi", cite_sources=False)
+        result = builder.run(knowledge_only_file_ids=[], query="hi", cite_sources=False)
         assert "cite them using" not in result["prompt"][0].content
 
     def test_documents_are_rendered_as_sources_with_index(self, builder_cls):
@@ -52,7 +56,9 @@ class TestRAGPromptBuilder:
             _doc("first chunk", file_name="a.pdf"),
             _doc("second chunk", file_name="b.pdf", headings=["Intro", "Goals"]),
         ]
-        result = builder.run(query="What is X?", documents=docs)
+        result = builder.run(
+            knowledge_only_file_ids=[], query="What is X?", documents=docs
+        )
 
         user_content = result["prompt"][-1].content
         assert '<source id="1" file="a.pdf"' in user_content
@@ -64,7 +70,7 @@ class TestRAGPromptBuilder:
 
     def test_no_documents_renders_no_context_message(self, builder_cls):
         builder = builder_cls()
-        result = builder.run(query="hi", documents=[])
+        result = builder.run(knowledge_only_file_ids=[], query="hi", documents=[])
         assert "No context available." in result["prompt"][-1].content
 
     def test_conversation_history_is_inserted_between_system_and_user(
@@ -75,7 +81,9 @@ class TestRAGPromptBuilder:
             StubChatMessage("user", "earlier question"),
             StubChatMessage("assistant", "earlier answer"),
         ]
-        result = builder.run(query="follow up", conversation_history=history)
+        result = builder.run(
+            knowledge_only_file_ids=[], query="follow up", conversation_history=history
+        )
 
         roles = [m.role for m in result["prompt"]]
         assert roles == ["system", "user", "assistant", "user"]
@@ -90,7 +98,7 @@ class TestRAGPromptBuilder:
             ),
             _doc("b", source="b.txt"),  # falls back to source then unknown
         ]
-        result = builder.run(query="q", documents=docs)
+        result = builder.run(knowledge_only_file_ids=[], query="q", documents=docs)
 
         cites = result["citations"]
         assert len(cites) == 2
@@ -106,6 +114,7 @@ class TestRAGPromptBuilder:
     def test_custom_rag_template_is_honoured(self, builder_cls):
         builder = builder_cls()
         result = builder.run(
+            knowledge_only_file_ids=[],
             query="q",
             documents=[_doc("c1")],
             rag_template="Q: {{ query }} || COUNT: {{ documents | length }}",

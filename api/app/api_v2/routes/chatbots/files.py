@@ -66,7 +66,41 @@ def _get_linked_file(
     uploaded_file = session.get(UploadedFile, file_id)
     if not uploaded_file:
         raise HTTPException(status_code=404, detail="File not found")
-    if not getattr(uploaded_file, "is_free_text", False):
+    return uploaded_file
+
+
+def _get_previewable_linked_file(
+    session: SessionDep,
+    chatbot_service: ChatbotService,
+    chatbot: Chatbot,
+    file_id: UUID,
+) -> UploadedFile:
+    """The linked file an end user opens from a citation. 403 when knowledge only."""
+    uploaded_file = _get_linked_file(session, chatbot_service, chatbot, file_id)
+    if uploaded_file.knowledge_only:
+        raise HTTPException(
+            status_code=403,
+            detail=f"File {file_id} is knowledge only and cannot be previewed",
+        )
+    return uploaded_file
+
+
+@router.get("/chatbots/{chatbot_id}/files/{file_id}/text")
+def get_chatbot_text_entry(
+    chatbot_id: UUID,
+    file_id: UUID,
+    session: SessionDep,
+    user: UserDep,
+    chatbot_service: ChatbotServiceDep,
+) -> TextEntryContentResponse:
+    """Return the raw content of a free-text entry for editing."""
+    chatbot = chatbot_service.get_chatbot(chatbot_id)
+    if not chatbot:
+        raise HTTPException(status_code=404, detail="Chatbot not found")
+    AccessService.verify_ownership(chatbot, user)
+
+    uploaded_file = _get_linked_file(session, chatbot_service, chatbot, file_id)
+    if not uploaded_file.is_free_text:
         raise HTTPException(status_code=400, detail="File is not a text entry")
 
     storage = StorageManager()
@@ -217,36 +251,7 @@ def preview_file(
 
     AccessService.check_can_chat(chatbot, user, password)
 
-    kb_links = chatbot_service.get_knowledge_base_links(chatbot.knowledge_base_id)
-    file_belongs_to_chatbot = False
-    for link in kb_links:
-        datasource = session.get(DataSource, link.datasource_id)
-        if not datasource or datasource.source_type != SourceType.FILE:
-            continue
-        selections = SelectionService.parse_selections(link.selection)
-        file_ids = SelectionService.extract_file_ids(selections)
-        if UUID(file_id) in file_ids:
-            file_belongs_to_chatbot = True
-            break
-
-    if not file_belongs_to_chatbot:
-        raise HTTPException(status_code=404, detail="File not found in this chatbot")
-
-    uploaded_file = session.get(UploadedFile, UUID(file_id))
-    if not uploaded_file:
-        raise HTTPException(status_code=404, detail="File not found")
-
-    storage = StorageManager()
-    try:
-        response = storage.client.get_object(
-            bucket_name=storage.bucket_name,
-            object_name=uploaded_file.storage_path,
-        )
-    except Exception:
-        raise HTTPException(status_code=500, detail="Failed to retrieve file")
-
-    inline_types = {"application/pdf", "text/plain", "text/html", "text/csv"}
-    disposition_type = (
-        "inline" if uploaded_file.mime_type in inline_types else "attachment"
+    uploaded_file = _get_previewable_linked_file(
+        session, chatbot_service, chatbot, file_id
     )
     return stream_uploaded_file(uploaded_file)
