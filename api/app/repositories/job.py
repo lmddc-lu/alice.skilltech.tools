@@ -225,6 +225,23 @@ class JobRepository(BaseRepository[Job]):
         "JobFileState enum and _PROGRESS_STATE_WEIGHTS out of sync"
     )
 
+    # order of a file's states within one job, terminal states last. Several
+    # API processes consume job_progress_updates, so a file's messages can be
+    # applied out of order; a JobFile row only ever moves to a higher rank.
+    _FILE_STATE_RANK: dict[str, int] = {
+        JobFileState.PENDING.value: 0,
+        JobFileState.DOWNLOADING.value: 1,
+        JobFileState.DOWNLOADED.value: 2,
+        JobFileState.INGESTING.value: 3,
+        JobFileState.INGESTED.value: 4,
+        JobFileState.SKIPPED.value: 4,
+        JobFileState.FAILED.value: 4,
+    }
+
+    assert set(_FILE_STATE_RANK) == {s.value for s in JobFileState}, (
+        "JobFileState enum and _FILE_STATE_RANK out of sync"
+    )
+
     @classmethod
     def _percentage_from_state_counts(
         cls, state_counts: list[tuple[str, int]]
@@ -359,6 +376,11 @@ class JobRepository(BaseRepository[Job]):
         job as alive. ``file`` upserts a per-file row in jobfile and
         recomputes progress_current from terminal states.
 
+        The job row is locked until the commit, so the updates of one job
+        apply one at a time even though several API processes consume the
+        progress queue: two messages for a new file cannot both insert its
+        row, and the terminal-state recount sees every committed row.
+
         Args:
             job_id: Job to update.
             message: Optional aggregate progress message.
@@ -367,7 +389,9 @@ class JobRepository(BaseRepository[Job]):
             file: Optional per-file transition with keys external_file_id,
                 filename, state, error_message, error_detail, error_code.
         """
-        job = self.get(job_id)
+        job = self.session.exec(
+            select(Job).where(Job.id == job_id).with_for_update()
+        ).first()
         if not job:
             return None
 
@@ -390,6 +414,11 @@ class JobRepository(BaseRepository[Job]):
     def _upsert_job_file(self, job: Job, file: dict[str, Any], now: datetime) -> None:
         """Upsert a JobFile row and refresh denormalized Job counters.
 
+        A transition to a state that does not rank above the row's current
+        one is a late message (e.g. ``downloading`` applied after
+        ``downloaded``) and leaves the row and counters unchanged. Raises
+        ValueError for a state that is not a JobFileState.
+
         Does not commit, caller owns the transaction.
         """
         external_id = file.get("external_file_id")
@@ -399,7 +428,7 @@ class JobRepository(BaseRepository[Job]):
             )
             return
 
-        state = file.get("state") or JobFileState.PENDING.value
+        state = JobFileState(file.get("state") or JobFileState.PENDING.value).value
         filename = file.get("filename") or external_id
         error_message = file.get("error_message")
         error_detail = file.get("error_detail")
@@ -426,6 +455,12 @@ class JobRepository(BaseRepository[Job]):
                     updated_at=now,
                 )
             )
+        elif self._FILE_STATE_RANK[state] <= self._FILE_STATE_RANK[existing.state]:
+            logger.debug(
+                f"Job {job.id} file {external_id}: ignoring late state {state} "
+                f"(row is {existing.state})"
+            )
+            return
         else:
             existing.state = state
             existing.filename = filename

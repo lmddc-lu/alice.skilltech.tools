@@ -10,6 +10,8 @@ import {
   effect,
   inject,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
@@ -55,6 +57,9 @@ interface PersonaCard {
     ReindexConfirmDialogComponent,
     ConfirmDialogComponent,
     MlangPipe,
+    PluralKeyPipe,
+    RouterLink,
+    LanguageTabsComponent,
 ],
   templateUrl: './edit-chatbot.component.html',
   styleUrl: './edit-chatbot.component.scss',
@@ -100,6 +105,8 @@ export class EditChatbotComponent implements OnInit {
   private translate = inject(TranslateService);
 
   private static readonly POLL_INTERVAL_MS = 3000;
+  // refresh rate of the elapsed-time labels in the progress header
+  private static readonly CLOCK_TICK_MS = 1000;
 
   chatbot = signal<ChatbotItem | null>(null);
   loading = signal(false);
@@ -117,6 +124,27 @@ export class EditChatbotComponent implements OnInit {
         EditChatbotComponent.POLL_INTERVAL_MS
       );
       onCleanup(() => clearInterval(id));
+    });
+
+    effect((onCleanup) => {
+      const header = this.editHeader()?.nativeElement;
+      if (!header) return;
+      const observer = new ResizeObserver(([entry]) =>
+        this.editHeaderHeight.set(entry.borderBoxSize[0].blockSize)
+      );
+      observer.observe(header);
+      onCleanup(() => observer.disconnect());
+    });
+
+    // The sources summary reads per-file states from /files and the URL
+    // sources, which the job polling does not touch: re-fetch them each time
+    // a file finishes so the counts follow the running sync.
+    effect(() => {
+      this.jobDoneCount();
+      const chatbotId = untracked(() => this.chatbot()?.id);
+      if (!chatbotId || !untracked(this.isProcessing)) return;
+      this.loadFiles(chatbotId);
+      this.sourcesRefresh.update((v) => v + 1);
     });
   }
 
@@ -136,6 +164,7 @@ export class EditChatbotComponent implements OnInit {
           this.jobProgress.set(null);
           this.jobPhase.set(null);
           this.jobFiles.set([]);
+          this.jobStartedAt.set(null);
           this.filesExpanded.set(false);
           this.loadFiles(chatbotId);
         }
@@ -182,8 +211,11 @@ export class EditChatbotComponent implements OnInit {
   // update of the chatbot waiting for the user to confirm it
   pendingReindex = signal<PendingReindex | null>(null);
   isDeleting = signal(false);
-  // Recoverable sync/delete errors. The page-level `error` signal is fatal
-  // (hides the UI), so inline these instead.
+  // deletion waiting for the user to confirm it
+  showDeleteConfirm = signal(false);
+  // Recoverable errors, shown inline because the page-level `error` signal
+  // is fatal (hides the UI): starting or cancelling a sync, and deleting.
+  syncError = signal<string | null>(null);
   actionError = signal<string | null>(null);
 
   showPreview = signal(false);
@@ -192,10 +224,24 @@ export class EditChatbotComponent implements OnInit {
   jobProgress = signal<JobProgress | null>(null);
   jobPhase = signal<JobPhase | null>(null);
   jobFiles = signal<JobFile[]>([]);
+  jobStartedAt = signal<string | null>(null);
   filesExpanded = signal(false);
+  private now = nowSignal(EditChatbotComponent.CLOCK_TICK_MS);
 
   hasJobFiles = computed(() => this.jobFiles().length > 0);
   isWaitingMetadata = computed(() => this.jobPhase() === 'waiting_metadata');
+  jobCounts = computed(() => countJobFiles(this.jobFiles()));
+  private jobDoneCount = computed(() => this.jobCounts().done);
+  displayedJobFiles = computed(() => sortJobFilesForDisplay(this.jobFiles()));
+  currentFile = computed(() => currentJobFile(this.jobFiles()));
+  currentFileDuration = computed(() => {
+    const seconds = secondsSince(this.currentFile()?.updated_at ?? null, this.now());
+    return seconds === null ? null : durationLabel(seconds);
+  });
+  jobDuration = computed(() => {
+    const seconds = secondsSince(this.jobStartedAt(), this.now());
+    return seconds === null ? null : durationLabel(seconds);
+  });
 
   // Derived from the enriched /files endpoint (server joins the latest
   // JobFile row), so this survives API restarts without re-stitching
@@ -211,6 +257,7 @@ export class EditChatbotComponent implements OnInit {
     cancelled: 'editChatbot.syncError.cancelled',
     failed: 'editChatbot.syncError.failed',
     partial_failure: 'editChatbot.syncError.partialFailure',
+    moodle_download_denied: 'editChatbot.syncError.moodleDownloadDenied',
   };
 
   // Populated only on a failed sync; surfaced inline so the owner can act on
@@ -646,18 +693,39 @@ export class EditChatbotComponent implements OnInit {
       });
   }
 
+  // The OCR setting only applies when the files are read again, so with
+  // linked sources the change also starts an update, after confirmation.
   toggleForceOcr(forceOcr: boolean): void {
     const chatbot = this.chatbot();
     if (!chatbot) return;
 
+    if (chatbot.datasource_types.length === 0) {
+      this.saveForceOcr(chatbot.id, forceOcr, () => undefined);
+      return;
+    }
+    this.pendingReindex.set({
+      chatbotNames: [chatbot.name],
+      run: () =>
+        this.saveForceOcr(chatbot.id, forceOcr, () => this.synchronizeChatbot()),
+    });
+  }
+
+  private saveForceOcr(
+    chatbotId: string,
+    forceOcr: boolean,
+    onSaved: () => void
+  ): void {
+    this.syncError.set(null);
     this.chatbotService
-      .updateChatbot(chatbot.id, { force_ocr: forceOcr })
+      .updateChatbot(chatbotId, { force_ocr: forceOcr })
       .subscribe({
         next: (updatedChatbot) => {
           this.chatbot.set(updatedChatbot);
+          onSaved();
         },
         error: (err) => {
           console.error('Error updating force_ocr:', err);
+          this.syncError.set('editChatbot.forceOcrSaveFailed');
         },
       });
   }
@@ -682,7 +750,7 @@ export class EditChatbotComponent implements OnInit {
 
     this.isSynchronising.set(true);
     this.showPreview.set(false);
-    this.actionError.set(null);
+    this.syncError.set(null);
 
     this.chatbotService.synchronizeChatbot(chatbot.id).subscribe({
       next: (syncingChatbot) => {
@@ -691,7 +759,7 @@ export class EditChatbotComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error synchronizing chatbot:', err);
-        this.actionError.set('editChatbot.syncFailed');
+        this.syncError.set('editChatbot.syncFailed');
         this.isSynchronising.set(false);
       },
     });
@@ -702,19 +770,20 @@ export class EditChatbotComponent implements OnInit {
     if (!chatbot || this.isCancelling()) return;
 
     this.isCancelling.set(true);
+    this.syncError.set(null);
 
     this.chatbotService.cancelIndexing(chatbot.id).subscribe({
       next: (cancelledChatbot) => {
         this.jobProgress.set(null);
         this.jobPhase.set(null);
         this.jobFiles.set([]);
-        this.chatbot.update((c) =>
-          c ? { ...c, status: ChatbotStatus.ERROR } : null
-        );
+        this.jobStartedAt.set(null);
+        this.chatbot.set(cancelledChatbot);
         this.isCancelling.set(false);
       },
       error: (err) => {
         console.error('Error cancelling indexing:', err);
+        this.syncError.set('editChatbot.cancelFailed');
         this.isCancelling.set(false);
       },
     });

@@ -405,10 +405,17 @@ class KnowledgebaseService:
             logger.warning(f"Knowledge base {kb_id} not found")
             return
 
+        # the worker names the reason when the owner can act on it; an unknown
+        # code is a worker/API contract mismatch and raises
+        sync_error_code = message.get("sync_error_code")
+        last_sync_error = (
+            SyncErrorCode(sync_error_code) if sync_error_code else SyncErrorCode.FAILED
+        )
+
         self.kb_repo.update_knowledge_base(
             knowledge_base_id=UUID(kb_id),
             status="error",
-            last_sync_error=SyncErrorCode.FAILED,
+            last_sync_error=last_sync_error,
         )
 
         logger.warning(

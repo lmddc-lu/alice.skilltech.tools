@@ -43,8 +43,28 @@ class IndexingService:
         session: Session,
         knowledge_base_id: UUID,
         user: User,
-        force: bool = False,
-        force_ocr: bool = False,
+        force: bool,
+        force_ocr: bool,
+    ) -> dict[str, Any]:
+        """Prepare and publish a reindex job for a KB, one trigger at a time.
+
+        Triggers of the same KB are serialized by `uuid_advisory_lock`
+        so a second one always sees, and cancels, the job the first created.
+        """
+        async with uuid_advisory_lock(
+            session, knowledge_base_id, f"reindex of knowledge base {knowledge_base_id}"
+        ):
+            return await self._trigger_reindex_locked(
+                session, knowledge_base_id, user, force, force_ocr
+            )
+
+    async def _trigger_reindex_locked(
+        self,
+        session: Session,
+        knowledge_base_id: UUID,
+        user: User,
+        force: bool,
+        force_ocr: bool,
     ) -> dict[str, Any]:
         """Prepare and publish a reindex job for a KB.
 

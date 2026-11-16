@@ -8,6 +8,7 @@ config and storage so tests can drive it directly with stubs.
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import logging
 import re
@@ -31,6 +32,158 @@ from core.url_validation import UrlValidationError
 from storage.minio_client import StorageListingError, object_etag
 
 logger = logging.getLogger(__name__)
+
+
+class MissingCourseCacheError(Exception):
+    """A course selected for export has no course manifest in the cache."""
+
+
+class ExportCourseRef(TypedDict):
+    """The course fields of an export message that locate its cache."""
+
+    datasource_id: str
+    owner_id: str
+    moodle_domain: str
+    course_id: str
+
+
+class ExportObject(TypedDict):
+    """One cached object of a course, as an export lists it."""
+
+    key: str
+    # the course manifest filename (``Biology > Lab 2 > a.pdf``), or the
+    # object basename when the manifest does not know it
+    filename: str
+    size: int
+    # section, activity or glossary text, as opposed to a Moodle file
+    is_text: bool
+
+
+class InvalidCourseManifestError(Exception):
+    """text_content_manifest.json exists but is not a JSON object.
+
+    Raised instead of ingesting without the manifest: without it stale
+    objects are re-ingested unenriched and pruned records lose their file_id.
+    """
+
+
+# what the reconcile check decided for one course
+CourseCheck = Literal["absent", "current", "reconcile"]
+
+MANIFEST_NAME = "text_content_manifest.json"
+
+# course subfolder holding the HTML generated from sections, activities and
+# glossary entries
+TEXT_CONTENT_DIR = "text_content"
+
+
+def _course_file_relative_path(
+    section_num: int, activity_id: str, file_id: str, filename: str
+) -> str:
+    """Path of a Moodle file inside its course folder.
+
+    The section is part of the path, so when an activity moves to another
+    section the same file gets a new path while keeping its basename.
+    """
+    return f"section_{section_num}/activity_{activity_id}/file_{file_id}_{filename}"
+
+
+def _expected_course_paths(course: dict, text_storage_filenames: list[str]) -> set[str]:
+    """Course-relative paths of every object the export says the course holds:
+    each activity file at its current section, and each generated text item."""
+    paths = {f"{TEXT_CONTENT_DIR}/{name}" for name in text_storage_filenames}
+    for section in course.get("sections", []):
+        section_num = section.get("section_number", 0)
+        for activity in section.get("activities", []):
+            for file_info in activity.get("files", []):
+                paths.add(
+                    _course_file_relative_path(
+                        section_num,
+                        str(activity["id"]),
+                        str(file_info["id"]),
+                        file_info["filename"],
+                    )
+                )
+    return paths
+
+
+def selected_course_ids(selected_files: list[str]) -> list[str]:
+    """Course ids of the `course:<id>` selections, in selection order."""
+    return [s.split(":")[1] for s in selected_files if s.startswith("course:")]
+
+
+def failed_course_results(
+    datasource_id: str, selected_files: list[str], error: BaseException
+) -> list[CourseResult]:
+    """A failed result for every selected course, for a failure that happened
+    before any course was tried (the Moodle connection check)."""
+    return [
+        {
+            "datasource_id": datasource_id,
+            "course_id": course_id,
+            "outcome": CourseSyncOutcome.FAILED,
+            "error": course_error_text(error),
+        }
+        for course_id in selected_course_ids(selected_files)
+    ]
+
+
+def _unescape_activity(activity: dict) -> dict:
+    unescaped = dict(activity)
+    if "name" in activity:
+        unescaped["name"] = html.unescape(activity["name"])
+    content_data = activity.get("content_data")
+    if isinstance(content_data, dict) and content_data.get("type") == "glossary":
+        unescaped["content_data"] = {
+            **content_data,
+            "entries": [
+                {**entry, "concept": html.unescape(entry.get("concept") or "")}
+                for entry in content_data.get("entries") or []
+            ],
+        }
+    return unescaped
+
+
+def unescape_course_names(course: dict) -> dict:
+    """A copy of an exported course with its display names unescaped.
+
+    The Moodle export sends course, section, activity and glossary entry
+    names HTML-escaped ("H&amp;M"). They are plain text in Alice (cache file
+    names, citations, course names), so they are unescaped once here, where a
+    course enters the adapter. HTML fields (summaries, descriptions, content)
+    and file names are left as sent.
+    """
+    unescaped = dict(course)
+    for key in ("fullname", "shortname"):
+        if key in course:
+            unescaped[key] = html.unescape(course[key])
+    if "sections" in course:
+        unescaped["sections"] = [
+            _unescape_section(section) for section in course["sections"]
+        ]
+    return unescaped
+
+
+def _unescape_section(section: dict) -> dict:
+    unescaped = dict(section)
+    if "name" in section:
+        unescaped["name"] = html.unescape(section["name"])
+    if "activities" in section:
+        unescaped["activities"] = [
+            _unescape_activity(activity) for activity in section["activities"]
+        ]
+    return unescaped
+
+
+def _course_result(
+    datasource_id: str, course_id: str, outcome: str, error: BaseException | None
+) -> CourseResult:
+    return {
+        "datasource_id": datasource_id,
+        "course_id": course_id,
+        "outcome": outcome,
+        "error": course_error_text(error) if error is not None else None,
+    }
 
 
 def _hash_file(path: Path) -> str:
@@ -132,7 +285,7 @@ class MoodleSourceAdapter(SourceAdapter):
                 limit=limit,
             )
             courses = response.get("courses", [])
-            all_courses.extend(courses)
+            all_courses.extend(unescape_course_names(course) for course in courses)
             pagination = response.get("pagination", {})
             if not pagination.get("has_more", False):
                 break
@@ -449,7 +602,8 @@ class MoodleSourceAdapter(SourceAdapter):
             if len(plain_text) >= 50:
                 sanitized = self.sanitize_html(summary)
                 html_content = (
-                    f"<h1>{course_name} &gt; {section_name}</h1>\n{sanitized}"
+                    f"<h1>{html.escape(course_name)} &gt; "
+                    f"{html.escape(section_name)}</h1>\n{sanitized}"
                 )
                 filename = f"moodle_section_{section_id}.html"
                 file_path = temp_dir / filename
@@ -509,7 +663,8 @@ class MoodleSourceAdapter(SourceAdapter):
                     content, files=activity.get("files") or []
                 )
                 html_content = (
-                    f"<h1>{course_name} &gt; {activity_name}</h1>\n{sanitized}"
+                    f"<h1>{html.escape(course_name)} &gt; "
+                    f"{html.escape(activity_name)}</h1>\n{sanitized}"
                 )
                 act_filename = f"moodle_activity_{activity_id}.html"
                 act_path = temp_dir / act_filename
@@ -561,8 +716,9 @@ class MoodleSourceAdapter(SourceAdapter):
             entry_id = str(entry.get("id", ""))
 
             html_content = (
-                f"<h1>{course_name} &gt; {activity_name} &gt; {concept}</h1>\n"
-                f"<h2>{concept}</h2>\n{self.sanitize_html(definition)}"
+                f"<h1>{html.escape(course_name)} &gt; {html.escape(activity_name)}"
+                f" &gt; {html.escape(concept)}</h1>\n"
+                f"<h2>{html.escape(concept)}</h2>\n{self.sanitize_html(definition)}"
             )
             filename = f"moodle_glossary_{activity_id}_{entry_id}.html"
             file_path = temp_dir / filename
@@ -609,7 +765,6 @@ class MoodleSourceAdapter(SourceAdapter):
             logger.info(f"Downloading course: {course['fullname']} (ID: {course_id})")
             course_name = course.get("fullname", "Unknown Course")
             files_downloaded = 0
-            access_denied = 0
 
             # manifest maps S3 filenames to metadata (source_url, display name)
             # for both attached files and extracted text content
@@ -629,70 +784,46 @@ class MoodleSourceAdapter(SourceAdapter):
                     activity_name = activity.get("name", "Unnamed Activity")
                     activity_url = activity.get("activity_url", "")
                     activity_files = activity.get("files", [])
-                    for idx, file_info in enumerate(activity_files):
-                        try:
-                            file_id = str(file_info["id"])
-                            filename = file_info["filename"]
-                            local_file_path = temp_dir / f"{file_id}_{filename}"
+                    # a failed download raises and fails the course sync
+                    # before the manifest and prune below, so a file is never
+                    # kept in storage but silently left out of the index
+                    for file_info in activity_files:
+                        file_id = str(file_info["id"])
+                        filename = file_info["filename"]
+                        local_file_path = temp_dir / f"{file_id}_{filename}"
 
-                            if client.download_file(
-                                file_info["download_url"],
-                                local_file_path,
-                                show_progress=False,
-                            ):
-                                storage_path = self._course_file_storage_path(
-                                    owner_email,
-                                    datasource_id,
-                                    moodle_domain,
-                                    course_id,
-                                    section_num,
-                                    activity_id,
-                                    file_id,
-                                    filename,
-                                )
-                                self._upload_file_to_storage(
-                                    local_file_path, storage_path
-                                )
-                                s3_basename = Path(storage_path).name
-                                manifest[s3_basename] = {
-                                    "source_url": activity_url,
-                                    "filename": (
-                                        f"{course_name} > {activity_name} > {filename}"
-                                    ),
-                                    "file_id": (
-                                        f"moodle_file_{course_id}_"
-                                        f"{activity_id}_{file_id}"
-                                    ),
-                                    # Moodle's contenthash from the export;
-                                    # reconcile compares it to detect in-place
-                                    # file edits without downloading
-                                    "content_hash": file_info.get("hash"),
-                                }
-                                files_downloaded += 1
-                                local_file_path.unlink()
-                        except MoodleAccessException as e:
-                            # token lacks permission on this activity's
-                            # resource, every sibling file is the same
-                            # resource in another language/format and will
-                            # fail the same way. skip the rest of the
-                            # activity instead of replaying the failure.
-                            remaining = len(activity_files) - idx - 1
-                            access_denied += remaining + 1
-                            logger.warning(
-                                "Access denied to activity %s (%s) in course %s: %s. "
-                                "Skipping %d sibling file(s).",
-                                activity_id,
-                                activity_name,
-                                course_id,
-                                e,
-                                remaining,
-                            )
-                            break
-                        except Exception as e:
-                            logger.error(
-                                f"Error downloading file "
-                                f"{file_info.get('filename', 'unknown')}: {e}"
-                            )
+                        client.download_file(
+                            file_info["download_url"],
+                            local_file_path,
+                            show_progress=False,
+                        )
+                        storage_path = self._course_file_storage_path(
+                            owner_id,
+                            datasource_id,
+                            moodle_domain,
+                            course_id,
+                            section_num,
+                            activity_id,
+                            file_id,
+                            filename,
+                        )
+                        self._upload_file_to_storage(local_file_path, storage_path)
+                        s3_basename = Path(storage_path).name
+                        manifest[s3_basename] = {
+                            "source_url": activity_url,
+                            "filename": (
+                                f"{course_name} > {activity_name} > {filename}"
+                            ),
+                            "file_id": (
+                                f"moodle_file_{course_id}_{activity_id}_{file_id}"
+                            ),
+                            # Moodle's contenthash from the export;
+                            # reconcile compares it to detect in-place
+                            # file edits without downloading
+                            "content_hash": file_info.get("hash"),
+                        }
+                        files_downloaded += 1
+                        local_file_path.unlink()
 
             text_items = self.extract_text_content(
                 course,
@@ -702,24 +833,8 @@ class MoodleSourceAdapter(SourceAdapter):
                 moodle_domain,
             )
 
-            # every downloadable file was access-denied and no text content came
-            # through: the token can read the course export but lacks the
-            # file-download capability. Returning 0 here would let the job
-            # complete "successfully" having ingested nothing (or serving only a
-            # stale copy already in storage), so fail loudly with a permission
-            # error the operator can act on. Raised before the prune below so a
-            # usable stale object is not deleted on the way out.
-            if files_downloaded == 0 and access_denied > 0 and not text_items:
-                raise MoodleAccessException(
-                    f"Token lacks download permission for course {course_id} "
-                    f"('{course_name}'): all {access_denied} file(s) denied and "
-                    f"no text content available"
-                )
-
             if text_items:
-                text_content_prefix = (
-                    f"{base_path}/moodle/{domain_clean}/course_{course_id}/text_content"
-                )
+                text_content_prefix = f"{course_path}/{TEXT_CONTENT_DIR}"
                 for item in text_items:
                     storage_path = f"{text_content_prefix}/{item['storage_filename']}"
                     self._upload_file_to_storage(item["local_path"], storage_path)
@@ -753,19 +868,16 @@ class MoodleSourceAdapter(SourceAdapter):
 
             # Reconcile storage against the live course export: objects that
             # are no longer part of the course (a file removed or replaced
-            # upstream) are stale leftovers that would otherwise be re-ingested
-            # with no manifest metadata. The expected set is built from the
-            # export itself, not the download-gated manifest, so a file that
-            # merely failed to download this run stays expected and is kept.
-            expected_basenames = {item["storage_filename"] for item in text_items}
-            for section in course.get("sections", []):
-                for activity in section.get("activities", []):
-                    for file_info in activity.get("files", []):
-                        file_id = str(file_info["id"])
-                        filename = file_info["filename"]
-                        expected_basenames.add(f"file_{file_id}_{filename}")
+            # upstream, or left at its old section after its activity moved)
+            # are stale leftovers that would otherwise be re-ingested. The
+            # expected set is built from the export itself, not the
+            # download-gated manifest, so a file that merely failed to
+            # download this run stays expected and is kept.
+            expected_paths = _expected_course_paths(
+                course, [item["storage_filename"] for item in text_items]
+            )
             pruned_basenames = self._prune_stale_course_objects(
-                course_path, expected_basenames
+                course_path, expected_paths
             )
             # carry each pruned object's stable file_id (recovered from the
             # pre-sync manifest) so the index delete can match on it instead of
@@ -792,49 +904,62 @@ class MoodleSourceAdapter(SourceAdapter):
             raise MoodleConnectionError(f"Error during course download: {e}")
 
     def _prune_stale_course_objects(
-        self, course_path: str, expected_basenames: set[str]
+        self, course_path: str, expected_paths: set[str]
     ) -> list[str]:
         """Delete storage objects under course_path no longer in the course.
 
-        Returns the basenames that were pruned, so the caller can delete the
-        matching documents from the vector index too. expected_basenames is
-        derived from the live Moodle export, so only files genuinely
-        removed/replaced upstream are pruned; the manifest is always kept. Only
-        reached after a successful export, so an empty expected set means the
-        course was genuinely emptied upstream, its stale objects are still
-        pruned (logged at warning so a mass delete stays visible).
+        expected_paths holds course-relative paths derived from the live
+        Moodle export, so only objects genuinely removed/replaced upstream, or
+        left at an old section after their activity moved, are deleted; the
+        manifest is always kept. Only reached after a successful export, so an
+        empty expected set means the course was genuinely emptied upstream,
+        its stale objects are still pruned (logged at warning so a mass delete
+        stays visible).
+
+        Returns the basenames of pruned objects that are gone from the course,
+        so the caller can delete the matching documents from the vector index
+        too. An old copy of a moved file is deleted from storage but not
+        returned: it shares its basename and file_id with the current copy,
+        whose documents the index delete would otherwise drop.
         """
+        listing_prefix = _course_listing_prefix(course_path)
         try:
             objects = list(
-                self.storage.list_objects(self.config.bucket_name, course_path)
+                self.storage.list_objects(self.config.bucket_name, listing_prefix)
             )
         except Exception as e:
             logger.warning(f"Could not list {course_path} for pruning: {e}")
             return []
 
-        if not expected_basenames and objects:
+        if not expected_paths and objects:
             logger.warning(
                 f"Course at {course_path} has no current files in the export; "
                 f"pruning all stale objects"
             )
 
+        expected_basenames = {Path(path).name for path in expected_paths}
         pruned: list[str] = []
+        removed = 0
         for obj in objects:
             obj_name = str(obj.object_name)
-            basename = Path(obj_name).name
-            if (
-                basename == "text_content_manifest.json"
-                or basename in expected_basenames
-            ):
+            relative_path = obj_name.removeprefix(listing_prefix)
+            if relative_path == MANIFEST_NAME or relative_path in expected_paths:
                 continue
             try:
                 self.storage.remove_object(self.config.bucket_name, obj_name)
-                pruned.append(basename)
                 logger.info(f"Pruned stale course object: {obj_name}")
             except Exception as e:
                 logger.warning(f"Failed to prune {obj_name}: {e}")
-        if pruned:
-            logger.info(f"Pruned {len(pruned)} stale object(s) under {course_path}")
+                continue
+            removed += 1
+            basename = Path(obj_name).name
+            if basename not in expected_basenames:
+                pruned.append(basename)
+        if removed:
+            logger.info(
+                f"Pruned {removed} stale object(s) under {course_path}, "
+                f"{len(pruned)} gone from the course"
+            )
         return pruned
 
     def _course_file_storage_path(
@@ -852,8 +977,7 @@ class MoodleSourceAdapter(SourceAdapter):
         base_path = get_connection_path(owner_id, datasource_id)
         return (
             f"{base_path}/moodle/{domain_clean}/course_{course_id}/"
-            f"section_{section_num}/activity_{activity_id}/"
-            f"file_{file_id}_{filename}"
+            f"{_course_file_relative_path(section_num, activity_id, file_id, filename)}"
         )
 
     def _upload_file_to_storage(self, local_file_path: Path, storage_path: str) -> None:
@@ -1010,15 +1134,21 @@ class MoodleSourceAdapter(SourceAdapter):
                         item["local_path"]
                     )
                     expected_names[item["storage_filename"]] = item["filename"]
+            expected_paths = _expected_course_paths(
+                course, [item["storage_filename"] for item in text_items]
+            )
 
-            actual_basenames: set[str] = set()
+            # course-relative paths, so a file left at its old section after
+            # its activity moved counts as stale (and its new path as missing)
+            listing_prefix = _course_listing_prefix(course_path)
+            actual_paths: set[str] = set()
             try:
                 for obj in self.storage.list_objects(
-                    self.config.bucket_name, course_path
+                    self.config.bucket_name, listing_prefix
                 ):
-                    basename = Path(str(obj.object_name)).name
-                    if basename != "text_content_manifest.json":
-                        actual_basenames.add(basename)
+                    relative_path = str(obj.object_name).removeprefix(listing_prefix)
+                    if relative_path != MANIFEST_NAME:
+                        actual_paths.add(relative_path)
             except Exception as e:
                 # an empty or partial listing would make every object look
                 # missing and re-download the whole course
@@ -1028,8 +1158,8 @@ class MoodleSourceAdapter(SourceAdapter):
                 ) from e
             actual_basenames = {Path(path).name for path in actual_paths}
 
-            missing = set(expected_hashes) - actual_basenames
-            stale = actual_basenames - set(expected_hashes)
+            missing = expected_paths - actual_paths
+            stale = actual_paths - expected_paths
             changed = {
                 basename
                 for basename, expected_hash in expected_hashes.items()
@@ -1117,11 +1247,11 @@ class MoodleSourceAdapter(SourceAdapter):
         objects: list[dict] = []
         skipped_stale = 0
         try:
-            for obj in self.storage.list_objects(self.config.bucket_name, course_path):
-                obj_name = str(obj.object_name)
-                obj_basename = Path(obj_name).name
-
-                if obj_basename == "text_content_manifest.json":
+            for obj in self.storage.list_objects(
+                self.config.bucket_name, _course_listing_prefix(course_path)
+            ):
+                obj_basename = Path(str(obj.object_name)).name
+                if obj_basename == MANIFEST_NAME:
                     continue
 
                 in_manifest = obj_basename in manifest
@@ -1202,9 +1332,21 @@ class MoodleSourceAdapter(SourceAdapter):
                 f"expected a JSON object. Delete it and run a forced sync to "
                 f"rebuild it"
             )
-        except Exception as e:
-            logger.warning(f"Unexpected error loading manifest {manifest_path}: {e}")
-        return {}
+        logger.info(
+            f"Loaded manifest with {len(manifest)} text content "
+            f"entries from {manifest_path}"
+        )
+        return manifest
+
+
+def _course_listing_prefix(course_path: str) -> str:
+    """S3 prefix that lists one course folder and nothing else.
+
+    S3 prefixes are plain string matches, so without the trailing slash
+    `course_1` would also list `course_10/`, `course_11/`, ... and pruning
+    course 1 would delete those courses' files.
+    """
+    return f"{course_path}/"
 
 
 def _clean_moodle_domain(moodle_domain: str) -> str:

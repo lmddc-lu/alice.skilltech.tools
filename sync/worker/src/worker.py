@@ -39,6 +39,11 @@ from storage.minio_client import MinioStorage
 
 logger = logging.getLogger(__name__)
 
+# sync_error_code values sent on job failures, stored by the API as the
+# knowledge base's last_sync_error. Mirrored by SyncErrorCode in
+# api/app/models/enums.py.
+SYNC_ERROR_MOODLE_DOWNLOAD_DENIED = "moodle_download_denied"
+
 # generic user-facing message; specific converter error goes in error_detail for admin triage
 USER_FACING_INGEST_ERROR = "Could not process file"
 
@@ -332,6 +337,7 @@ class SyncWorker:
                     error_kind="auth"
                     if isinstance(e, MoodleAuthenticationError)
                     else "connection",
+                    course_results=[],
                 )
             except Exception as e:
                 job_status["value"] = JOB_STATUS_FAILED
@@ -1257,13 +1263,17 @@ class SyncWorker:
 
         error_kind is the failure-dashboard bucket, set here where the
         exception type is known; without it the API falls back to
-        string-matching on the error message.
+        string-matching on the error message. sync_error_code is the reason
+        shown to the chatbot owner; without it the API stores "failed".
+        course_results go on the content sync and ingestion payloads only.
         """
         base: dict = {"job_id": job_id, "error": error_msg}
         if error_detail:
             base["error_detail"] = error_detail
         if error_kind:
             base["error_kind"] = error_kind
+        if sync_error_code:
+            base["sync_error_code"] = sync_error_code
         if routing_key == QueueNames.METADATA_SYNC:
             return (
                 self.metadata_sync_queue.failed_name,
@@ -1312,7 +1322,14 @@ class SyncWorker:
                 job_id = message.get("job_id")
 
             built = self._build_failure_payload(
-                method.routing_key, message, job_id, error_msg, error_detail, error_kind
+                method.routing_key,
+                message,
+                job_id,
+                error_msg,
+                error_detail,
+                error_kind,
+                sync_error_code,
+                course_results=course_results,
             )
             if built is not None:
                 queue, payload = built

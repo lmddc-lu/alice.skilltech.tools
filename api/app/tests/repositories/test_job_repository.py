@@ -491,6 +491,60 @@ class TestJobProgress:
         # derived from the most recent file update
         assert "Timeline_ESPR.png" in (job.progress_message or "")
 
+    def test_late_file_states_do_not_move_a_row_back(
+        self, db: Session, test_user: User
+    ) -> None:
+        """Several API processes consume the progress queue, so a file's
+        messages can be applied out of order. A late message must not
+        overwrite a later state, or the file shows as downloading (or
+        processing) after it was processed."""
+        job_repo = JobRepository(db)
+        job = job_repo.create_job(job_type=JobType.INGESTION, user_id=test_user.id)
+        job_repo.start_job(job.id)
+
+        def send(external_id: str, state: JobFileState) -> None:
+            job_repo.update_progress(
+                job.id,
+                file={
+                    "external_file_id": external_id,
+                    "filename": f"{external_id}.html",
+                    "state": state.value,
+                },
+            )
+
+        # prep phase: downloaded applied before downloading
+        send("moodle_activity_24_199", JobFileState.DOWNLOADED)
+        send("moodle_activity_24_199", JobFileState.DOWNLOADING)
+        # a terminal state is never overwritten, not even by another one
+        send("moodle_file_12_242_18053", JobFileState.INGESTED)
+        send("moodle_file_12_242_18053", JobFileState.INGESTING)
+        send("moodle_file_12_242_18053", JobFileState.FAILED)
+
+        by_id = {
+            jf.external_file_id: jf.state
+            for jf in db.exec(select(JobFile).where(JobFile.job_id == job.id))
+        }
+        assert by_id == {
+            "moodle_activity_24_199": JobFileState.DOWNLOADED.value,
+            "moodle_file_12_242_18053": JobFileState.INGESTED.value,
+        }
+        db.refresh(job)
+        assert job.progress_current == 1
+
+    def test_unknown_file_state_is_rejected(self, db: Session, test_user: User) -> None:
+        job_repo = JobRepository(db)
+        job = job_repo.create_job(job_type=JobType.INGESTION, user_id=test_user.id)
+
+        with pytest.raises(ValueError, match="uploading"):
+            job_repo.update_progress(
+                job.id,
+                file={
+                    "external_file_id": "1",
+                    "filename": "one.pdf",
+                    "state": "uploading",
+                },
+            )
+
     def test_total_files_respects_declared_total(
         self, db: Session, test_user: User
     ) -> None:

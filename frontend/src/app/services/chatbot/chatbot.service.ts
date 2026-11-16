@@ -96,8 +96,16 @@ export class ChatbotService {
     );
   }
 
-  createChatbotFromMoodle(data: CreateFromMoodleData): Observable<ChatbotItem> {
-    const formData = new FormData();
+  // one request for every family, so a save starts at most one sync
+  setSources(
+    chatbotId: string,
+    update: ChatbotSourcesUpdate
+  ): Observable<SourcesUpdateResponse> {
+    return this.http.put<SourcesUpdateResponse>(
+      `${this.baseUrl}/${chatbotId}/sources`,
+      update
+    );
+  }
 
     formData.append('name', data.name);
 

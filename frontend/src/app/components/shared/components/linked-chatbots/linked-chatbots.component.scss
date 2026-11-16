@@ -1,0 +1,66 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.unused {
+  color: var(--gray-400);
+  border: 1px dashed var(--gray-300);
+  white-space: nowrap;
+}
+
+// the lone "not used" chip keeps its width; the item name next to it
+// truncates instead
+:host:has(.unused) {
+  flex-shrink: 0;
+}
+
+.chatbot {
+  color: var(--gray-700);
+  background: var(--gray-100);
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  .chatbot-icon {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    background-color: var(--gray-500);
+    mask: url('/icons/icon_chatbot2.svg') no-repeat center / contain;
+    -webkit-mask: url('/icons/icon_chatbot2.svg') no-repeat center / contain;
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    background: var(--gray-200);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+  }
+}
+
+.more {
+  color: var(--gray-600);
+  background: var(--gray-100);
+}

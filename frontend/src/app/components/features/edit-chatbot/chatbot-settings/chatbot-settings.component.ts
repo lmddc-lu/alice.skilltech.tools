@@ -16,6 +16,22 @@ import {
   ReindexFrequency,
 } from '../../../../interfaces/chatbot-i';
 import { ChatbotService } from '../../../../services/chatbot/chatbot.service';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ChatbotExportComponent } from '../chatbot-export/chatbot-export.component';
+
+// Chatbot settings saved by an on/off switch.
+type ChatbotToggle = 'enabled' | 'api_enabled' | 'persist_session' | 'pii_filter_enabled';
+
+// Weekdays of a reindex schedule, 0=Monday (APScheduler convention).
+export const DAYS_OF_WEEK: readonly { value: number; labelKey: string }[] = [
+  { value: 0, labelKey: 'editChatbot.dayMonday' },
+  { value: 1, labelKey: 'editChatbot.dayTuesday' },
+  { value: 2, labelKey: 'editChatbot.dayWednesday' },
+  { value: 3, labelKey: 'editChatbot.dayThursday' },
+  { value: 4, labelKey: 'editChatbot.dayFriday' },
+  { value: 5, labelKey: 'editChatbot.daySaturday' },
+  { value: 6, labelKey: 'editChatbot.daySunday' },
+];
 
 @Component({
   selector: 'app-chatbot-settings',
@@ -327,15 +343,7 @@ export class ChatbotSettingsComponent {
     return 45;
   });
 
-  daysOfWeek: readonly { value: number; labelKey: string }[] = [
-    { value: 0, labelKey: 'editChatbot.dayMonday' },
-    { value: 1, labelKey: 'editChatbot.dayTuesday' },
-    { value: 2, labelKey: 'editChatbot.dayWednesday' },
-    { value: 3, labelKey: 'editChatbot.dayThursday' },
-    { value: 4, labelKey: 'editChatbot.dayFriday' },
-    { value: 5, labelKey: 'editChatbot.daySaturday' },
-    { value: 6, labelKey: 'editChatbot.daySunday' },
-  ];
+  daysOfWeek = DAYS_OF_WEEK;
 
   daysOfMonth: readonly number[] = Array.from(
     { length: 28 },

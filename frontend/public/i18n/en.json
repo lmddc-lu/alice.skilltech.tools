@@ -284,10 +284,27 @@
         "currentlyActive": "Chatbot is currently online and accessible",
         "currentlyDisabled": "Chatbot is currently offline",
         "cancelling": "Cancelling...",
-        "updateContent": "Update chatbot with latest content",
-        "forceOcr": "Force OCR",
-        "forceOcrHint": "Forces text recognition on all pages. Recommended for scanned or image-heavy documents. May reduce quality for documents with embedded text.",
-        "reindexSchedule": "Reindex Schedule",
+        "updateChatbot": "Update chatbot",
+        "cancelUpdate": "Cancel update",
+        "cancelFailed": "Could not cancel the update. Please try again.",
+        "freshnessAsOf": "The chatbot answers with content from {{time}}",
+        "freshnessNever": "The chatbot has not been updated yet",
+        "freshnessUpdating": "Update in progress. The chatbot uses the new content as soon as it finishes.",
+        "freshnessDynamicHint": "Moodle courses and web pages are not followed live.",
+        "freshnessNoSchedule": "No automatic update. You can schedule one in the settings below.",
+        "freshnessWeekly": "Automatic update: every week ({{day}} at {{time}})",
+        "freshnessMonthly": "Automatic update: every month (day {{day}} at {{time}})",
+        "updateReason": {
+            "rebuild": "Alice's indexing configuration changed: update the chatbot to rebuild its index, which can improve the quality of its answers.",
+            "lastFailed": "The last update did not complete: start it again to finish it.",
+            "failedFiles": "Some files could not be processed: an update will try to read them again."
+        },
+        "forceOcrSaveFailed": "Could not save the OCR setting. Please try again.",
+        "advancedOptions": "Advanced options",
+        "forceOcrOn": "OCR forced",
+        "forceOcr": "Force OCR on all pages",
+        "forceOcrHint": "Scanned documents and images are already read automatically. Only turn this on if the chatbot cannot find the text of a PDF or quotes it as gibberish (for example a scanned PDF with a bad text layer). All documents will be read again, which slows down indexing.",
+        "reindexSchedule": "Automatic update",
         "scheduleEnabled": "Scheduled",
         "scheduleDisabled": "Not scheduled",
         "scheduleHint": "Automatically refresh content from the linked Moodle course on a recurring schedule.",
@@ -448,9 +465,79 @@
         "rotateApiKeyFailed": "Failed to rotate the API key. Please try again.",
         "apiDocumentation": "View API Documentation",
         "processingProgress": "Processing... {{percentage}}%",
-        "waitingMetadata": "Waiting on Moodle metadata refresh...",
-        "files": "files",
-        "confirmDeleteMessage": "Are you sure you want to delete \"{{name}}\"? This action cannot be undone."
+        "waitingMetadata": "Fetching sources... this can take a few minutes",
+        "fileUnchanged": "Unchanged since the last update",
+        "progress": {
+            "filesDone": {
+                "one": "{{done}} of {{total}} file done",
+                "other": "{{done}} of {{total}} files done"
+            },
+            "runningFor": "running for {{duration}}",
+            "processing": "Processing",
+            "moreInProgress": {
+                "one": "+ {{count}} more",
+                "other": "+ {{count}} more"
+            },
+            "downloading": "Downloading",
+            "processed": {
+                "one": "{{count}} processed",
+                "other": "{{count}} processed"
+            },
+            "unchanged": {
+                "one": "{{count}} unchanged",
+                "other": "{{count}} unchanged"
+            },
+            "failed": "{{count}} failed",
+            "inProgress": "{{count}} in progress",
+            "downloaded": {
+                "one": "{{count}} downloaded",
+                "other": "{{count}} downloaded"
+            },
+            "waiting": "{{count}} waiting",
+            "showFiles": "Show files",
+            "hideFiles": "Hide files",
+            "durationSeconds": "{{seconds}} s",
+            "durationMinutes": "{{minutes}} min {{seconds}} s",
+            "durationHours": "{{hours}} h {{minutes}} min"
+        },
+        "contentSources": "Content sources",
+        "contentSourcesHint": "Removing a source does not delete it from your library.",
+        "addSources": "Manage sources",
+        "sourcesEmptyTitle": "No content sources linked yet",
+        "sourcesEmptyHint": "This chatbot answers from its persona only. Link files, Moodle courses or web pages from your library to ground its answers.",
+        "sourcesFilesGroup": "Files",
+        "sourcesMoodleGroup": "Moodle",
+        "sourcesFilesSummary": {
+            "one": "{{count}} file · {{size}}",
+            "other": "{{count}} files · {{size}}"
+        },
+        "sourcesTextSummary": {
+            "one": "{{count}} text entry",
+            "other": "{{count}} text entries"
+        },
+        "sourcesMoodleConnections": {
+            "one": "{{count}} connection",
+            "other": "{{count}} connections"
+        },
+        "sourcesMoodleCourses": {
+            "one": "{{count}} course selected",
+            "other": "{{count}} courses selected"
+        },
+        "sourcesIndexed": "{{count}} indexed",
+        "sourcesProcessing": "{{count}} processing",
+        "sourcesFailed": "{{count}} failed",
+        "loadSourcesError": "Failed to load the linked sources. Please try again.",
+        "sourcesUrlsSummary": {
+            "one": "{{count}} web page linked",
+            "other": "{{count}} web pages linked"
+        },
+        "createdTitle": "Chatbot created",
+        "createdText": "Now add content so it can answer: files, Moodle courses or web pages.",
+        "createdDismiss": "Dismiss the message",
+        "passwordMin": "{{count}} / {{min}} characters minimum",
+        "passwordNote": "Write it down before saving: it cannot be shown again afterwards.",
+        "showPassword": "Show the password",
+        "hidePassword": "Hide the password"
     },
     "fileState": {
         "pending": "Pending",

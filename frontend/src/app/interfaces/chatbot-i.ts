@@ -185,7 +185,11 @@ export interface ChatbotItem {
   api_enabled: boolean;
   api_token: string;
   status: ChatbotStatus;
-  last_sync_error: string | null;
+  // when the last sync completed; null until one does
+  last_sync: string | null;
+  last_sync_error: SyncErrorCode | null;
+  // the index was built under another configuration; an explicit update rebuilds it
+  index_upgrade_available: boolean;
   chatbot_url: string;
   datasource_types: DatasourceType[];
   prompt_suggestions: string[] | null;

@@ -14,7 +14,9 @@ function cloneJobFiles(files: JobFile[]): JobFile[] {
   return files.map((f) => ({ ...f }));
 }
 
+// job rows are stamped when the scenario loads, so elapsed times start at zero
 function jobFileFromChatbotFile(file: ChatbotFile): JobFile {
+  const now = new Date().toISOString();
   return {
     id: `job-${file.id}`,
     external_file_id: file.id,
@@ -22,8 +24,8 @@ function jobFileFromChatbotFile(file: ChatbotFile): JobFile {
     state: (file.ingestion_state ?? 'pending') as JobFileState,
     error_message: file.ingestion_error,
     error_code: file.ingestion_error_code,
-    created_at: baseDate,
-    updated_at: baseDate,
+    created_at: now,
+    updated_at: now,
   };
 }
 

@@ -284,10 +284,27 @@
         "currentlyActive": "Der Chatbot ist derzeit online und zugänglich",
         "currentlyDisabled": "Der Chatbot ist derzeit offline",
         "cancelling": "Wird abgebrochen...",
-        "updateContent": "Chatbot mit neuesten Inhalten aktualisieren",
-        "forceOcr": "OCR erzwingen",
-        "forceOcrHint": "Erzwingt Texterkennung auf allen Seiten. Empfohlen für gescannte oder bildlastige Dokumente. Kann die Qualität bei Dokumenten mit eingebettetem Text verringern.",
-        "reindexSchedule": "Geplante Neuindizierung",
+        "updateChatbot": "Chatbot aktualisieren",
+        "cancelUpdate": "Aktualisierung abbrechen",
+        "cancelFailed": "Die Aktualisierung konnte nicht abgebrochen werden. Bitte versuchen Sie es erneut.",
+        "freshnessAsOf": "Der Chatbot antwortet mit dem Inhalt vom {{time}}",
+        "freshnessNever": "Der Chatbot wurde noch nicht aktualisiert",
+        "freshnessUpdating": "Aktualisierung läuft. Der Chatbot verwendet den neuen Inhalt, sobald sie abgeschlossen ist.",
+        "freshnessDynamicHint": "Moodle-Kurse und Webseiten werden nicht live verfolgt.",
+        "freshnessNoSchedule": "Keine automatische Aktualisierung. Sie können eine in den Einstellungen unten planen.",
+        "freshnessWeekly": "Automatische Aktualisierung: jede Woche ({{day}} um {{time}})",
+        "freshnessMonthly": "Automatische Aktualisierung: jeden Monat (am {{day}}. um {{time}})",
+        "updateReason": {
+            "rebuild": "Die Indexierungskonfiguration von Alice hat sich geändert: Aktualisieren Sie den Chatbot, um seinen Index neu aufzubauen. Das kann die Qualität seiner Antworten verbessern.",
+            "lastFailed": "Die letzte Aktualisierung wurde nicht abgeschlossen: Starten Sie sie erneut, um sie abzuschließen.",
+            "failedFiles": "Einige Dateien konnten nicht verarbeitet werden: Eine Aktualisierung versucht, sie erneut zu lesen."
+        },
+        "forceOcrSaveFailed": "Die OCR-Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.",
+        "advancedOptions": "Erweiterte Optionen",
+        "forceOcrOn": "OCR erzwungen",
+        "forceOcr": "OCR auf allen Seiten erzwingen",
+        "forceOcrHint": "Gescannte Dokumente und Bilder werden bereits automatisch gelesen. Aktivieren Sie diese Option nur, wenn der Chatbot den Text eines PDFs nicht findet oder unleserlich zitiert (zum Beispiel ein gescanntes PDF mit fehlerhafter Textebene). Alle Dokumente werden erneut gelesen, was die Indexierung verlangsamt.",
+        "reindexSchedule": "Automatische Aktualisierung",
         "scheduleEnabled": "Geplant",
         "scheduleDisabled": "Nicht geplant",
         "scheduleHint": "Aktualisiert den Inhalt aus dem verknüpften Moodle-Kurs automatisch in regelmäßigen Abständen.",
@@ -448,9 +465,79 @@
         "rotateApiKeyFailed": "Erneuerung des API-Schlüssels fehlgeschlagen. Bitte erneut versuchen.",
         "apiDocumentation": "API-Dokumentation anzeigen",
         "processingProgress": "Verarbeitung... {{percentage}}%",
-        "waitingMetadata": "Warte auf Moodle-Metadatenaktualisierung...",
-        "files": "Dateien",
-        "confirmDeleteMessage": "Sind Sie sicher, dass Sie \"{{name}}\" löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden."
+        "waitingMetadata": "Quellen werden abgerufen... das kann einige Minuten dauern",
+        "fileUnchanged": "Seit der letzten Aktualisierung unverändert",
+        "progress": {
+            "filesDone": {
+                "one": "{{done}} von {{total}} Datei fertig",
+                "other": "{{done}} von {{total}} Dateien fertig"
+            },
+            "runningFor": "läuft seit {{duration}}",
+            "processing": "Wird verarbeitet:",
+            "moreInProgress": {
+                "one": "+ {{count}} weitere",
+                "other": "+ {{count}} weitere"
+            },
+            "downloading": "Wird heruntergeladen:",
+            "processed": {
+                "one": "{{count}} verarbeitet",
+                "other": "{{count}} verarbeitet"
+            },
+            "unchanged": {
+                "one": "{{count}} unverändert",
+                "other": "{{count}} unverändert"
+            },
+            "failed": "{{count}} fehlgeschlagen",
+            "inProgress": "{{count}} in Bearbeitung",
+            "downloaded": {
+                "one": "{{count}} heruntergeladen",
+                "other": "{{count}} heruntergeladen"
+            },
+            "waiting": "{{count}} ausstehend",
+            "showFiles": "Dateien anzeigen",
+            "hideFiles": "Dateien ausblenden",
+            "durationSeconds": "{{seconds}} s",
+            "durationMinutes": "{{minutes}} Min. {{seconds}} s",
+            "durationHours": "{{hours}} Std. {{minutes}} Min."
+        },
+        "contentSources": "Inhaltsquellen",
+        "contentSourcesHint": "Das Entfernen einer Quelle löscht sie nicht aus Ihrer Bibliothek.",
+        "addSources": "Quellen verwalten",
+        "sourcesEmptyTitle": "Noch keine Inhaltsquellen verknüpft",
+        "sourcesEmptyHint": "Dieser Chatbot antwortet nur anhand seiner Persona. Verknüpfen Sie Dateien, Moodle-Kurse oder Webseiten aus Ihrer Bibliothek, um seine Antworten zu fundieren.",
+        "sourcesFilesGroup": "Dateien",
+        "sourcesMoodleGroup": "Moodle",
+        "sourcesFilesSummary": {
+            "one": "{{count}} Datei · {{size}}",
+            "other": "{{count}} Dateien · {{size}}"
+        },
+        "sourcesTextSummary": {
+            "one": "{{count}} Texteintrag",
+            "other": "{{count}} Texteinträge"
+        },
+        "sourcesMoodleConnections": {
+            "one": "{{count}} Verbindung",
+            "other": "{{count}} Verbindungen"
+        },
+        "sourcesMoodleCourses": {
+            "one": "{{count}} Kurs ausgewählt",
+            "other": "{{count}} Kurse ausgewählt"
+        },
+        "sourcesIndexed": "{{count}} indexiert",
+        "sourcesProcessing": "{{count}} in Bearbeitung",
+        "sourcesFailed": "{{count}} fehlgeschlagen",
+        "loadSourcesError": "Die verknüpften Quellen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+        "sourcesUrlsSummary": {
+            "one": "{{count}} Webseite verknüpft",
+            "other": "{{count}} Webseiten verknüpft"
+        },
+        "createdTitle": "Chatbot erstellt",
+        "createdText": "Fügen Sie jetzt Inhalte hinzu, damit er antworten kann: Dateien, Moodle-Kurse oder Webseiten.",
+        "createdDismiss": "Meldung schließen",
+        "passwordMin": "{{count}} / {{min}} Zeichen mindestens",
+        "passwordNote": "Notieren Sie es vor dem Speichern: Es kann danach nicht mehr angezeigt werden.",
+        "showPassword": "Passwort anzeigen",
+        "hidePassword": "Passwort verbergen"
     },
     "fileState": {
         "pending": "Ausstehend",

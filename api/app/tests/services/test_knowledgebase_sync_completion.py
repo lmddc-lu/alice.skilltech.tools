@@ -4,6 +4,7 @@ import dataclasses
 
 from sqlmodel import Session
 
+from app.models.enums import SyncErrorCode
 from app.models.tables import KnowledgeBase, User
 from app.services import index_manifest as im
 from app.services.knowledgebase_service import KnowledgebaseService
@@ -87,3 +88,48 @@ class TestSyncCompletionStamping:
         )
 
         assert _reload(db, kb.id).status == "ready"
+
+    def test_clean_completion_clears_previous_sync_error(
+        self, db: Session, test_user: User
+    ) -> None:
+        kb = _make_kb(db, test_user, manifest=None)
+        kb.last_sync_error = SyncErrorCode.PARTIAL_FAILURE
+        db.commit()
+
+        KnowledgebaseService(db).handle_knowledgebase_sync_completion(
+            _completion(kb.id, force=False)
+        )
+
+        assert _reload(db, kb.id).last_sync_error is None
+
+
+class TestSyncFailureCode:
+    def test_failure_without_code_stores_failed(
+        self, db: Session, test_user: User
+    ) -> None:
+        kb = _make_kb(db, test_user, manifest=None)
+
+        KnowledgebaseService(db).handle_knowledgebase_sync_failure(
+            {"knowledge_base_id": str(kb.id), "error": "boom"}
+        )
+
+        reloaded = _reload(db, kb.id)
+        assert reloaded.status == "error"
+        assert reloaded.last_sync_error == SyncErrorCode.FAILED
+
+    def test_failure_stores_worker_sync_error_code(
+        self, db: Session, test_user: User
+    ) -> None:
+        kb = _make_kb(db, test_user, manifest=None)
+
+        KnowledgebaseService(db).handle_knowledgebase_sync_failure(
+            {
+                "knowledge_base_id": str(kb.id),
+                "error": "Moodle refused to download https://m/f.pdf",
+                "sync_error_code": "moodle_download_denied",
+            }
+        )
+
+        assert (
+            _reload(db, kb.id).last_sync_error == SyncErrorCode.MOODLE_DOWNLOAD_DENIED
+        )

@@ -23,6 +23,7 @@ export const mockChatbotReadyBasic: ChatbotItem = {
   api_enabled: false,
   api_token: 'api-token-ready-1',
   status: ChatbotStatus.READY,
+  last_sync: now,
   last_sync_error: null,
   chatbot_url: 'https://example.com/chat/cb-ready-1',
   datasource_types: ['FILE'],
@@ -52,6 +53,7 @@ export const mockChatbotProcessing: ChatbotItem = {
   api_enabled: false,
   api_token: 'api-token-processing-1',
   status: ChatbotStatus.PROCESSING,
+  last_sync: null,
   last_sync_error: null,
   chatbot_url: 'https://example.com/chat/cb-processing-1',
   datasource_types: ['FILE'],
@@ -77,9 +79,9 @@ export const mockChatbotError: ChatbotItem = {
   api_enabled: true,
   api_token: 'api-token-error-1',
   status: ChatbotStatus.ERROR,
-  last_sync_error:
-    'Token lacks download permission for course 34 (\'Sciences Éco\'): '
-    + 'all 3 file(s) denied and no text content available',
+  last_sync: now,
+  last_sync_error: 'moodle_download_denied',
+  index_upgrade_available: false,
   chatbot_url: 'https://example.com/chat/cb-error-1',
   datasource_types: ['FILE'],
   prompt_suggestions: ['Définition de l\'inflation ?'],

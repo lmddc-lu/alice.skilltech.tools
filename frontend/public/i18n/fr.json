@@ -284,10 +284,27 @@
         "currentlyActive": "Le chatbot est actuellement en ligne et accessible",
         "currentlyDisabled": "Le chatbot est actuellement hors ligne",
         "cancelling": "Annulation...",
-        "updateContent": "Mettre à jour le chatbot avec le dernier contenu",
-        "forceOcr": "Forcer l'OCR",
-        "forceOcrHint": "Force la reconnaissance de texte sur toutes les pages. Recommandé pour les documents scannés ou riches en images. Peut réduire la qualité pour les documents avec du texte intégré.",
-        "reindexSchedule": "Synchronisation programmée",
+        "updateChatbot": "Mettre à jour le chatbot",
+        "cancelUpdate": "Annuler la mise à jour",
+        "cancelFailed": "Impossible d'annuler la mise à jour. Veuillez réessayer.",
+        "freshnessAsOf": "Le chatbot répond avec le contenu du {{time}}",
+        "freshnessNever": "Le chatbot n'a pas encore été mis à jour",
+        "freshnessUpdating": "Mise à jour en cours. Le chatbot utilisera le nouveau contenu dès qu'elle est terminée.",
+        "freshnessDynamicHint": "Les cours Moodle et les pages web ne sont pas suivis en direct.",
+        "freshnessNoSchedule": "Pas de mise à jour automatique. Vous pouvez en programmer une dans les paramètres ci-dessous.",
+        "freshnessWeekly": "Mise à jour automatique : chaque semaine ({{day}} à {{time}})",
+        "freshnessMonthly": "Mise à jour automatique : chaque mois (le {{day}} à {{time}})",
+        "updateReason": {
+            "rebuild": "La configuration de l'indexation d'Alice a changé : mettez à jour le chatbot pour reconstruire son index, ce qui peut améliorer la qualité de ses réponses.",
+            "lastFailed": "La dernière mise à jour n'est pas allée au bout : relancez-la pour la terminer.",
+            "failedFiles": "Certains fichiers n'ont pas pu être traités : une mise à jour va réessayer de les lire."
+        },
+        "forceOcrSaveFailed": "Impossible d'enregistrer le réglage OCR. Veuillez réessayer.",
+        "advancedOptions": "Options avancées",
+        "forceOcrOn": "OCR forcé",
+        "forceOcr": "Forcer l'OCR sur toutes les pages",
+        "forceOcrHint": "Les documents scannés et les images sont déjà lus automatiquement. Activez cette option uniquement si le chatbot ne retrouve pas le texte d'un PDF ou le cite de façon illisible (par exemple un PDF scanné avec une mauvaise couche de texte). Tous les documents seront relus, ce qui ralentit l'indexation.",
+        "reindexSchedule": "Mise à jour automatique",
         "scheduleEnabled": "Programmée",
         "scheduleDisabled": "Non programmée",
         "scheduleHint": "Rafraîchit automatiquement le contenu du cours Moodle lié selon une fréquence définie.",
@@ -448,9 +465,79 @@
         "rotateApiKeyFailed": "Échec de la régénération de la clé API. Veuillez réessayer.",
         "apiDocumentation": "Voir la documentation API",
         "processingProgress": "Traitement... {{percentage}}%",
-        "waitingMetadata": "En attente du rafraîchissement des métadonnées Moodle...",
-        "files": "fichiers",
-        "confirmDeleteMessage": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible."
+        "waitingMetadata": "Récupération des sources... cela peut prendre quelques minutes",
+        "fileUnchanged": "Inchangé depuis la dernière mise à jour",
+        "progress": {
+            "filesDone": {
+                "one": "{{done}} fichier sur {{total}} terminé",
+                "other": "{{done}} fichiers sur {{total}} terminés"
+            },
+            "runningFor": "en cours depuis {{duration}}",
+            "processing": "Traitement de",
+            "moreInProgress": {
+                "one": "+ {{count}} autre",
+                "other": "+ {{count}} autres"
+            },
+            "downloading": "Téléchargement de",
+            "processed": {
+                "one": "{{count}} traité",
+                "other": "{{count}} traités"
+            },
+            "unchanged": {
+                "one": "{{count}} inchangé",
+                "other": "{{count}} inchangés"
+            },
+            "failed": "{{count}} en échec",
+            "inProgress": "{{count}} en cours",
+            "downloaded": {
+                "one": "{{count}} téléchargé",
+                "other": "{{count}} téléchargés"
+            },
+            "waiting": "{{count}} en attente",
+            "showFiles": "Afficher les fichiers",
+            "hideFiles": "Masquer les fichiers",
+            "durationSeconds": "{{seconds}} s",
+            "durationMinutes": "{{minutes}} min {{seconds}} s",
+            "durationHours": "{{hours}} h {{minutes}} min"
+        },
+        "contentSources": "Sources de contenu",
+        "contentSourcesHint": "Retirer une source ne la supprime pas de votre bibliothèque.",
+        "addSources": "Gérer les sources",
+        "sourcesEmptyTitle": "Aucune source de contenu liée pour le moment",
+        "sourcesEmptyHint": "Ce chatbot répond uniquement selon son persona. Liez des fichiers, des cours Moodle ou des pages web depuis votre bibliothèque pour ancrer ses réponses.",
+        "sourcesFilesGroup": "Fichiers",
+        "sourcesMoodleGroup": "Moodle",
+        "sourcesFilesSummary": {
+            "one": "{{count}} fichier · {{size}}",
+            "other": "{{count}} fichiers · {{size}}"
+        },
+        "sourcesTextSummary": {
+            "one": "{{count}} texte",
+            "other": "{{count}} textes"
+        },
+        "sourcesMoodleConnections": {
+            "one": "{{count}} connexion",
+            "other": "{{count}} connexions"
+        },
+        "sourcesMoodleCourses": {
+            "one": "{{count}} cours sélectionné",
+            "other": "{{count}} cours sélectionnés"
+        },
+        "sourcesIndexed": "{{count}} indexé(s)",
+        "sourcesProcessing": "{{count}} en cours",
+        "sourcesFailed": "{{count}} en échec",
+        "loadSourcesError": "Impossible de charger les sources liées. Veuillez réessayer.",
+        "sourcesUrlsSummary": {
+            "one": "{{count}} page web liée",
+            "other": "{{count}} pages web liées"
+        },
+        "createdTitle": "Chatbot créé",
+        "createdText": "Ajoutez maintenant du contenu pour qu'il puisse répondre : fichiers, cours Moodle ou pages web.",
+        "createdDismiss": "Fermer le message",
+        "passwordMin": "{{count}} / {{min}} caractères minimum",
+        "passwordNote": "Notez-le avant d'enregistrer : il ne pourra plus être affiché ensuite.",
+        "showPassword": "Afficher le mot de passe",
+        "hidePassword": "Masquer le mot de passe"
     },
     "fileState": {
         "pending": "En attente",

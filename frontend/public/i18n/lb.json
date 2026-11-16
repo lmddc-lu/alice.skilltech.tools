@@ -284,10 +284,27 @@
         "currentlyActive": "De Chatbot ass momentan online an zougänglech",
         "currentlyDisabled": "De Chatbot ass momentan offline",
         "cancelling": "Gëtt ofgebrach...",
-        "updateContent": "Chatbot mat néistem Content aktualiséieren",
-        "forceOcr": "OCR forcéieren",
-        "forceOcrHint": "Forcéiert Texterkennung op allen Säiten. Empfueле fir gescannten oder bildlaaschten Dokumenter. Kann d'Qualitéit bei Dokumenter mat agebettetem Text reduzéieren.",
-        "reindexSchedule": "Geplangten Reindex",
+        "updateChatbot": "Chatbot aktualiséieren",
+        "cancelUpdate": "Aktualiséierung ofbriechen",
+        "cancelFailed": "D'Aktualiséierung konnt net ofgebrach ginn. W.e.g. nach eng Kéier probéieren.",
+        "freshnessAsOf": "De Chatbot äntwert mam Inhalt vum {{time}}",
+        "freshnessNever": "De Chatbot gouf nach net aktualiséiert",
+        "freshnessUpdating": "Aktualiséierung leeft. De Chatbot benotzt den neien Inhalt, soubal se fäerdeg ass.",
+        "freshnessDynamicHint": "Moodle-Coursen a Websäite ginn net live suivéiert.",
+        "freshnessNoSchedule": "Keng automatesch Aktualiséierung. Dir kënnt eng an den Astellungen hei ënnen plangen.",
+        "freshnessWeekly": "Automatesch Aktualiséierung: all Woch ({{day}} um {{time}})",
+        "freshnessMonthly": "Automatesch Aktualiséierung: all Mount (den {{day}}. um {{time}})",
+        "updateReason": {
+            "rebuild": "D'Indexéierungskonfiguratioun vun Alice huet geännert: Aktualiséiert de Chatbot, fir säin Index nei opzebauen. Dat kann d'Qualitéit vu sengen Äntwerte verbesseren.",
+            "lastFailed": "Déi lescht Aktualiséierung ass net fäerdeg ginn: Start se nach eng Kéier, fir se ofzeschléissen.",
+            "failedFiles": "E puer Fichiere konnten net veraarbecht ginn: Eng Aktualiséierung probéiert, se nach eng Kéier ze liesen."
+        },
+        "forceOcrSaveFailed": "D'OCR-Astellung konnt net gespäichert ginn. W.e.g. nach eng Kéier probéieren.",
+        "advancedOptions": "Erweidert Optiounen",
+        "forceOcrOn": "OCR forcéiert",
+        "forceOcr": "OCR op allen Säite forcéieren",
+        "forceOcrHint": "Gescannten Dokumenter a Biller ginn automatesch gelies. Aktivéiert dës Optioun nëmmen, wann de Chatbot den Text vun engem PDF net fënnt oder onliesbar zitéiert (zum Beispill e gescannte PDF mat enger falscher Textschicht). All Dokumenter ginn nach eng Kéier gelies, wat d'Indexéierung verlangsamt.",
+        "reindexSchedule": "Automatesch Aktualiséierung",
         "scheduleEnabled": "Geplangt",
         "scheduleDisabled": "Net geplangt",
         "scheduleHint": "Aktualiséiert de Content vum verbonnenen Moodle-Cours automatesch op enger reegelméisseger Basis.",
@@ -448,9 +465,79 @@
         "rotateApiKeyFailed": "D'Erneierung vum API-Schlëssel ass feelgeschloen. Probéiert w.e.g. nach eng Kéier.",
         "apiDocumentation": "API-Dokumentatioun kucken",
         "processingProgress": "Veraarbechtung... {{percentage}}%",
-        "waitingMetadata": "Waart op d'Aktualiséierung vun de Moodle-Metadonnéeën...",
-        "files": "Dateien",
-        "confirmDeleteMessage": "Sidd Dir sécher, datt Dir \"{{name}}\" läsche wëllt? Dës Aktioun kann net réckgängeg gemaach ginn."
+        "waitingMetadata": "D'Quelle ginn gelueden... dat ka puer Minutten daueren",
+        "fileUnchanged": "Onverännert zanter der leschter Aktualiséierung",
+        "progress": {
+            "filesDone": {
+                "one": "{{done}} vun {{total}} Datei fäerdeg",
+                "other": "{{done}} vun {{total}} Dateie fäerdeg"
+            },
+            "runningFor": "leeft zanter {{duration}}",
+            "processing": "Veraarbechtung:",
+            "moreInProgress": {
+                "one": "+ {{count}} aner",
+                "other": "+ {{count}} aner"
+            },
+            "downloading": "Eroflueden:",
+            "processed": {
+                "one": "{{count}} veraarbecht",
+                "other": "{{count}} veraarbecht"
+            },
+            "unchanged": {
+                "one": "{{count}} onverännert",
+                "other": "{{count}} onverännert"
+            },
+            "failed": "{{count}} feelgeschloen",
+            "inProgress": "{{count}} amgaang",
+            "downloaded": {
+                "one": "{{count}} erofgelueden",
+                "other": "{{count}} erofgelueden"
+            },
+            "waiting": "{{count}} waardend",
+            "showFiles": "Dateien uweisen",
+            "hideFiles": "Dateien verstoppen",
+            "durationSeconds": "{{seconds}} s",
+            "durationMinutes": "{{minutes}} Min. {{seconds}} s",
+            "durationHours": "{{hours}} St. {{minutes}} Min."
+        },
+        "contentSources": "Inhaltsquellen",
+        "contentSourcesHint": "Eng Quell ewechhuelen läscht se net aus Ärer Bibliothéik.",
+        "addSources": "Quellen verwalten",
+        "sourcesEmptyTitle": "Nach keng Inhaltsquellen verlinkt",
+        "sourcesEmptyHint": "Dëse Chatbot äntwert nëmmen no senger Persona. Verlinkt Fichieren, Moodle-Coursen oder Websäiten aus Ärer Bibliothéik, fir seng Äntwerten ze fundéieren.",
+        "sourcesFilesGroup": "Fichieren",
+        "sourcesMoodleGroup": "Moodle",
+        "sourcesFilesSummary": {
+            "one": "{{count}} Fichier · {{size}}",
+            "other": "{{count}} Fichieren · {{size}}"
+        },
+        "sourcesTextSummary": {
+            "one": "{{count}} Text",
+            "other": "{{count}} Texter"
+        },
+        "sourcesMoodleConnections": {
+            "one": "{{count}} Verbindung",
+            "other": "{{count}} Verbindungen"
+        },
+        "sourcesMoodleCourses": {
+            "one": "{{count}} Cours ausgewielt",
+            "other": "{{count}} Coursen ausgewielt"
+        },
+        "sourcesIndexed": "{{count}} indexéiert",
+        "sourcesProcessing": "{{count}} a Beaarbechtung",
+        "sourcesFailed": "{{count}} feelgeschloen",
+        "loadSourcesError": "D’verlinkt Quellen konnten net geluede ginn. Probéiert w.e.g. nach eng Kéier.",
+        "sourcesUrlsSummary": {
+            "one": "{{count}} Websäit verbonnen",
+            "other": "{{count}} Websäiten verbonnen"
+        },
+        "createdTitle": "Chatbot erstallt",
+        "createdText": "Setzt elo Inhalt derbäi, fir datt e äntwere kann: Fichieren, Moodle-Coursen oder Websäiten.",
+        "createdDismiss": "Message zoumaachen",
+        "passwordMin": "{{count}} / {{min}} Zeechen am mannsten",
+        "passwordNote": "Notéiert et virum Späicheren: et kann duerno net méi ugewise ginn.",
+        "showPassword": "Passwuert uweisen",
+        "hidePassword": "Passwuert verstoppen"
     },
     "fileState": {
         "pending": "Waardend",

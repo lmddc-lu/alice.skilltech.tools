@@ -135,7 +135,7 @@ import {
               <td>{{ job.created_at | localizedDate : 'short' }}</td>
               <td>{{ formatDuration(job.duration_seconds) }}</td>
               <td>
-                @if (job.progress) {
+                @if (job.progress && job.progress.total > 0) {
                 <div class="progress-cell">
                   <div class="progress-bar">
                     <div

@@ -68,9 +68,11 @@ import {
             <div class="progress-header">
               <span class="progress-label">{{ job()!.progress!.message }}</span>
               <div class="progress-header-right">
+                @if (job()!.progress!.total > 0) {
                 <span class="progress-percentage"
                   >{{ job()!.progress!.percentage }}%</span
                 >
+                }
                 @if (hasFiles()) {
                 <button
                   type="button"
@@ -98,6 +100,8 @@ import {
                 }
               </div>
             </div>
+            <!-- jobs that count no files (exports) show only the message -->
+            @if (job()!.progress!.total > 0) {
             <div class="progress-bar">
               <div
                 class="progress-fill"
@@ -110,6 +114,7 @@ import {
                 {{ job()!.progress!.total }}</span
               >
             </div>
+            }
 
             @if (filesExpanded() && hasFiles()) {
             <div class="file-list" role="region" aria-label="File progress">

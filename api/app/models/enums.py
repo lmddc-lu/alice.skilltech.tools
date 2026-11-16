@@ -143,6 +143,10 @@ class SyncErrorCode(StrEnum):
     FAILED = "failed"
     # completed, but some files could not be processed
     PARTIAL_FAILURE = "partial_failure"
+    # Moodle refused a file download: "Can download files" is off on the
+    # Content Export Service. Sent by the worker as sync_error_code, mirrored
+    # by SYNC_ERROR_MOODLE_DOWNLOAD_DENIED in sync/worker/src/worker.py
+    MOODLE_DOWNLOAD_DENIED = "moodle_download_denied"
 
 
 # terminal states for progress tallies

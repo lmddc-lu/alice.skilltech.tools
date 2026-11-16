@@ -1,0 +1,17 @@
+@if (chatbots().length === 0) {
+<span class="pill unused">{{ 'library.notUsed' | translate }}</span>
+} @else {
+@for (chatbot of visible(); track chatbot.id) {
+<a
+  class="pill chatbot"
+  [routerLink]="['/chatbots', chatbot.id]"
+  [title]="'library.openChatbot' | translate: { name: chatbot.name }"
+>
+  <span class="chatbot-icon" aria-hidden="true"></span>
+  <span class="name">{{ chatbot.name }}</span>
+</a>
+}
+@if (hidden().length > 0) {
+<span class="pill more" [title]="hiddenNames()">+{{ hidden().length }}</span>
+}
+}

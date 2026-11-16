@@ -60,6 +60,7 @@ function newChatbot(
     api_enabled: false,
     api_token: `api-token-${id}`,
     status: ChatbotStatus.PROCESSING,
+    last_sync: null,
     last_sync_error: null,
     chatbot_url: `https://example.com/chat/${id}`,
     datasource_types: datasourceTypes,

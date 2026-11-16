@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlparse
 
@@ -14,6 +15,11 @@ from core.url_validation import (
 )
 
 logger = logging.getLogger(__name__)
+
+DOWNLOAD_ATTEMPTS = 3
+DOWNLOAD_RETRY_DELAY_SECONDS = 2.0
+# a response this small may be a Moodle JSON error body instead of the file
+ERROR_BODY_MAX_BYTES = 5000
 
 
 class MoodleAuthenticationError(Exception):
@@ -32,12 +38,11 @@ class MoodleConnectionError(Exception):
 class MoodleAccessException(Exception):
     """Raised when Moodle returns errorcode=accessexception for a file.
 
-    A per-file permission error, not an auth failure: the token is valid
-    but doesn't have access to that particular resource. Callers can
-    catch this to skip the rest of an activity instead of retrying every
-    sibling file. Deliberately not a MoodleConnectionError so existing
-    `except (MoodleAuthenticationError, MoodleConnectionError)` re-raise
-    paths leave it alone.
+    The token is valid for the webservice but may not download files,
+    most often because 'Can download files' is off on the Content Export
+    Service. It fails the whole course sync. Deliberately not a
+    MoodleConnectionError so the worker reports it with error_kind 'auth',
+    not 'connection'.
     """
 
 
@@ -99,105 +104,117 @@ class MoodleExportClient:
 
     def download_file(
         self, file_url: str, destination: Path, show_progress: bool = False
-    ) -> bool:
-        try:
-            # Moodle may return public URLs while connecting via an internal host;
-            # rewrite pluginfile/webservice URLs to the configured moodle_url host.
-            parsed = urlparse(file_url)
-            if "/webservice/" in parsed.path or "/pluginfile.php" in parsed.path:
-                moodle_parsed = urlparse(self.moodle_url)
-                parsed = parsed._replace(
-                    scheme=moodle_parsed.scheme, netloc=moodle_parsed.netloc
-                )
+    ) -> None:
+        """Download a Moodle file to destination, or raise.
 
-            # reject any URL whose host wasn't validated/pinned at __init__.
-            # The pinned session falls back to normal DNS for off-host URLs,
-            # which would reopen the SSRF window.
-            if (parsed.hostname or "").lower() != self.validated.hostname.lower():
-                logger.error(
-                    "Refusing to download from non-validated host %s (expected %s)",
-                    parsed.hostname,
-                    self.validated.hostname,
-                )
-                return False
+        Raises MoodleAccessException when Moodle refuses the download and
+        MoodleConnectionError for any other failure: off-host URL, redirect,
+        HTTP or network error (after retries), or a Moodle error body in
+        place of the file. Nothing is left at destination on failure.
+        """
+        url_with_token = self._download_url(file_url)
+        destination.parent.mkdir(parents=True, exist_ok=True)
 
-            query = parse_qsl(parsed.query, keep_blank_values=True)
-            query.append(("token", self.token))
-            url_with_token = parsed._replace(query=urlencode(query)).geturl()
-
-            destination.parent.mkdir(parents=True, exist_ok=True)
-
-            # no redirects: a redirect would bypass the pinned host check
-            # and could route to an unvalidated private IP. pluginfile.php
-            # with a valid token returns bytes directly, so this is safe.
-            response = self.session.get(
-                url_with_token,
-                timeout=self.timeout,
-                stream=True,
-                allow_redirects=False,
-            )
-            if response.is_redirect or response.is_permanent_redirect:
-                logger.error(
-                    "Refusing to follow redirect for %s -> %s",
+        for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+            try:
+                self._fetch_to(url_with_token, file_url, destination)
+                break
+            except requests.exceptions.RequestException as e:
+                destination.unlink(missing_ok=True)
+                # requests puts the full URL, token included, in its messages
+                reason = self._redact(str(e))
+                if attempt == DOWNLOAD_ATTEMPTS:
+                    raise MoodleConnectionError(
+                        f"Downloading {file_url} failed after {attempt} "
+                        f"attempts: {reason}"
+                    ) from None
+                logger.warning(
+                    "Download attempt %d/%d failed for %s: %s",
+                    attempt,
+                    DOWNLOAD_ATTEMPTS,
                     file_url,
-                    response.headers.get("Location"),
+                    reason,
                 )
-                return False
-            response.raise_for_status()
+                time.sleep(DOWNLOAD_RETRY_DELAY_SECONDS)
 
-            with open(destination, "wb") as f:
-                for chunk in response.iter_content(chunk_size=8192):
-                    if chunk:
-                        f.write(chunk)
+        self._raise_for_error_body(file_url, destination)
+        logger.info("Successfully downloaded file to %s", destination)
 
-            # small files might be JSON error responses instead of content
-            with open(destination, "rb") as f:
-                content = f.read()
-                if len(content) < 5000:
-                    logger.info(
-                        "Downloaded file %s is small (%d bytes), checking for error message",
-                        destination,
-                        len(content),
-                    )
-                    try:
-                        error_data = json.loads(content)
-                    except (json.JSONDecodeError, UnicodeDecodeError):
-                        pass
-                    else:
-                        if isinstance(error_data, dict) and "error" in error_data:
-                            errorcode = error_data.get("errorcode", "N/A")
-                            logger.error(
-                                "Moodle API error downloading file: %s (code=%s)",
-                                error_data.get("error", "Unknown error"),
-                                errorcode,
-                            )
-                            try:
-                                destination.unlink()
-                                logger.info("Removed invalid file: %s", destination)
-                            except Exception as e:
-                                logger.warning(
-                                    "Could not remove invalid file %s: %s",
-                                    destination,
-                                    e,
-                                )
-                            if errorcode == "accessexception":
-                                raise MoodleAccessException(
-                                    error_data.get("error", "Access denied")
-                                )
-                            return False
+    def _download_url(self, file_url: str) -> str:
+        """The file URL on the validated host, with the token appended."""
+        # Moodle may return public URLs while connecting via an internal host;
+        # rewrite pluginfile/webservice URLs to the configured moodle_url host.
+        parsed = urlparse(file_url)
+        if "/webservice/" in parsed.path or "/pluginfile.php" in parsed.path:
+            moodle_parsed = urlparse(self.moodle_url)
+            parsed = parsed._replace(
+                scheme=moodle_parsed.scheme, netloc=moodle_parsed.netloc
+            )
 
-            logger.info("Successfully downloaded file to %s", destination)
-            return True
+        # reject any URL whose host wasn't validated/pinned at __init__.
+        # The pinned session falls back to normal DNS for off-host URLs,
+        # which would reopen the SSRF window.
+        if (parsed.hostname or "").lower() != self.validated.hostname.lower():
+            raise MoodleConnectionError(
+                f"Refusing to download {file_url} from non-validated host "
+                f"{parsed.hostname} (expected {self.validated.hostname})"
+            )
 
-        except requests.exceptions.RequestException as e:
-            logger.error("Network error downloading %s: %s", file_url, e)
-            if destination.exists():
-                try:
-                    destination.unlink()
-                    logger.info("Removed partial download: %s", destination)
-                except Exception:
-                    pass
-            return False
+        query = parse_qsl(parsed.query, keep_blank_values=True)
+        query.append(("token", self.token))
+        return parsed._replace(query=urlencode(query)).geturl()
+
+    def _fetch_to(self, url_with_token: str, file_url: str, destination: Path) -> None:
+        # no redirects: a redirect would bypass the pinned host check
+        # and could route to an unvalidated private IP. pluginfile.php
+        # with a valid token returns bytes directly, so this is safe.
+        response = self.session.get(
+            url_with_token,
+            timeout=self.timeout,
+            stream=True,
+            allow_redirects=False,
+        )
+        if response.is_redirect or response.is_permanent_redirect:
+            raise MoodleConnectionError(
+                f"Refusing to follow redirect for {file_url} -> "
+                f"{self._redact(response.headers.get('Location', ''))}"
+            )
+        response.raise_for_status()
+
+        with open(destination, "wb") as f:
+            for chunk in response.iter_content(chunk_size=8192):
+                if chunk:
+                    f.write(chunk)
+
+    def _raise_for_error_body(self, file_url: str, destination: Path) -> None:
+        """Raise when the downloaded bytes are a Moodle JSON error, not the file."""
+        if destination.stat().st_size >= ERROR_BODY_MAX_BYTES:
+            return
+        try:
+            body = json.loads(destination.read_bytes())
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return
+        if not (isinstance(body, dict) and "error" in body):
+            return
+
+        destination.unlink()
+        errorcode = body.get("errorcode")
+        # Moodle sends a generic message; the actual reason is in debuginfo
+        detail = (
+            f"{body['error']} (errorcode={errorcode}, "
+            f"debuginfo={body.get('debuginfo')})"
+        )
+        if errorcode == "accessexception":
+            raise MoodleAccessException(
+                f"Moodle refused to download {file_url}: {detail}. Check that "
+                "'Can download files' is enabled on the Content Export Service"
+            )
+        raise MoodleConnectionError(
+            f"Moodle returned an error instead of {file_url}: {detail}"
+        )
+
+    def _redact(self, text: str) -> str:
+        return text.replace(self.token, "REDACTED")
 
     def _make_request(self, function: str, params: dict) -> dict:
         url = f"{self.moodle_url}/webservice/rest/server.php"

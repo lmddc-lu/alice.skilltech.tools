@@ -161,8 +161,9 @@ class MockStore {
           }
         : null,
       files: state.jobFiles,
-      created_at: new Date().toISOString(),
-      started_at: new Date().toISOString(),
+      // the mock job starts when its first file row was created
+      created_at: state.jobFiles[0]?.created_at ?? null,
+      started_at: state.jobFiles[0]?.created_at ?? null,
     };
   }
 
@@ -427,7 +428,9 @@ function advanceState(s: MockChatbotState): MockChatbotState {
   const nextJobFiles = s.jobFiles.map((j) => {
     const file = nextFiles.find((f) => f.id === j.external_file_id);
     if (!file) return j;
-    return { ...j, state: (file.ingestion_state ?? j.state) as JobFileState };
+    const state = (file.ingestion_state ?? j.state) as JobFileState;
+    // like the API, updated_at moves on every state change
+    return state === j.state ? j : { ...j, state, updated_at: new Date().toISOString() };
   });
 
   const done = nextFiles.filter(
@@ -447,7 +450,11 @@ function advanceState(s: MockChatbotState): MockChatbotState {
 
   return {
     ...s,
-    chatbot: { ...s.chatbot, status },
+    chatbot: {
+      ...s.chatbot,
+      status,
+      last_sync: allTerminal ? new Date().toISOString() : s.chatbot.last_sync,
+    },
     files: nextFiles,
     jobFiles: nextJobFiles,
     jobProgress: { current: done, total },
