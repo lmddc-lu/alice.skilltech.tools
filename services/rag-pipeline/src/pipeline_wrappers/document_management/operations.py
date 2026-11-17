@@ -390,8 +390,8 @@ def get_stats(
 
         total_docs = len(all_docs)
 
-        file_types = {}
-        source_types = {}
+        file_types: dict[str, int] = {}
+        source_types: dict[str, int] = {}
         files_count = set()
         docs_with_sparse = 0
 

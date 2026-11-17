@@ -1,16 +1,47 @@
 """Index manifest fingerprinting and drift detection."""
 
 import dataclasses
+import json
+import uuid
+from typing import TypedDict, Unpack
 
 import pytest
 from fastapi import HTTPException
 
+from app.core.config import settings
+from app.models.tables import KnowledgeBase
 from app.services import index_manifest as im
 
 
-def _manifest(**overrides) -> im.IndexManifest:
+
+class _ManifestOverrides(TypedDict, total=False):
+    schema_version: int
+    embedding_model: str
+    embedding_dim: int
+    distance: str
+    sparse_model: str | None
+    sparse_bm25: im.Bm25Params | None
+    chunker_tokenizer: str
+    chunker_max_tokens: int
+
+
+def _manifest(**overrides: Unpack[_ManifestOverrides]) -> im.IndexManifest:
     base = im.desired_manifest()
     return dataclasses.replace(base, **overrides)
+
+
+def _splade() -> im.IndexManifest:
+    return _manifest(sparse_model=SPLADE, sparse_bm25=None)
+
+
+def _bm25() -> im.IndexManifest:
+    return _manifest(sparse_model=im.BM25_MODEL, sparse_bm25=BM25_PARAMS)
+
+
+@pytest.fixture
+def desired_bm25(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "SPARSE_EMBEDDING_MODEL", im.BM25_MODEL)
+    monkeypatch.setattr(settings, "SPARSE_BM25_AVG_LEN", BM25_PARAMS.avg_len)
 
 
 class TestFingerprint:
@@ -31,7 +62,9 @@ class TestFingerprint:
             {"schema_version": 99},
         ],
     )
-    def test_query_breaking_changes_change_fingerprint(self, overrides) -> None:
+    def test_query_breaking_changes_change_fingerprint(
+        self, overrides: _ManifestOverrides
+    ) -> None:
         assert _manifest(**overrides).fingerprint != _manifest().fingerprint
 
     @pytest.mark.parametrize(
@@ -41,7 +74,9 @@ class TestFingerprint:
             {"chunker_max_tokens": 256},
         ],
     )
-    def test_quality_only_changes_do_not_change_fingerprint(self, overrides) -> None:
+    def test_quality_only_changes_do_not_change_fingerprint(
+        self, overrides: _ManifestOverrides
+    ) -> None:
         # chunker drift is recorded but must not, by itself, flag a collection
         # stale; bump INDEX_SCHEMA_VERSION for that.
         assert _manifest(**overrides).fingerprint == _manifest().fingerprint
@@ -107,6 +142,7 @@ class TestEvaluateDrift:
         stored = _manifest(embedding_model="old-model").to_json()
         result = im.evaluate_drift(stored)
         assert result.stale is True
+        assert result.reason is not None
         assert "old-model" in result.reason
 
     def test_sparse_toggle_is_stale(self) -> None:
@@ -132,34 +168,29 @@ class TestRebuildDecision:
         stored = _manifest(embedding_model="old-model").to_json()
         result = im.rebuild_decision(stored)
         assert result.stale is True
+        assert result.reason is not None
         assert "old-model" in result.reason
 
 
 class TestEnforceIndexFreshness:
-    class _KB:
-        id = "kb-1"
-
-        def __init__(self, manifest: str | None) -> None:
-            self.index_manifest = manifest
-
-    def test_off_never_raises(self, monkeypatch) -> None:
-        monkeypatch.setattr(im.settings, "INDEX_DRIFT_ENFORCEMENT", "off")
-        stale = self._KB(_manifest(embedding_model="old").to_json())
+    def test_off_never_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(settings, "INDEX_DRIFT_ENFORCEMENT", "off")
+        stale = _kb(_manifest(embedding_model="old").to_json())
         im.enforce_index_freshness(stale)  # no raise
 
-    def test_warn_logs_but_serves(self, monkeypatch) -> None:
-        monkeypatch.setattr(im.settings, "INDEX_DRIFT_ENFORCEMENT", "warn")
-        stale = self._KB(_manifest(embedding_model="old").to_json())
+    def test_warn_logs_but_serves(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(settings, "INDEX_DRIFT_ENFORCEMENT", "warn")
+        stale = _kb(_manifest(embedding_model="old").to_json())
         im.enforce_index_freshness(stale)  # no raise
 
-    def test_block_rejects_stale(self, monkeypatch) -> None:
-        monkeypatch.setattr(im.settings, "INDEX_DRIFT_ENFORCEMENT", "block")
-        stale = self._KB(_manifest(embedding_model="old").to_json())
+    def test_block_rejects_stale(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(settings, "INDEX_DRIFT_ENFORCEMENT", "block")
+        stale = _kb(_manifest(embedding_model="old").to_json())
         with pytest.raises(HTTPException) as exc:
             im.enforce_index_freshness(stale)
         assert exc.value.status_code == 409
 
-    def test_block_serves_fresh(self, monkeypatch) -> None:
-        monkeypatch.setattr(im.settings, "INDEX_DRIFT_ENFORCEMENT", "block")
-        fresh = self._KB(im.desired_manifest().to_json())
+    def test_block_serves_fresh(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(settings, "INDEX_DRIFT_ENFORCEMENT", "block")
+        fresh = _kb(im.desired_manifest().to_json())
         im.enforce_index_freshness(fresh)  # no raise

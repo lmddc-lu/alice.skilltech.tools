@@ -3,7 +3,10 @@
 import threading
 from typing import Any
 
-from docling.chunking import HybridChunker
+from docling_core.transforms.chunker.hybrid_chunker import HybridChunker
+from docling_core.transforms.chunker.tokenizer.huggingface import (
+    HuggingFaceTokenizer,
+)
 from docling_core.types import DoclingDocument
 from haystack import Document, component
 from loguru import logger
@@ -31,8 +34,9 @@ def _get_shared_chunker(
             )
             entry = (
                 HybridChunker(
-                    tokenizer=tokenizer,
-                    max_tokens=max_tokens,
+                    tokenizer=HuggingFaceTokenizer.from_pretrained(
+                        model_name=tokenizer, max_tokens=max_tokens
+                    ),
                     merge_peers=merge_peers,
                 ),
                 threading.Lock(),
@@ -59,7 +63,7 @@ class DoclingChunker:
         self.tokenizer = tokenizer
         self.max_tokens = max_tokens
         self.merge_peers = merge_peers
-        self._chunker = None
+        self._chunker: HybridChunker | None = None
         self._chunk_lock = threading.Lock()
 
     def _get_chunker(self) -> HybridChunker:

@@ -21,7 +21,12 @@ from core.source_adapter import SourceAdapter
 from core.source_types import SourceType
 from core.url_validation import log_effective_allowlists
 from messaging.progress import ProgressPublisher
-from messaging.rabbitmq import QueueConfig, QueueNames, RabbitMQClient
+from messaging.rabbitmq import (
+    QueueConfig,
+    QueueNames,
+    RabbitMQClient,
+    RabbitMQNotConnectedError,
+)
 from metrics import (
     CHUNKS_CREATED,
     FILE_STAGE_DOWNLOAD,
@@ -158,7 +163,7 @@ def _partition_by_inventory(
     for file_info in objects_to_sync:
         key = _inventory_key(file_info.get("file_id"), file_info.get("filename"))
         indexed = inventory.get(key) if key else None
-        if indexed is None:
+        if key is None or indexed is None:
             to_ingest.append(file_info)
             continue
 
@@ -185,7 +190,7 @@ def _partition_by_inventory(
 class JobCancelledException(Exception):
     """Raised when a job is cancelled via RabbitMQ signal."""
 
-    def __init__(self, job_id: str):
+    def __init__(self, job_id: str | None):
         self.job_id = job_id
         super().__init__(f"Job {job_id} was cancelled")
 
@@ -193,7 +198,7 @@ class JobCancelledException(Exception):
 class SyncWorker:
     def __init__(self, config: Config):
         self.config = config
-        self.mq_client = None
+        self.mq_client: RabbitMQClient | None = None
         self.storage = MinioStorage(
             config.minio_url, config.minio_access_key, config.minio_secret_key
         )
@@ -209,6 +214,12 @@ class SyncWorker:
             SourceType.FILE: FileSourceAdapter(self.config, self.storage),
         }
         log_effective_allowlists()
+
+    def _require_mq_client(self) -> RabbitMQClient:
+        """The RabbitMQ client; raises before _connect_rabbitmq has set it."""
+        if self.mq_client is None:
+            raise RabbitMQNotConnectedError("RabbitMQ client is not connected")
+        return self.mq_client
 
     def _progress_publisher(self) -> ProgressPublisher:
         # tests construct via __new__ and only set mq_client, so build on first access
@@ -1035,7 +1046,7 @@ class SyncWorker:
         filename = file_info["filename"]
         idx, total = position
 
-        if self.mq_client.is_job_cancelled(job_id):
+        if self._require_mq_client().is_job_cancelled(job_id):
             logger.info(f"Job {job_id} cancelled, stopping ingestion")
             self._publish_progress(job_id, message="Job cancelled")
             raise JobCancelledException(job_id)
@@ -1088,7 +1099,9 @@ class SyncWorker:
                     recreate_index=recreate_index,
                     force_ocr=force_ocr,
                     on_progress=on_haystack_progress,
-                    cancel_check=lambda: self.mq_client.is_job_cancelled(job_id),
+                    cancel_check=lambda: self._require_mq_client().is_job_cancelled(
+                        job_id
+                    ),
                     client_job_id=job_id,
                 )
         except Exception as e:
@@ -1333,7 +1346,7 @@ class SyncWorker:
             )
             if built is not None:
                 queue, payload = built
-                self.mq_client.publish(queue, payload)
+                self._require_mq_client().publish(queue, payload)
 
             logger.info(f"Published auth error for job_id={job_id}")
 
@@ -1362,7 +1375,7 @@ class SyncWorker:
             )
             if built is not None:
                 queue, payload = built
-                self.mq_client.publish(queue, payload)
+                self._require_mq_client().publish(queue, payload)
 
         except Exception as e:
             logger.error(f"Error in error handler: {e}")
@@ -1371,14 +1384,13 @@ class SyncWorker:
         try:
             logger.info("Starting worker...")
             self._connect_rabbitmq()
+            mq_client = self._require_mq_client()
 
-            self.mq_client.consume(
+            mq_client.consume(
                 self.content_sync_queue.name, self.process_content_sync_message
             )
-            self.mq_client.consume(
-                self.ingestion_queue.name, self.process_ingestion_message
-            )
-            self.mq_client.consume(
+            mq_client.consume(self.ingestion_queue.name, self.process_ingestion_message)
+            mq_client.consume(
                 self.metadata_sync_queue.name, self.process_metadata_sync_message
             )
 
@@ -1388,7 +1400,7 @@ class SyncWorker:
                 self.ingestion_queue.name,
                 self.metadata_sync_queue.name,
             )
-            self.mq_client.start_consuming()
+            mq_client.start_consuming()
 
         except KeyboardInterrupt:
             logger.info("Worker stopped by user")

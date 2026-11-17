@@ -60,13 +60,15 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
     """Document ingestion with optional hybrid search."""
 
     def setup(self) -> None:
-        self._document_stores = {}
+        self._document_stores: dict[str, QdrantDocumentStore] = {}
         self._default_index = QDRANT_INDEX
 
         # Indexing pipelines are expensive to build: each loads native
         # tokenizer/ONNX models whose memory is never returned to the OS, so
         # rebuilding per job leaks. Cache them per config and reuse across jobs.
-        self._pipelines = {}
+        self._pipelines: dict[
+            tuple[str, EmbeddingConfig, bool], tuple[Pipeline, threading.Lock]
+        ] = {}
         self._pipeline_cache_lock = threading.Lock()
 
         self.document_store = self._get_document_store()
@@ -214,17 +216,14 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
         with self._pipeline_cache_lock:
             entry = self._pipelines.get(key)
             if entry is None:
-                entry = {
-                    "pipeline": self._create_indexing_pipeline(
-                        document_store,
-                        force_ocr=force_ocr,
-                        embed_model=embed_model,
-                        sparse_model=sparse_model,
+                entry = (
+                    self._create_indexing_pipeline(
+                        document_store, force_ocr=force_ocr, cfg=cfg
                     ),
-                    "lock": threading.Lock(),
-                }
+                    threading.Lock(),
+                )
                 self._pipelines[key] = entry
-            return entry["pipeline"], entry["lock"]
+            return entry
 
     def _invalidate_pipeline_cache(self, index_name: str | None) -> None:
         """Drop cached pipelines bound to an index after it is recreated.
@@ -338,7 +337,7 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
         the stale-keep-alive write error is worth retrying, since a fresh
         connection resolves it. Raises the last error after exhausting attempts.
         """
-        last_exc: BaseException | None = None
+        last_exc: PipelineRuntimeError | None = None
         for attempt in range(1, QDRANT_WRITE_MAX_ATTEMPTS + 1):
             try:
                 return pipeline.run(pipeline_input)
@@ -352,6 +351,10 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
                         f"{attempt}/{QDRANT_WRITE_MAX_ATTEMPTS}, retrying: {e}"
                     )
                     time.sleep(QDRANT_WRITE_RETRY_BACKOFF * attempt)
+        if last_exc is None:
+            raise ValueError(
+                f"QDRANT_WRITE_MAX_ATTEMPTS must be at least 1, got {QDRANT_WRITE_MAX_ATTEMPTS}"
+            )
         raise last_exc
 
     def _run_pipeline_background(

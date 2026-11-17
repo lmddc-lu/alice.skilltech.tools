@@ -1,12 +1,9 @@
-"""Shared FastStream RabbitRouter for the chatbots package.
+"""Shared router for the chatbots package.
 
 All sub-modules attach HTTP routes to this single instance and publish
-AMQP messages through ``router.broker``. One router per package keeps a
-single broker connection for the chatbots domain.
+AMQP messages through ``app.core.broker.broker``.
 """
 
-from faststream.rabbit.fastapi import RabbitRouter
+from fastapi import APIRouter
 
-from app.core.config import settings
-
-router = RabbitRouter(settings.RABBITMQ_URL, tags=["chatbots_v2"])
+router = APIRouter(tags=["chatbots_v2"])

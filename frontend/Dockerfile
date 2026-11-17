@@ -3,8 +3,8 @@ FROM node:lts-alpine as build
 # Set working directory
 WORKDIR /app
 
-# Copy package manifests and .npmrc (legacy-peer-deps needed until angularx-qrcode ships v22)
-COPY package*.json .npmrc ./
+# Copy package manifests
+COPY package*.json ./
 
 # Install dependencies
 RUN npm install
@@ -19,7 +19,10 @@ RUN ng build --configuration=production
 # Stage 2: Serve with NGINX
 FROM nginx:alpine
 
-# Copy nginx template
+# Copy nginx configuration as an envsubst template: the image entrypoint
+# renders /etc/nginx/templates/*.template to /etc/nginx/conf.d/*.conf at
+# container start, substituting only defined environment variables
+# (GLOBAL_PROXY_IP for the real_ip directive; nginx's own $vars are kept).
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 COPY --from=build /app/dist/frontend/ /usr/share/nginx/html/

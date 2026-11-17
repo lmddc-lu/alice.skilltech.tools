@@ -546,7 +546,8 @@ class MoodleSourceAdapter(SourceAdapter):
 
         for img in soup.find_all("img"):
             src = img.get("src", "")
-            if "@@PLUGINFILE@@" not in src:
+            # src is a single-valued attribute, bs4 returns it as a string
+            if not isinstance(src, str) or "@@PLUGINFILE@@" not in src:
                 continue
             resolved = resolve(src)
             if resolved:
@@ -556,7 +557,8 @@ class MoodleSourceAdapter(SourceAdapter):
 
         for anchor in soup.find_all("a"):
             href = anchor.get("href", "")
-            if "@@PLUGINFILE@@" not in href:
+            # href is a single-valued attribute, bs4 returns it as a string
+            if not isinstance(href, str) or "@@PLUGINFILE@@" not in href:
                 continue
             resolved = resolve(href)
             if resolved:
@@ -882,7 +884,7 @@ class MoodleSourceAdapter(SourceAdapter):
             # carry each pruned object's stable file_id (recovered from the
             # pre-sync manifest) so the index delete can match on it instead of
             # the filename, which a converter may have changed
-            pruned = [
+            pruned: list[PrunedFile] = [
                 {
                     "file_id": old_manifest.get(basename, {}).get("file_id"),
                     "basename": basename,
@@ -1018,10 +1020,6 @@ class MoodleSourceAdapter(SourceAdapter):
         client = self.build_client(
             moodle_domain, moodle_token, allow_private_networks=allow_private
         )
-
-        files_downloaded = 0
-        pruned_records: list[dict] = []
-        missing_files: list[str] = []
 
         for selection in selected_files:
             if selection.startswith("course:"):
@@ -1213,7 +1211,13 @@ class MoodleSourceAdapter(SourceAdapter):
             logger.warning(f"No selected files for datasource {datasource_id}")
             return []
 
-        base_path = get_datasource_path(ds_owner_email, datasource_id)
+        if not datasource_id:
+            raise ValueError(
+                f"Moodle datasource has selected files but no datasource_id "
+                f"(owner_id={ds_owner_id}, selected_files={len(selected_files)})"
+            )
+
+        base_path = get_connection_path(ds_owner_id, datasource_id)
         domain_clean = _clean_moodle_domain(datasource.get("moodle_domain", ""))
 
         objects: list[dict] = []

@@ -408,8 +408,7 @@ class TestJobProgress:
         job = job_repo.create_job(job_type=JobType.INGESTION, user_id=test_user.id)
         job_repo.start_job(job.id)
 
-        # stored value round-trips as naive, compare in naive UTC
-        baseline = (datetime.now(UTC) - timedelta(hours=1)).replace(tzinfo=None)
+        baseline = datetime.now(UTC) - timedelta(hours=1)
         job.progress_updated_at = baseline
         db.commit()
 

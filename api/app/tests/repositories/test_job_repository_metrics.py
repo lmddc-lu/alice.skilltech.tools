@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from prometheus_client import Counter, Histogram
 from sqlmodel import Session
 
 from app.core.metrics import (
@@ -28,11 +29,11 @@ from app.models.tables import User
 from app.repositories.job import JobRepository
 
 
-def _counter_value(counter, **labels) -> float:
-    return counter.labels(**labels)._value.get()
+def _counter_value(counter: Counter, **labels: str) -> float:
+    return float(counter.labels(**labels)._value.get())
 
 
-def _histogram_count(histogram, **labels) -> float:
+def _histogram_count(histogram: Histogram, **labels: str) -> float:
     suffix = f"{histogram._name}_count"
     for metric in histogram.collect():
         for sample in metric.samples:

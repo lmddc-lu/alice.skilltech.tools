@@ -51,7 +51,7 @@ DOCKER_IMAGES: list[dict[str, str]] = [
         "url": "https://github.com/nginx/nginx/blob/master/LICENSE",
     },
     {
-        "image": "deepset/hayhooks:v1.19.2",
+        "image": "deepset/hayhooks:v2.2.0",
         "license": "Apache-2.0",
         "url": "https://github.com/deepset-ai/hayhooks",
     },
@@ -67,7 +67,7 @@ DOCKER_IMAGES: list[dict[str, str]] = [
         "url": "https://github.com/valkey-io/valkey/blob/unstable/COPYING",
     },
     {
-        "image": "rabbitmq:4.2.1-management",
+        "image": "rabbitmq:4.2.9-management",
         "license": "MPL-2.0 (core/tier-1 plugins) + Apache-2.0 (some OCF files)",
         "url": "https://github.com/rabbitmq/rabbitmq-server/blob/main/LICENSE",
     },
@@ -77,7 +77,7 @@ DOCKER_IMAGES: list[dict[str, str]] = [
         "url": "https://github.com/vrana/adminer/blob/master/LICENSE",
     },
     {
-        "image": "dxflrs/garage:v2.1.0",
+        "image": "dxflrs/garage:v2.4.1",
         "license": "AGPL-3.0",
         "url": "https://garagehq.deuxfleurs.fr/",
     },
@@ -87,7 +87,7 @@ DOCKER_IMAGES: list[dict[str, str]] = [
         "url": "https://github.com/khairul169/garage-webui",
     },
     {
-        "image": "qdrant/qdrant:v1.17",
+        "image": "qdrant/qdrant:v1.19",
         "license": "Apache-2.0",
         "url": "https://github.com/qdrant/qdrant",
     },

@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.api_v2.deps import AdminUser, SessionDep
+from app.core.broker import broker
 from app.models.enums import JobStatus, JobType
 from app.models.tables import JobFile
 from app.repositories.job import JobRepository
@@ -319,9 +320,8 @@ async def cancel_job(
             detail=f"Cannot cancel job with status: {job.status}",
         )
 
-    job_repo.fail_job(
-        job_uuid,
-        error_message="Job cancelled by administrator",
+    await IndexingService(broker).cancel_job(
+        session, job_id, "Job cancelled by administrator"
     )
 
     job.status = JobStatus.CANCELLED.value

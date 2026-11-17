@@ -5,7 +5,7 @@ from uuid import UUID
 
 import httpx
 from sqlalchemy import func
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.core.config import settings
 from app.core.metrics import JOBS_IN_STATE, MONITORING_RABBITMQ_POLL
@@ -224,7 +224,7 @@ class MonitoringService:
         """
         try:
             rows = self.session.exec(
-                select(Job.status, func.count(Job.id)).group_by(Job.status)
+                select(Job.status, func.count(col(Job.id))).group_by(Job.status)
             ).all()
         except Exception as e:
             logger.warning(f"Failed to refresh jobs_in_state gauge: {e}")

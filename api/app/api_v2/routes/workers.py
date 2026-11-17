@@ -3,9 +3,7 @@ import logging
 from typing import Any
 from uuid import UUID
 
-from fastapi import FastAPI
-from faststream.rabbit import ExchangeType, RabbitExchange, RabbitQueue
-from faststream.rabbit.fastapi import RabbitRouter
+from faststream.rabbit import ExchangeType, RabbitBroker, RabbitExchange, RabbitQueue
 from sqlmodel import select
 
 from app.api_v2.deps import SessionDep
@@ -18,8 +16,6 @@ from app.services.knowledgebase_service import KnowledgebaseService
 from app.services.messaging_service import CANCEL_EXCHANGE
 
 logger = logging.getLogger(__name__)
-
-router = RabbitRouter(settings.RABBITMQ_URL, tags=["workers"])
 
 metadata_sync_jobs_queue = RabbitQueue(name="metadata_sync_jobs", durable=True)
 metadata_sync_completed_queue = RabbitQueue(
@@ -45,24 +41,32 @@ cancel_exchange = RabbitExchange(
 )
 
 
-@router.after_startup
-async def startup(_app: FastAPI) -> None:
-    """Declare all queues and exchanges on startup."""
-    await router.broker.declare_queue(metadata_sync_jobs_queue)
-    await router.broker.declare_queue(metadata_sync_completed_queue)
-    await router.broker.declare_queue(metadata_sync_failed_queue)
+async def start_broker_and_declare_queues(rabbit_broker: RabbitBroker) -> None:
+    """Connect the broker, then declare all job queues and the cancel exchange.
 
-    await router.broker.declare_queue(content_sync_jobs_queue)
-    await router.broker.declare_queue(content_sync_completed_queue)
-    await router.broker.declare_queue(content_sync_failed_queue)
+    ``app.main`` passes this to ``FastStreamAPI`` as its connection hook.
+    """
+    await rabbit_broker.start()
 
-    await router.broker.declare_queue(ingestion_jobs_queue)
-    await router.broker.declare_queue(ingestion_completed_queue)
-    await router.broker.declare_queue(ingestion_failed_queue)
+    await rabbit_broker.declare_queue(metadata_sync_jobs_queue)
+    await rabbit_broker.declare_queue(metadata_sync_completed_queue)
+    await rabbit_broker.declare_queue(metadata_sync_failed_queue)
 
-    await router.broker.declare_queue(progress_update_queue)
+    await rabbit_broker.declare_queue(content_sync_jobs_queue)
+    await rabbit_broker.declare_queue(content_sync_completed_queue)
+    await rabbit_broker.declare_queue(content_sync_failed_queue)
 
-    await router.broker.declare_exchange(cancel_exchange)
+    await rabbit_broker.declare_queue(ingestion_jobs_queue)
+    await rabbit_broker.declare_queue(ingestion_completed_queue)
+    await rabbit_broker.declare_queue(ingestion_failed_queue)
+
+    await rabbit_broker.declare_queue(export_jobs_queue)
+    await rabbit_broker.declare_queue(export_completed_queue)
+    await rabbit_broker.declare_queue(export_failed_queue)
+
+    await rabbit_broker.declare_queue(progress_update_queue)
+
+    await rabbit_broker.declare_exchange(cancel_exchange)
 
     logger.info("All job queues declared successfully")
 
@@ -229,7 +233,7 @@ async def _maybe_fire_deferred_ingestion(
         session.commit()
 
         try:
-            await router.broker.publish(
+            await broker.publish(
                 json.dumps(sync_job),
                 routing_key="ingestion_jobs",
             )
@@ -245,7 +249,7 @@ async def _maybe_fire_deferred_ingestion(
             )
 
 
-@router.subscriber(progress_update_queue)
+@broker.subscriber(progress_update_queue)
 async def handle_progress_update(message: dict[str, Any], session: SessionDep) -> None:
     """Handle progress updates from workers.
 
@@ -277,7 +281,7 @@ async def handle_progress_update(message: dict[str, Any], session: SessionDep) -
         logger.error(f"Failed to update progress for job {job_id}: {e}")
 
 
-@router.subscriber(metadata_sync_completed_queue)
+@broker.subscriber(metadata_sync_completed_queue)
 async def metadata_sync_complete(message: dict[str, Any], session: SessionDep) -> None:
     """Handle completed metadata sync jobs."""
     logger.info(
@@ -297,7 +301,7 @@ async def metadata_sync_complete(message: dict[str, Any], session: SessionDep) -
     await _maybe_fire_deferred_ingestion(session, message.get("datasource_id"))
 
 
-@router.subscriber(metadata_sync_failed_queue)
+@broker.subscriber(metadata_sync_failed_queue)
 async def metadata_sync_failed(message: dict[str, Any], session: SessionDep) -> None:
     """Handle failed metadata sync jobs."""
     logger.warning(
@@ -315,7 +319,7 @@ async def metadata_sync_failed(message: dict[str, Any], session: SessionDep) -> 
     await _maybe_fire_deferred_ingestion(session, message.get("datasource_id"))
 
 
-@router.subscriber(content_sync_completed_queue)
+@broker.subscriber(content_sync_completed_queue)
 async def content_sync_complete(message: dict[str, Any], session: SessionDep) -> None:
     """Handle completed content sync jobs."""
     logger.info(
@@ -334,7 +338,7 @@ async def content_sync_complete(message: dict[str, Any], session: SessionDep) ->
     DatasourceService(session).handle_content_sync_completion(message)
 
 
-@router.subscriber(content_sync_failed_queue)
+@broker.subscriber(content_sync_failed_queue)
 async def content_sync_failed(message: dict[str, Any], session: SessionDep) -> None:
     """Handle failed content sync jobs."""
     logger.warning(
@@ -347,7 +351,7 @@ async def content_sync_failed(message: dict[str, Any], session: SessionDep) -> N
     DatasourceService(session).handle_content_sync_failure(message)
 
 
-@router.subscriber(ingestion_completed_queue)
+@broker.subscriber(ingestion_completed_queue)
 async def kb_sync_complete(message: dict[str, Any], session: SessionDep) -> None:
     """Handle completed knowledge base ingestion jobs."""
     files_succeeded = message.get("files_succeeded", message.get("files_processed", 0))
@@ -386,7 +390,7 @@ async def kb_sync_complete(message: dict[str, Any], session: SessionDep) -> None
         )
 
 
-@router.subscriber(ingestion_failed_queue)
+@broker.subscriber(ingestion_failed_queue)
 async def kb_sync_failed(message: dict[str, Any], session: SessionDep) -> None:
     """Handle failed knowledge base ingestion jobs."""
     logger.warning(

@@ -4,7 +4,7 @@ from collections.abc import Generator
 # Settings() runs at import time of app.core.config and requires these vars.
 # CI has no .env, so seed defaults before any app.* import below.
 _TEST_ENV_DEFAULTS = {
-    "SECRET_KEY": "test-secret-key",
+    "SECRET_KEY": "test-secret-key-for-hs256-signing",
     "PROJECT_NAME": "alice-test",
     "POSTGRES_SERVER": "localhost",
     "POSTGRES_USER": "postgres",
@@ -24,11 +24,9 @@ for _k, _v in _TEST_ENV_DEFAULTS.items():
 # No unit test should reach a real object store. Stub the Minio client before
 # any storage-backed service is imported, so constructing a StorageManager
 # (e.g. the module-level file_upload_manager singleton) never opens a socket.
-from unittest.mock import MagicMock  # noqa: E402
+from unittest.mock import MagicMock, patch  # noqa: E402
 
-import app.core.storage as _storage  # noqa: E402
-
-_storage.Minio = MagicMock()
+patch("app.core.storage.Minio", MagicMock()).start()
 
 import pytest  # noqa: E402
 from sqlalchemy.engine import Engine  # noqa: E402

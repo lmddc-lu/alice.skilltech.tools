@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SCORM package text extraction.
+"""SCORM package text extraction. Not a general-purpose SCORM parser.
 
 Disclaimer: this is bad code :) Reading SCORM files for their
 content is unconventional a SCORM package is meant to be launched in an LMS
@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 try:
     from bs4 import BeautifulSoup
@@ -209,6 +209,32 @@ class ScormPackage:
     default_organization: str | None = None
     sequencing_collection: list[dict] = field(default_factory=list)
     version_info: dict[str, Any] = field(default_factory=dict)
+
+
+class ContentFile(TypedDict):
+    """One parsed file of a SCORM resource."""
+
+    path: str
+    type: str
+    content: dict[str, Any]
+
+
+class MediaFile(TypedDict):
+    """One media file referenced by a SCORM resource."""
+
+    path: str
+    type: str
+
+
+class ItemSummary(TypedDict):
+    """Organization item data attached to the resource it references."""
+
+    title: str
+    identifier: str
+    prerequisites: str | None
+    max_time_allowed: str | None
+    objectives: list[dict]
+    sequencing_rules: list[dict[str, Any]]
 
 
 @dataclass
@@ -1097,29 +1123,22 @@ class ContentExtractor:
     def extract_resource_content(
         self, resource: Resource, package: ScormPackage
     ) -> dict[str, Any]:
-        content = {
-            "identifier": resource.identifier,
-            "type": resource.scorm_type or "unknown",
-            "launch_url": resource.href,
-            "content_files": [],
-            "total_text": "",
-            "media_files": [],
-        }
+        content_files: list[ContentFile] = []
+        total_text = ""
+        media_files: list[MediaFile] = []
 
         for file_path in resource.files:
             if file_path.endswith(".html") or file_path.endswith(".htm"):
                 file_content = self.extract_html_content_(file_path)
-                content["content_files"].append(
+                content_files.append(
                     {"path": file_path, "type": "html", "content": file_content}
                 )
                 if file_content.get("text"):
-                    content["total_text"] += (
-                        f"\n\n[From {file_path}]\n{file_content['text']}"
-                    )
+                    total_text += f"\n\n[From {file_path}]\n{file_content['text']}"
 
             elif file_path.endswith(".js"):
                 js_content = self.extract_javascript_content(file_path)
-                content["content_files"].append(
+                content_files.append(
                     {"path": file_path, "type": "javascript", "content": js_content}
                 )
 
@@ -1127,30 +1146,34 @@ class ContentExtractor:
                 file_path.endswith(ext)
                 for ext in [".jpg", ".jpeg", ".png", ".gif", ".svg"]
             ):
-                content["media_files"].append({"path": file_path, "type": "image"})
+                media_files.append({"path": file_path, "type": "image"})
 
             elif any(
                 file_path.endswith(ext) for ext in [".mp3", ".mp4", ".wav", ".ogg"]
             ):
-                content["media_files"].append(
-                    {"path": file_path, "type": "audio/video"}
-                )
+                media_files.append({"path": file_path, "type": "audio/video"})
 
         # launch URL may not be in files
         if resource.href and resource.href not in resource.files:
             if resource.href.endswith(".html") or resource.href.endswith(".htm"):
                 launch_content = self.extract_html_content_(resource.href)
-                content["content_files"].insert(
+                content_files.insert(
                     0,
                     {"path": resource.href, "type": "html", "content": launch_content},
                 )
                 if launch_content.get("text"):
-                    content["total_text"] = (
-                        f"[From {resource.href}]\n{launch_content['text']}"
-                        + content["total_text"]
+                    total_text = (
+                        f"[From {resource.href}]\n{launch_content['text']}" + total_text
                     )
 
-        return content
+        return {
+            "identifier": resource.identifier,
+            "type": resource.scorm_type or "unknown",
+            "launch_url": resource.href,
+            "content_files": content_files,
+            "total_text": total_text,
+            "media_files": media_files,
+        }
 
 
 class ScormParser:
@@ -1161,16 +1184,16 @@ class ScormParser:
         self.rise_parser = None
 
     def parse_package(self, package_path: str) -> ScormPackage:
-        package_path = Path(package_path)
+        package_file = Path(package_path)
 
-        if not package_path.exists():
-            raise FileNotFoundError(f"Package not found: {package_path}")
+        if not package_file.exists():
+            raise FileNotFoundError(f"Package not found: {package_file}")
 
         self.temp_dir = tempfile.mkdtemp(prefix="scorm_")
         extracted_path = Path(self.temp_dir)
 
         try:
-            with zipfile.ZipFile(package_path, "r") as zip_ref:
+            with zipfile.ZipFile(package_file, "r") as zip_ref:
                 _safe_extract(zip_ref, extracted_path)
 
             self.rise_parser = RiseArticulateParser(extracted_path)
@@ -1189,7 +1212,7 @@ class ScormParser:
             resources = parser.get_resources()
 
             package = ScormPackage(
-                identifier=package_path.stem,
+                identifier=package_file.stem,
                 version=version,
                 title=metadata.get("title", "Untitled"),
                 description=metadata.get("description"),
@@ -1239,7 +1262,7 @@ class ScormParser:
             # goodbye screen), so walking them would add nothing but noise.
             return content_list
 
-        item_map = {}
+        item_map: dict[str, ItemSummary] = {}
         for org in package.organizations:
             self._build_item_map(org.items, item_map)
 
@@ -1289,7 +1312,9 @@ class ScormParser:
             },
         }
 
-    def _build_item_map(self, items: list[Item], item_map: dict):
+    def _build_item_map(
+        self, items: list[Item], item_map: dict[str, ItemSummary]
+    ) -> None:
         for item in items:
             if item.identifierref:
                 item_map[item.identifierref] = {

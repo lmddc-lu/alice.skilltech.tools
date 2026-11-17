@@ -1,9 +1,11 @@
 """Shared fixtures and import-time stubs for rag-pipeline tests.
 
 rag-pipeline depends on heavy ML libraries (haystack, docling,
-sentence-transformers, fastembed, qdrant). These unit tests exercise the
+sentence-transformers, fastembed). These unit tests exercise the
 pure-python logic without those libraries installed, by registering stub
 modules in sys.modules before the components under test are imported.
+qdrant-client is a real dev dependency, so tests can run an in-memory Qdrant.
+pillow is a real dev dependency, so tests can write and read actual images.
 
 Tests that need real haystack/redis behaviour belong in tests/integration/.
 """
@@ -81,7 +83,7 @@ class _StubDocument:
         content: str = "",
         meta: dict[str, Any] | None = None,
         score: float | None = None,
-        id: str | None = None,  # noqa: A002 - mirror haystack's API
+        id: str | None = None,  # mirrors haystack's API
     ):
         self.content = content
         self.meta = meta or {}
@@ -126,9 +128,15 @@ class _StubDoclingDocument:
     pass
 
 
-_ensure_module("docling")
-_ensure_module("docling.chunking", {"HybridChunker": _StubHybridChunker})
 _ensure_module("docling_core")
+_ensure_module(
+    "docling_core.transforms.chunker.hybrid_chunker",
+    {"HybridChunker": _StubHybridChunker},
+)
+_ensure_module(
+    "docling_core.transforms.chunker.tokenizer.huggingface",
+    {"HuggingFaceTokenizer": MagicMock()},
+)
 _ensure_module("docling_core.types", {"DoclingDocument": _StubDoclingDocument})
 
 

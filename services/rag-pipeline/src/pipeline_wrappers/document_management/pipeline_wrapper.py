@@ -27,7 +27,7 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
     """Document management operations (list, delete, stats, rename)."""
 
     def setup(self) -> None:
-        self._document_stores = {}
+        self._document_stores: dict[str, QdrantDocumentStore] = {}
         self._default_index = QDRANT_INDEX
 
         self.document_store = self._get_document_store()
@@ -35,7 +35,7 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
             f"Connected to default document store with sparse embeddings: {self.document_store.use_sparse_embeddings}"
         )
 
-    def _get_document_store(self, index_name: str = None) -> QdrantDocumentStore:
+    def _get_document_store(self, index_name: str | None = None) -> QdrantDocumentStore:
         if index_name is None:
             index_name = self._default_index
 
@@ -97,15 +97,13 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
                 return rename_file(index_name, file_id, file_name)
 
             # delete with index_name but no file selectors targets the whole index
-            is_index_deletion = (
+            if (
                 action == "delete"
                 and index_name is not None
                 and not file_paths
                 and not file_names
                 and not file_ids
-            )
-
-            if is_index_deletion:
+            ):
                 return delete_index(
                     self._get_document_store,
                     lambda ds, idx: get_stats(ds, idx, self._default_index),

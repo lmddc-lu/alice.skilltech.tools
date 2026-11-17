@@ -40,6 +40,37 @@ _FINGERPRINT_FIELDS = (
     "sparse_model",
 )
 
+BM25_MODEL = "Qdrant/bm25"
+
+
+@dataclass(frozen=True)
+class Bm25Params:
+    """BM25 document-side parameters a collection was built with.
+
+    They change the stored sparse weights, so they are part of the collection's
+    sparse identity. The rag-pipeline passes them to fastembed.
+    """
+
+    disable_stemmer: bool
+    avg_len: float
+
+
+class Bm25WireParams(TypedDict):
+    """BM25 parameters as pushed to the rag-pipeline."""
+
+    disable_stemmer: bool
+    avg_len: float
+
+
+class EmbeddingWireConfig(TypedDict):
+    """The embedding identity pushed to the rag-pipeline."""
+
+    model: str
+    dim: int
+    distance: str
+    sparse_model: str | None
+    sparse_bm25: Bm25WireParams | None
+
 
 @dataclass(frozen=True)
 class IndexManifest:
@@ -56,7 +87,7 @@ class IndexManifest:
     def to_json(self) -> str:
         return json.dumps(asdict(self), sort_keys=True)
 
-    def to_wire(self) -> dict:
+    def to_wire(self) -> EmbeddingWireConfig:
         """The embedding identity to push to the rag-pipeline (no secrets/endpoint).
 
         The pipeline builds/queries with exactly these fields, so they must
@@ -67,6 +98,14 @@ class IndexManifest:
             "dim": self.embedding_dim,
             "distance": self.distance,
             "sparse_model": self.sparse_model,
+            "sparse_bm25": (
+                Bm25WireParams(
+                    disable_stemmer=self.sparse_bm25.disable_stemmer,
+                    avg_len=self.sparse_bm25.avg_len,
+                )
+                if self.sparse_bm25
+                else None
+            ),
         }
 
     @classmethod
@@ -113,7 +152,7 @@ def desired_manifest() -> IndexManifest:
     )
 
 
-def wire_embedding_config() -> dict:
+def wire_embedding_config() -> EmbeddingWireConfig:
     """The *desired* embedding config: what a (re)built collection should use.
 
     This is the push half of the single-source-of-truth design: the API
@@ -143,7 +182,9 @@ def _parse_manifest_or_none(stored_manifest_json: str | None) -> IndexManifest |
         return None
 
 
-def wire_config_for_manifest(stored_manifest_json: str | None) -> dict:
+def wire_config_for_manifest(
+    stored_manifest_json: str | None,
+) -> EmbeddingWireConfig:
     """The embedding config to query/incrementally-ingest an existing collection.
 
     A collection must be served with the embedding model it was built with, not
@@ -222,11 +263,11 @@ def enforce_index_freshness(kb) -> None:
     if policy == "off":
         return
 
-    drift = evaluate_drift(getattr(kb, "index_manifest", None))
+    drift = evaluate_drift(kb.index_manifest)
     if not drift.stale:
         return
 
-    logger.warning("Index drift for KB %s: %s", getattr(kb, "id", "?"), drift.reason)
+    logger.warning("Index drift for KB %s: %s", kb.id, drift.reason)
     if policy == "block":
         raise HTTPException(
             status_code=409,

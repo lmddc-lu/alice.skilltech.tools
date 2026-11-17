@@ -4,7 +4,7 @@ import time
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
-from pathlib import Path
+from typing import Literal, NotRequired, TypedDict
 
 import requests
 
@@ -34,6 +34,16 @@ def _safe_cancelled(cancel_check: CancelCheck) -> bool:
     except Exception as e:
         logger.warning(f"cancel_check raised, treating as not cancelled: {e}")
         return False
+
+
+class _DeleteRequest(TypedDict):
+    """Payload of a document_management delete call."""
+
+    action: Literal["delete"]
+    file_ids: NotRequired[list[str]]
+    file_names: NotRequired[list[str]]
+    file_paths: NotRequired[list[str]]
+    index_name: NotRequired[str]
 
 
 @dataclass
@@ -318,23 +328,14 @@ class HaystackClient:
             job_status = status.get("status")
 
             if job_status == "completed":
-                result_data = None
-                for attempt in range(3):
-                    try:
-                        result_data = self.get_ingestion_result(job_id)
-                        break
-                    except Exception as e:
-                        if attempt < 2:
-                            logger.warning(
-                                f"Result fetch failed for job {job_id} (attempt {attempt + 1}/3): {e}"
-                            )
-                            time.sleep(self.POLL_INTERVAL)
-                        else:
-                            return IngestionResult(
-                                success=False,
-                                documents_ingested=0,
-                                error=f"Failed to fetch result after 3 attempts: {e}",
-                            )
+                try:
+                    result_data = self._fetch_ingestion_result_with_retries(job_id)
+                except Exception as e:
+                    return IngestionResult(
+                        success=False,
+                        documents_ingested=0,
+                        error=f"Failed to fetch result after 3 attempts: {e}",
+                    )
 
                 inner = result_data.get("result", result_data)
                 if not inner.get("success", False):
@@ -379,32 +380,17 @@ class HaystackClient:
                     error=status["error"],
                 )
 
-    def ingest_file(
-        self,
-        file_path: Path,
-        index_name: str,
-        recreate_index: bool = False,
-        export_type: str = "doc_chunks",
-        file_id: str = None,
-        filename: str = None,
-        mime_type: str = None,
-    ) -> dict:
-        """Ingest a single file using the document_ingestion pipeline."""
-        file_info = {
-            "path": file_path,
-            "file_id": file_id,
-            "filename": filename or file_path.name,
-            "mime_type": mime_type,
-        }
-        return self.ingest_files([file_info], index_name, recreate_index, export_type)
-
-    def list_documents(self, index_name: str | None = None) -> dict:
-        """List documents in an index."""
-        data = {"action": "list"}
-        if index_name:
-            data["index_name"] = index_name
-
-        return self._make_request("POST", "document_management/run", json=data)
+    def _fetch_ingestion_result_with_retries(self, job_id: str) -> dict:
+        """Fetch a completed job's result, 3 attempts; raises the last error."""
+        for attempt in range(2):
+            try:
+                return self.get_ingestion_result(job_id)
+            except Exception as e:
+                logger.warning(
+                    f"Result fetch failed for job {job_id} (attempt {attempt + 1}/3): {e}"
+                )
+                time.sleep(self.POLL_INTERVAL)
+        return self.get_ingestion_result(job_id)
 
     def get_index_inventory(self, index_name: str) -> dict:
         """Per-file inventory of an index: file_id, filename, content_etag.
@@ -422,8 +408,8 @@ class HaystackClient:
 
     def delete_documents(
         self,
-        file_names: list[str] = None,
-        file_paths: list[str] = None,
+        file_names: list[str] | None = None,
+        file_paths: list[str] | None = None,
         index_name: str | None = None,
         file_ids: list[str] | None = None,
     ) -> dict:
@@ -432,7 +418,7 @@ class HaystackClient:
         file_ids match the stable meta.file_id (rename-proof); file_names
         fall back to origin-filename matching for chunks without a file_id.
         """
-        data = {"action": "delete"}
+        data: _DeleteRequest = {"action": "delete"}
 
         if file_ids:
             data["file_ids"] = file_ids

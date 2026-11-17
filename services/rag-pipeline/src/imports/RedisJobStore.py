@@ -39,7 +39,7 @@ class RedisJobStore:
         job_id = str(uuid.uuid4())
         key = self._key(job_id)
         now = time.time()
-        fields = {
+        fields: dict[FieldT, EncodableT] = {
             "job_id": job_id,
             "status": "pending",
             "stage": "",
@@ -61,7 +61,7 @@ class RedisJobStore:
         if not self.redis_client.exists(key):
             logger.warning(f"Job {job_id} not found for update")
             return
-        updates = {"updated_at": str(time.time())}
+        updates: dict[FieldT, EncodableT] = {"updated_at": str(time.time())}
         for k, v in fields.items():
             updates[k] = str(v) if v is not None else ""
         self.redis_client.hset(key, mapping=updates)

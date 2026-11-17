@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from prometheus_client import Gauge
 from sqlmodel import Session
 
 from app.core.metrics import JOBS_IN_STATE
@@ -14,8 +15,8 @@ from app.repositories.job import JobRepository
 from app.services.monitoring_service import MonitoringService
 
 
-def _gauge_value(gauge, **labels) -> float:
-    return gauge.labels(**labels)._value.get()
+def _gauge_value(gauge: Gauge, **labels: str) -> float:
+    return float(gauge.labels(**labels)._value.get())
 
 
 class TestJobsInStateGauge:

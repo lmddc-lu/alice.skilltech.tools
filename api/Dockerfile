@@ -9,7 +9,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_NO_DEV=1 \
     UV_PYTHON_DOWNLOADS=0
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.6 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /bin/
 
 WORKDIR /app
 
@@ -48,4 +48,4 @@ USER appuser
 
 # sh -c wrapper so we can clean stale per-PID metric files from the previous
 # container run before workers start. exec preserves PID 1 signal handling.
-CMD ["sh", "-c", "mkdir -p \"$PROMETHEUS_MULTIPROC_DIR\" && rm -f \"$PROMETHEUS_MULTIPROC_DIR\"/* && exec fastapi run --workers 8 app/main.py --host 0.0.0.0"]
+CMD ["sh", "-c", "mkdir -p \"$PROMETHEUS_MULTIPROC_DIR\" && rm -f \"$PROMETHEUS_MULTIPROC_DIR\"/* && exec uvicorn app.main:app --workers 8 --host 0.0.0.0 --port 8000"]

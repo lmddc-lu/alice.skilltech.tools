@@ -1,17 +1,17 @@
-FROM deepset/hayhooks:v1.22.0
+FROM deepset/hayhooks:v2.2.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends curl build-essential \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv:0.11.4 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /bin/
 
-# Install additional dependencies into the base image's existing venv
+# Install the locked dependencies into the base image's existing venv (--inexact keeps hayhooks' own packages)
 ENV UV_COMPILE_BYTECODE=1
 
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    VIRTUAL_ENV=/opt/venv uv pip install -r pyproject.toml
+    UV_PROJECT_ENVIRONMENT=/opt/venv uv sync --locked --no-dev --inexact
 
 COPY src/pipeline_wrappers /pipelines
 COPY src/imports /python

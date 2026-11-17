@@ -27,7 +27,11 @@ from haystack import Pipeline
 from haystack.components.generators.chat import OpenAIChatGenerator
 from haystack.dataclasses import ChatMessage
 from haystack.utils import Secret
-from index_config import resolve_embedding_config, resolve_sparse_for_index
+from index_config import (
+    EmbeddingConfig,
+    resolve_embedding_config,
+    resolve_sparse_for_index,
+)
 from loguru import logger
 from RedisSessionManager import RedisSessionManager
 
@@ -46,7 +50,7 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         # query volume. Pipelines are cached per config and reused; runs on a
         # shared pipeline are safe because streaming callbacks and top_k are
         # passed as per-run arguments, never set on components.
-        self._pipelines = {}
+        self._pipelines: dict[tuple[str, EmbeddingConfig, bool], Pipeline] = {}
         self._pipelines_lock = threading.Lock()
 
         # Dedicated generator for query rewriting. Temperature 0 and thinking
@@ -71,7 +75,7 @@ class RAGPipelineWrapper(BasePipelineWrapper):
             },
         )
 
-        self.session_manager = None
+        self.session_manager: RedisSessionManager | None = None
         if SESSION_STORAGE_ENABLED:
             try:
                 self.session_manager = RedisSessionManager(
@@ -87,7 +91,7 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         )
         logger.info(f"Session storage enabled: {SESSION_STORAGE_ENABLED}")
 
-    def _get_pipeline(self, index_name: str = None, embedding_config=None):
+    def _get_pipeline(self, index_name: str | None = None, embedding_config=None):
         """Return a cached pipeline for this config, building it on first use.
         Returns (pipeline, use_sparse) so the caller can shape pipeline inputs
         to match the collection's retriever.

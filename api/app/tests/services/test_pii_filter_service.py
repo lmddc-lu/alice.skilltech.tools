@@ -4,6 +4,9 @@ The pii-filter model service is stubbed with an httpx.MockTransport so the
 tests never touch the network or load the model.
 """
 
+from collections.abc import Callable
+from typing import NoReturn
+
 import httpx
 import pytest
 from fastapi import HTTPException
@@ -18,17 +21,20 @@ from app.services.pii_filter_service import (
     redact_messages,
     redact_text,
 )
+from app.services.rag_service import HayhooksMessage
 
 
-def _install_transport(monkeypatch, handler) -> None:
+def _install_transport(
+    monkeypatch: pytest.MonkeyPatch,
+    handler: Callable[[httpx.Request], httpx.Response],
+) -> None:
     """Make pii_filter_service build AsyncClients backed by `handler`."""
     real_client = httpx.AsyncClient
 
-    def factory(*args, **kwargs):
-        kwargs["transport"] = httpx.MockTransport(handler)
-        return real_client(*args, **kwargs)
+    def factory() -> httpx.AsyncClient:
+        return real_client(transport=httpx.MockTransport(handler))
 
-    monkeypatch.setattr(pii_filter_service.httpx, "AsyncClient", factory)
+    monkeypatch.setattr(httpx, "AsyncClient", factory)
 
 
 def _redact_handler(request: httpx.Request) -> httpx.Response:
@@ -48,15 +54,15 @@ def _redact_handler(request: httpx.Request) -> httpx.Response:
 # --- redact_text ------------------------------------------------------------
 
 
-async def test_redacts_pii_and_returns_mapping(monkeypatch):
+async def test_redacts_pii_and_returns_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
     _install_transport(monkeypatch, _redact_handler)
     out, mapping = await redact_text("contact jean@lmddc.lu", PiiChoice.MASK)
     assert out == "contact [EMAIL_1]"
     assert mapping == {"[EMAIL_1]": "jean@lmddc.lu"}
 
 
-async def test_blank_text_short_circuits(monkeypatch):
-    def boom(_request):
+async def test_blank_text_short_circuits(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(_request: httpx.Request) -> NoReturn:
         raise AssertionError("PII service should not be called for blank text")
 
     _install_transport(monkeypatch, boom)
@@ -65,7 +71,9 @@ async def test_blank_text_short_circuits(monkeypatch):
     assert mapping == {}
 
 
-async def test_request_sends_text_to_redact_endpoint(monkeypatch):
+async def test_request_sends_text_to_redact_endpoint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     seen: dict[str, object] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -89,8 +97,10 @@ async def test_request_sends_text_to_redact_endpoint(monkeypatch):
     }
 
 
-async def test_fails_closed_when_service_unreachable(monkeypatch):
-    def unreachable(_request):
+async def test_fails_closed_when_service_unreachable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unreachable(_request: httpx.Request) -> NoReturn:
         raise httpx.ConnectError("connection refused")
 
     _install_transport(monkeypatch, unreachable)
@@ -99,8 +109,10 @@ async def test_fails_closed_when_service_unreachable(monkeypatch):
     assert exc.value.status_code == 502
 
 
-async def test_fails_closed_on_service_http_error(monkeypatch):
-    def server_error(_request):
+async def test_fails_closed_on_service_http_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def server_error(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(500, json={"error": "boom"})
 
     _install_transport(monkeypatch, server_error)
@@ -139,7 +151,7 @@ async def test_redact_messages_only_touches_user_role(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _install_transport(monkeypatch, _redact_handler)
-    messages = [
+    messages: list[HayhooksMessage] = [
         {"role": "system", "content": "you are a helpful assistant jean@lmddc.lu"},
         {"role": "user", "content": "contact jean@lmddc.lu"},
         {"role": "assistant", "content": "sure, jean@lmddc.lu noted"},
@@ -155,8 +167,10 @@ async def test_redact_messages_only_touches_user_role(
     assert messages[1]["content"] == "contact jean@lmddc.lu"
 
 
-async def test_redact_messages_no_user_messages_is_noop(monkeypatch):
-    def boom(_request):
+async def test_redact_messages_no_user_messages_is_noop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(_request: httpx.Request) -> NoReturn:
         raise AssertionError("PII service should not be called with no user messages")
 
     _install_transport(monkeypatch, boom)
@@ -166,7 +180,9 @@ async def test_redact_messages_no_user_messages_is_noop(monkeypatch):
     assert result.mapping == {}
 
 
-async def test_redact_messages_renumbers_collisions_globally(monkeypatch):
+async def test_redact_messages_renumbers_collisions_globally(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Each message is redacted independently and both get a local [EMAIL_1];
     # the second must be renumbered to [EMAIL_2] in the conversation namespace.
     async def fake_redact(text: str, _choice: PiiChoice) -> RedactedText:
@@ -192,9 +208,11 @@ async def test_redact_messages_renumbers_collisions_globally(monkeypatch):
     }
 
 
-async def test_redact_messages_same_surface_shares_global_placeholder(monkeypatch):
-    async def fake_redact_text(_text: str):
-        return "x [EMAIL_1]", {"[EMAIL_1]": "jean@lmddc.lu"}
+async def test_redact_messages_same_surface_shares_global_placeholder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_redact(_text: str, _choice: PiiChoice) -> RedactedText:
+        return _redacted("x [EMAIL_1]", {"[EMAIL_1]": "jean@lmddc.lu"})
 
     monkeypatch.setattr(pii_filter_service, "redact_text_with_entities", fake_redact)
     messages: list[HayhooksMessage] = [
@@ -212,12 +230,12 @@ async def test_redact_messages_same_surface_shares_global_placeholder(monkeypatc
 # --- StreamUnredactor -------------------------------------------------------
 
 
-def test_unredactor_replaces_complete_placeholder():
+def test_unredactor_replaces_complete_placeholder() -> None:
     u = StreamUnredactor({"[LASTNAME_1]": "DUPONT"})
     assert u.feed("Your name is [LASTNAME_1].") + u.flush() == "Your name is DUPONT."
 
 
-def test_unredactor_handles_placeholder_split_across_chunks():
+def test_unredactor_handles_placeholder_split_across_chunks() -> None:
     u = StreamUnredactor({"[LASTNAME_1]": "DUPONT"})
     out = ""
     for tok in ["Hello ", "[LAST", "NAME", "_1", "]", "!"]:
@@ -226,19 +244,19 @@ def test_unredactor_handles_placeholder_split_across_chunks():
     assert out == "Hello DUPONT!"
 
 
-def test_unredactor_passthrough_without_mapping():
+def test_unredactor_passthrough_without_mapping() -> None:
     u = StreamUnredactor({})
     out = "".join(u.feed(t) for t in ["a", "[B", "C]"]) + u.flush()
     assert out == "a[BC]"
 
 
-def test_unredactor_leaves_citation_markers():
+def test_unredactor_leaves_citation_markers() -> None:
     u = StreamUnredactor({"[LASTNAME_1]": "DUPONT"})
     out = u.feed("see [1] and [LASTNAME_1]") + u.flush()
     assert out == "see [1] and DUPONT"
 
 
-def test_unredactor_reads_mapping_lazily():
+def test_unredactor_reads_mapping_lazily() -> None:
     # The map is populated after the unredactor is constructed (redaction runs
     # just before the first response chunk).
     mapping: dict[str, str] = {}
@@ -247,14 +265,14 @@ def test_unredactor_reads_mapping_lazily():
     assert u.feed("hi [LASTNAME_1]") + u.flush() == "hi DUPONT"
 
 
-def test_unredactor_flushes_unclosed_tail():
+def test_unredactor_flushes_unclosed_tail() -> None:
     # If the stream ends mid-placeholder, emit the held text verbatim.
     u = StreamUnredactor({"[LASTNAME_1]": "DUPONT"})
     assert u.feed("end [LASTNA") == "end "
     assert u.flush() == "[LASTNA"
 
 
-def test_unredactor_tracks_restored_keys_only():
+def test_unredactor_tracks_restored_keys_only() -> None:
     # `restored` records which placeholders were swapped (keys, not PII values),
     # for privacy-safe audit logging.
     u = StreamUnredactor({"[LASTNAME_1]": "DUPONT", "[EMAIL_1]": "a@b.lu"})

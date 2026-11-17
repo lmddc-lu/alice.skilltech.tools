@@ -1,6 +1,7 @@
 """Index-manifest stamping on KB sync completion."""
 
 import dataclasses
+import uuid
 
 from sqlmodel import Session
 
@@ -18,7 +19,7 @@ def _make_kb(db: Session, user: User, manifest: str | None) -> KnowledgeBase:
     return kb
 
 
-def _completion(kb_id, *, force: bool) -> dict:
+def _completion(kb_id: uuid.UUID, *, force: bool) -> dict[str, str | int | bool]:
     return {
         "knowledge_base_id": str(kb_id),
         "files_processed": 1,
@@ -34,9 +35,11 @@ def _stale_manifest() -> str:
     ).to_json()
 
 
-def _reload(db: Session, kb_id) -> KnowledgeBase:
+def _reload(db: Session, kb_id: uuid.UUID) -> KnowledgeBase:
     db.expire_all()
-    return db.get(KnowledgeBase, kb_id)
+    kb = db.get(KnowledgeBase, kb_id)
+    assert kb is not None
+    return kb
 
 
 class TestSyncCompletionStamping:

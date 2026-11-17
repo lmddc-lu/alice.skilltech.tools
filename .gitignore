@@ -6,6 +6,13 @@ __pycache__
 .garage_conf/data
 .garage_conf/meta
 site/
+# SCORM and cmi5 fixtures kept local only: too large or production content
+sync/worker/tests/scorm_tests/de_geologie*
+sync/worker/tests/scorm_tests/fr-fr_rahmen*
+sync/worker/tests/scorm_tests/fr-fr_historische*
+sync/worker/tests/cmi5_tests/dpp-basics-*.zip
+
+# Not published in the public mirror
 sync/worker/tests/
 monitoring/*
 !monitoring/rabbitmq/

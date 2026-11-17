@@ -10,7 +10,7 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
     """Session management ops: get sources, extend, delete."""
 
     def setup(self) -> None:
-        self.session_manager = None
+        self.session_manager: RedisSessionManager | None = None
 
         if SESSION_STORAGE_ENABLED:
             try:
@@ -33,7 +33,8 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
 
         :param action: 'get_sources', 'extend', 'delete', 'list_sessions', or 'health'.
         """
-        if not self.session_manager:
+        session_manager = self.session_manager
+        if not session_manager:
             return {
                 "success": False,
                 "error": "Session management is not available (Valkey not configured)",
@@ -42,15 +43,15 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
 
         try:
             if action == "get_sources":
-                return self._get_sources(session_id)
+                return self._get_sources(session_manager, session_id)
             elif action == "extend":
-                return self._extend_session(session_id)
+                return self._extend_session(session_manager, session_id)
             elif action == "delete":
-                return self._delete_session(session_id)
+                return self._delete_session(session_manager, session_id)
             elif action == "list_sessions":
-                return self._list_sessions()
+                return self._list_sessions(session_manager)
             elif action == "health":
-                return self._health_check()
+                return self._health_check(session_manager)
             else:
                 return {
                     "success": False,
@@ -67,7 +68,9 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
                 "session_storage_enabled": SESSION_STORAGE_ENABLED,
             }
 
-    def _get_sources(self, session_id: str) -> dict[str, Any]:
+    def _get_sources(
+        self, session_manager: RedisSessionManager, session_id: str | None
+    ) -> dict[str, Any]:
         if not session_id:
             return {
                 "success": False,
@@ -76,7 +79,7 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
             }
 
         try:
-            sources = self.session_manager.get_sources(session_id)
+            sources = session_manager.get_sources(session_id)
             if sources is not None:
                 logger.info(
                     f"Retrieved {len(sources)} sources for session {session_id}"
@@ -106,7 +109,9 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
                 "sources": [],
             }
 
-    def _extend_session(self, session_id: str) -> dict[str, Any]:
+    def _extend_session(
+        self, session_manager: RedisSessionManager, session_id: str | None
+    ) -> dict[str, Any]:
         if not session_id:
             return {
                 "success": False,
@@ -114,7 +119,7 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
             }
 
         try:
-            result = self.session_manager.extend_session(session_id)
+            result = session_manager.extend_session(session_id)
             logger.info(f"Session {session_id} extend result: {result}")
             return {
                 "success": result,
@@ -134,7 +139,9 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
                 "session_id": session_id,
             }
 
-    def _delete_session(self, session_id: str) -> dict[str, Any]:
+    def _delete_session(
+        self, session_manager: RedisSessionManager, session_id: str | None
+    ) -> dict[str, Any]:
         if not session_id:
             return {
                 "success": False,
@@ -142,7 +149,7 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
             }
 
         try:
-            result = self.session_manager.delete_session(session_id)
+            result = session_manager.delete_session(session_id)
             logger.info(f"Session {session_id} delete result: {result}")
             return {
                 "success": result,
@@ -162,9 +169,9 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
                 "session_id": session_id,
             }
 
-    def _list_sessions(self) -> dict[str, Any]:
+    def _list_sessions(self, session_manager: RedisSessionManager) -> dict[str, Any]:
         try:
-            active_count = self.session_manager.cleanup_expired_sessions()
+            active_count = session_manager.cleanup_expired_sessions()
             return {
                 "success": True,
                 "action": "list_sessions",
@@ -178,9 +185,9 @@ class SessionManagementPipelineWrapper(BasePipelineWrapper):
             logger.error(f"Error listing sessions: {e}")
             return {"success": False, "action": "list_sessions", "error": str(e)}
 
-    def _health_check(self) -> dict[str, Any]:
+    def _health_check(self, session_manager: RedisSessionManager) -> dict[str, Any]:
         try:
-            self.session_manager._test_connection()
+            session_manager._test_connection()
             return {
                 "success": True,
                 "action": "health",

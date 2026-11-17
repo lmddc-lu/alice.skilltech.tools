@@ -2,7 +2,7 @@ import json
 import logging
 import os
 import shutil
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -303,7 +303,7 @@ class DatasourceService:
             return
 
         current_ds.sync_status = DataSourceSyncStatus.READY
-        current_ds.last_sync = datetime.now()
+        current_ds.last_sync = datetime.now(UTC)
         current_ds.last_sync_error = None
 
         if (
@@ -353,7 +353,7 @@ class DatasourceService:
             if course_id in existing_courses:
                 course = existing_courses[course_id]
                 course.moodle_course_name = course_metadata["fullname"]
-                course.metadata_last_sync = datetime.now()
+                course.metadata_last_sync = datetime.now(UTC)
                 course.metadata_version = course_metadata.get("version_hash", "")
 
                 course_structure = {
@@ -362,7 +362,7 @@ class DatasourceService:
                         "category": course_metadata.get("category", ""),
                         "description": course_metadata.get("description", ""),
                         "format": course_metadata.get("format", ""),
-                        "last_metadata_sync": datetime.now().isoformat(),
+                        "last_metadata_sync": datetime.now(UTC).isoformat(),
                         "selection_key": course_metadata.get(
                             "selection_key", f"course:{course_id}"
                         ),
@@ -380,7 +380,7 @@ class DatasourceService:
                     datasource_config_id=moodle_config.id,
                     moodle_course_id=course_id,
                     moodle_course_name=course_metadata["fullname"],
-                    metadata_last_sync=datetime.now(),
+                    metadata_last_sync=datetime.now(UTC),
                     metadata_version=course_metadata.get("version_hash", ""),
                     moodle_course_files=json.dumps(
                         {
@@ -389,7 +389,7 @@ class DatasourceService:
                                 "category": course_metadata.get("category", ""),
                                 "description": course_metadata.get("description", ""),
                                 "format": course_metadata.get("format", ""),
-                                "last_metadata_sync": datetime.now().isoformat(),
+                                "last_metadata_sync": datetime.now(UTC).isoformat(),
                                 "selection_key": course_metadata.get(
                                     "selection_key", f"course:{course_id}"
                                 ),
@@ -504,7 +504,7 @@ class DatasourceService:
             return
 
         datasource.sync_status = DataSourceSyncStatus.READY
-        datasource.last_sync = datetime.now()
+        datasource.last_sync = datetime.now(UTC)
         datasource.last_sync_error = None
         self.session.commit()
 

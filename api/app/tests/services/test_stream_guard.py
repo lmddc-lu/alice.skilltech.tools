@@ -10,6 +10,7 @@ import json
 from collections.abc import AsyncIterator
 
 from fastapi import HTTPException
+from pydantic import TypeAdapter
 
 from app.services.stream_guard import stream_with_error_reporting
 
@@ -18,10 +19,13 @@ async def _collect(stream: AsyncIterator[bytes]) -> list[bytes]:
     return [chunk async for chunk in stream]
 
 
-def _parse_error_event(chunk: bytes) -> dict:
+_ERROR_EVENT = TypeAdapter(dict[str, dict[str, str]])
+
+
+def _parse_error_event(chunk: bytes) -> dict[str, dict[str, str]]:
     line = chunk.decode("utf-8").strip()
     assert line.startswith("data: ")
-    return json.loads(line[len("data: ") :])
+    return _ERROR_EVENT.validate_python(json.loads(line[len("data: ") :]))
 
 
 async def test_healthy_stream_passes_through_unchanged() -> None:

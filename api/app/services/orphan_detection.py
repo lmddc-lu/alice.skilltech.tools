@@ -84,7 +84,9 @@ def find_orphan_knowledge_bases(session: Session) -> OrphanReport:
         category="db.orphan_knowledge_bases",
         description="KnowledgeBase rows not referenced by any Chatbot",
     )
-    referenced_kb_ids: set = set(session.exec(select(Chatbot.knowledge_base_id)).all())
+    referenced_kb_ids: set[uuid.UUID] = set(
+        session.exec(select(Chatbot.knowledge_base_id)).all()
+    )
     for kb in session.exec(select(KnowledgeBase)).all():
         if kb.id not in referenced_kb_ids:
             report.add(str(kb.id))
@@ -104,7 +106,7 @@ def find_stuck_jobs(session: Session) -> OrphanReport:
             "Jobs in PENDING or RUNNING status whose knowledge_base_id no longer exists"
         ),
     )
-    kb_ids: set = set(session.exec(select(KnowledgeBase.id)).all())
+    kb_ids: set[uuid.UUID] = set(session.exec(select(KnowledgeBase.id)).all())
     active_statuses = (JobStatus.PENDING.value, JobStatus.RUNNING.value)
     stmt = select(Job).where(
         Job.status.in_(active_statuses),  # type: ignore[attr-defined]

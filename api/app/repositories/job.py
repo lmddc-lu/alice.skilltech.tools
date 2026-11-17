@@ -36,11 +36,7 @@ from app.repositories.base import BaseRepository
 
 
 def _job_age_seconds(job: Job, until: datetime) -> float:
-    created = job.created_at
-    if created.tzinfo is None:
-        # legacy rows may have been written without tz info; assume UTC.
-        created = created.replace(tzinfo=UTC)
-    return (until - created).total_seconds()
+    return (until - job.created_at).total_seconds()
 
 
 logging.basicConfig(level=logging.INFO)

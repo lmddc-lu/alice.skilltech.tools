@@ -1,6 +1,6 @@
 services:
   qdrant:
-      image: qdrant/qdrant:v1.18
+      image: qdrant/qdrant:v1.19
       restart: unless-stopped
       container_name: qdrant-haystack
       ports:
@@ -187,7 +187,7 @@ services:
   pii-filter:
     build:
       context: ./pii-filter
-      dockerfile: Dockerfile.gpu
+      dockerfile: Dockerfile
     container_name: pii-filter
     ports:
       - "1418:8000"

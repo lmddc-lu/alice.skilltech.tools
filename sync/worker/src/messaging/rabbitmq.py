@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import pika
+from pika.adapters.blocking_connection import BlockingChannel
 
 from logcontext import job_context, peek_job_id
 from metrics import RABBITMQ_RECONNECTS
@@ -29,6 +30,15 @@ class QueueConfig:
 
 
 CANCEL_EXCHANGE = "job_cancellations"
+
+# (channel, method, properties, body) as passed by start_consuming
+ConsumerCallback = Callable[
+    [BlockingChannel, pika.spec.Basic.GetOk, pika.BasicProperties, bytes], None
+]
+
+
+class RabbitMQNotConnectedError(Exception):
+    """A RabbitMQ operation ran before a connection was established."""
 
 
 class QueueNames:
@@ -58,10 +68,10 @@ class RabbitMQClient:
         self.url = url
         self.max_retries = max_retries
         self.retry_delay = retry_delay
-        self.connection = None
-        self.channel = None
-        self._consumers = {}
-        self._cancel_queue = None
+        self.connection: pika.BlockingConnection | None = None
+        self.channel: BlockingChannel | None = None
+        self._consumers: dict[str, ConsumerCallback] = {}
+        self._cancel_queue: str | None = None
         self._cancelled_jobs: set[str] = set()
 
     def _get_connection_parameters(self):
@@ -110,6 +120,18 @@ class RabbitMQClient:
             logger.info("Connection lost, reconnecting...")
             self._connect()
 
+    def _require_connection(self) -> pika.BlockingConnection:
+        """The open connection; raises when _connect has not set one."""
+        if self.connection is None:
+            raise RabbitMQNotConnectedError("No RabbitMQ connection is open")
+        return self.connection
+
+    def _require_channel(self) -> BlockingChannel:
+        """The open channel; raises when _connect has not set one."""
+        if self.channel is None:
+            raise RabbitMQNotConnectedError("No RabbitMQ channel is open")
+        return self.channel
+
     def _setup_cancel_queue(self):
         try:
             self.channel.exchange_declare(
@@ -123,7 +145,7 @@ class RabbitMQClient:
             logger.warning(f"Failed to set up cancel queue: {e}")
             self._cancel_queue = None
 
-    def is_job_cancelled(self, job_id: str) -> bool:
+    def is_job_cancelled(self, job_id: str | None) -> bool:
         """True once a cancellation broadcast for job_id has been seen.
 
         Drains the exclusive cancel queue into ``_cancelled_jobs`` rather
@@ -144,7 +166,7 @@ class RabbitMQClient:
             return
         try:
             while True:
-                method, _, body = self.channel.basic_get(
+                method, _, body = self._require_channel().basic_get(
                     queue=self._cancel_queue, auto_ack=True
                 )
                 if method is None:
@@ -168,7 +190,9 @@ class RabbitMQClient:
         try:
             for suffix in ["", queue.failed_suffix, queue.completed_suffix]:
                 queue_name = f"{queue.name}{suffix}"
-                self.channel.queue_declare(queue=queue_name, durable=queue.durable)
+                self._require_channel().queue_declare(
+                    queue=queue_name, durable=queue.durable
+                )
                 logger.debug(f"Declared queue: {queue_name}")
         except Exception as e:
             logger.error(f"Error setting up queue {queue.name}: {e}")
@@ -193,7 +217,7 @@ class RabbitMQClient:
             try:
                 self._ensure_connection()
 
-                self.channel.basic_publish(
+                self._require_channel().basic_publish(
                     exchange="",
                     routing_key=queue,
                     body=json.dumps(message),
@@ -217,7 +241,7 @@ class RabbitMQClient:
                         f"Failed to publish message after {max_retries} attempts: {e}"
                     )
 
-    def consume(self, queue: str, callback: Callable) -> None:
+    def consume(self, queue: str, callback: ConsumerCallback) -> None:
         """Register a callback for a queue; start_consuming polls it."""
         self._consumers[queue] = callback
         logger.info(f"Registered consumer callback for queue: {queue}")
@@ -244,18 +268,22 @@ class RabbitMQClient:
 
                 got_message = False
                 for queue, callback in self._consumers.items():
-                    method, properties, body = self.channel.basic_get(queue=queue)
+                    # looked up per call: a callback's publish may reconnect
+                    # and replace the channel
+                    method, properties, body = self._require_channel().basic_get(
+                        queue=queue
+                    )
                     if method is None:
                         continue
                     got_message = True
-                    self.channel.basic_ack(delivery_tag=method.delivery_tag)
+                    self._require_channel().basic_ack(delivery_tag=method.delivery_tag)
                     with job_context(peek_job_id(body), queue):
-                        callback(self.channel, method, properties, body)
+                        callback(self._require_channel(), method, properties, body)
 
                 reconnect_attempts = 0
 
                 if not got_message:
-                    self.connection.sleep(poll_interval)
+                    self._require_connection().sleep(poll_interval)
 
             except KeyboardInterrupt:
                 logger.info("Stopping consumer...")

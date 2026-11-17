@@ -12,10 +12,14 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from app.core.config import settings
-from app.models.enums import KnowledgeBaseStatus
-from app.models.tables import Chatbot, KnowledgeBase
-from app.services.index_manifest import wire_config_for_manifest, wire_embedding_config
-from app.services.persona_service import get_persona_for_chatbot
+from app.models.schemas import FileParsedContent
+from app.models.tables import KnowledgeBase
+from app.services.index_manifest import (
+    EmbeddingWireConfig,
+    wire_config_for_manifest,
+    wire_embedding_config,
+)
+from app.services.library_service import LibraryService
 
 
 class HayhooksMessage(TypedDict):

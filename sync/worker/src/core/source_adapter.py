@@ -10,6 +10,8 @@ for types with no work in those phases.
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from core.source_types import SourceType
 
 

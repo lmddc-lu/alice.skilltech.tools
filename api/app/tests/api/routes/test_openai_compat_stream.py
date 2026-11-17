@@ -23,7 +23,7 @@ _CREATED = 1781080141
 
 
 def _chunk_line(content: str | None = None, finish: str | None = None) -> str:
-    delta: dict = {}
+    delta: dict[str, str] = {}
     if content is not None:
         delta["content"] = content
     payload = {

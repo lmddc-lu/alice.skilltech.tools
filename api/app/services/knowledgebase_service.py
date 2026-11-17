@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -380,7 +380,7 @@ class KnowledgebaseService:
         self.kb_repo.update_knowledge_base(
             knowledge_base_id=UUID(kb_id),
             status="ready",
-            last_sync=datetime.now(),
+            last_sync=datetime.now(UTC),
             last_sync_error=last_sync_error,
             index_manifest=new_manifest,
         )

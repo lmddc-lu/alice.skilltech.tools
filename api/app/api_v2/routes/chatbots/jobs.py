@@ -50,7 +50,7 @@ async def reindex_chatbot(
     to rebuild the collection from scratch.
     """
     chatbot_repo = ChatbotRepository(session)
-    indexing_service = IndexingService(router.broker)
+    indexing_service = IndexingService(broker)
 
     chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
@@ -84,7 +84,7 @@ async def cancel_chatbot_indexing(
     Returns the updated chatbot, with last_sync_error set to cancelled.
     """
     chatbot_repo = ChatbotRepository(session)
-    indexing_service = IndexingService(router.broker)
+    indexing_service = IndexingService(broker)
 
     chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:

@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 # Response headers for SSE endpoints. X-Accel-Buffering disables response
 # buffering in every nginx-family proxy on the path (our frontend nginx and
-# the global openresty proxy), so tokens reach the client as they are
+# any reverse proxy in front of it), so tokens reach the client as they are
 # produced instead of sitting in a proxy buffer.
 SSE_HEADERS = {
     "X-Accel-Buffering": "no",

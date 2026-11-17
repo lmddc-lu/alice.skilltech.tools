@@ -95,7 +95,7 @@ def log_effective_allowlists() -> None:
     )
 
 
-def _is_blocked_ip(ip: ipaddress._BaseAddress) -> bool:
+def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     """IPs that must never be reachable without an explicit allowlist."""
     return (
         ip.is_private
@@ -175,7 +175,13 @@ def validate_moodle_url(
     hostname_allowed = hostname.lower() in domains
 
     for _family, _, _, _, sockaddr in resolved:
-        ip = ipaddress.ip_address(sockaddr[0])
+        address = sockaddr[0]
+        # AF_INET and AF_INET6 answers always carry the IP as a string
+        if not isinstance(address, str):
+            raise UnresolvableHostError(
+                f"Unexpected non-IP address {address!r} for hostname: {hostname}"
+            )
+        ip = ipaddress.ip_address(address)
         ip_in_networks = any(ip in net for net in networks)
         if _is_blocked_ip(ip) and not (hostname_allowed or ip_in_networks):
             if not allow_private_networks:
@@ -190,7 +196,7 @@ def validate_moodle_url(
                 "MOODLE_ALLOWED_NETWORKS."
             )
         if pinned_addr is None:
-            pinned_addr = sockaddr[0]
+            pinned_addr = address
 
     assert pinned_addr is not None
     return ValidatedUrl(

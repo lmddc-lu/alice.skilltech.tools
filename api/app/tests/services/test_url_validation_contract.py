@@ -12,7 +12,7 @@ API_COPY = REPO_ROOT / "api" / "app" / "services" / "url_validation.py"
 WORKER_COPY = REPO_ROOT / "sync" / "worker" / "src" / "core" / "url_validation.py"
 
 
-def test_api_and_worker_validators_match():
+def test_api_and_worker_validators_match() -> None:
     api_text = API_COPY.read_text()
     worker_text = WORKER_COPY.read_text()
     assert api_text == worker_text, (
