@@ -19,9 +19,9 @@ WORKER_PATH = (
 )
 
 
-def _extract_worker_constants(class_name: str) -> dict[str, str]:
-    """Return {name: value} from a constants class in worker.py."""
-    tree = ast.parse(WORKER_PATH.read_text())
+def extract_worker_constants(source_path: Path, class_name: str) -> dict[str, str]:
+    """Return {name: value} from a constants class in a worker source file."""
+    tree = ast.parse(source_path.read_text())
     for node in tree.body:
         if isinstance(node, ast.ClassDef) and node.name == class_name:
             constants: dict[str, str] = {}
@@ -35,11 +35,11 @@ def _extract_worker_constants(class_name: str) -> dict[str, str]:
                 ):
                     constants[stmt.targets[0].id] = stmt.value.value
             return constants
-    raise AssertionError(f"{class_name} class not found in worker.py")
+    raise AssertionError(f"{class_name} class not found in {source_path}")
 
 
 def test_worker_jobfilestate_matches_api_enum() -> None:
-    worker_states = _extract_worker_constants("JobFileState")
+    worker_states = extract_worker_constants(WORKER_PATH, "JobFileState")
     api_states = {member.name: member.value for member in JobFileState}
 
     assert worker_states == api_states, (
@@ -49,7 +49,7 @@ def test_worker_jobfilestate_matches_api_enum() -> None:
 
 
 def test_worker_jobfileerrorcode_matches_api_enum() -> None:
-    worker_codes = _extract_worker_constants("JobFileErrorCode")
+    worker_codes = extract_worker_constants(WORKER_PATH, "JobFileErrorCode")
     api_codes = {member.name: member.value for member in JobFileErrorCode}
 
     assert worker_codes == api_codes, (

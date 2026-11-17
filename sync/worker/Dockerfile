@@ -30,10 +30,12 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY src /app
 
-RUN mkdir -p /tmp/syncs
+# /tmp/exports holds archives being built; per container, never a shared
+# volume, because each worker empties it at start-up
+RUN mkdir -p /tmp/syncs /tmp/exports
 
 RUN adduser --disabled-password --gecos "" appuser && \
-    chown -R appuser /tmp/syncs
+    chown -R appuser /tmp/syncs /tmp/exports
 USER appuser
 
 CMD ["python", "main.py"]

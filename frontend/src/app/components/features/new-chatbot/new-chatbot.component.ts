@@ -12,9 +12,12 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BasicInfoStepComponent } from '../steps/basic-info-step/basic-info-step.component';
 import { ChatbotConfigStepComponent } from '../steps/chatbot-config-step/chatbot-config-step.component';
 import { ReviewConfirmStepComponent } from '../steps/review-confirm-step/review-confirm-step.component';
-import { SourceTypeStepComponent } from '../steps/source-type-step/source-type-step.component';
-import { FileUploadStepComponent } from '../steps/file-upload-step/file-upload-step.component';
-import { ChatbotService } from '../../../services/chatbot/chatbot.service';
+import {
+  ChatbotImportResponse,
+  ChatbotService,
+  IMPORT_MAX_ARCHIVE_BYTES,
+  ImportProblem,
+} from '../../../services/chatbot/chatbot.service';
 import { firstValueFrom } from 'rxjs';
 
 export interface WizardData {
@@ -94,76 +97,24 @@ export class NewChatbotComponent {
 
   visibleSteps = computed(() => WIZARD_STEPS);
 
-      {
-        id: 'additionalFiles',
-        number: 4,
-        label: 'newChatbot.stepLabels.4',
-        description: 'newChatbot.stepDescriptions.4',
-        icon: 'icon-moodle-step-6.svg',
-      },
-      {
-        id: 'configuration',
-        number: 5,
-        label: 'newChatbot.stepLabels.5',
-        description: 'newChatbot.stepDescriptions.5',
-        icon: 'icon-moodle-step-4.svg',
-      },
-      {
-        id: 'review',
-        number: 6,
-        label: 'newChatbot.stepLabels.6',
-        description: 'newChatbot.stepDescriptions.6',
-        icon: 'icon-moodle-step-7.svg',
-      },
-    ];
-  }
+  // "Import from archive", offered on the first step instead of the wizard
+  importMode = signal(false);
+  archiveFile = signal<File | null>(null);
+  // a file is dragged over the drop zone
+  isDraggingArchive = signal(false);
+  isImporting = signal(false);
+  // sizes of an archive over the import cap, already formatted
+  archiveTooLarge = signal<{ size: string; limit: string } | null>(null);
+  importProblems = signal<ImportProblem[]>([]);
+  importErrorKey = signal<string | null>(null);
+  importResult = signal<ChatbotImportResponse | null>(null);
 
-  private getFileUploadSteps(): WizardStep[] {
-    return [
-      {
-        id: 'sourceType',
-        number: 1,
-        label: 'newChatbot.stepLabels.1',
-        description: 'newChatbot.stepDescriptions.1',
-        icon: 'icon-file-step-1.svg',
-      },
-      {
-        id: 'basicInfo',
-        number: 2,
-        label: 'newChatbot.stepLabels.2',
-        description: 'newChatbot.stepDescriptions.2',
-        icon: 'icon-file-step-2.svg',
-      },
-      {
-        id: 'fileUpload',
-        number: 3,
-        label: 'newChatbot.stepLabels.7',
-        description: 'newChatbot.stepDescriptions.7',
-        icon: 'icon-file-step-3.svg',
-      },
-      {
-        id: 'configuration',
-        number: 4,
-        label: 'newChatbot.stepLabels.5',
-        description: 'newChatbot.stepDescriptions.5',
-        icon: 'icon-file-step-4.svg',
-      },
-      {
-        id: 'review',
-        number: 5,
-        label: 'newChatbot.stepLabels.6',
-        description: 'newChatbot.stepDescriptions.6',
-        icon: 'icon-file-step-5.svg',
-      },
-    ];
-  }
-
-  visibleSteps = computed(() => {
-    const sourceType = this.wizardData().sourceType;
-    return sourceType === 'moodle'
-      ? this.getMoodleSteps()
-      : this.getFileUploadSteps();
-  });
+  canImport = computed(
+    () =>
+      this.archiveFile() !== null &&
+      this.archiveTooLarge() === null &&
+      !this.isImporting()
+  );
 
   getCurrentStepId = computed(() => {
     const step = WIZARD_STEPS.find((s) => s.number === this.currentStep());
@@ -310,6 +261,123 @@ export class NewChatbotComponent {
     } finally {
       this.isProcessing.set(false);
     }
+  }
+
+  startImport(): void {
+    this.resetImport();
+    this.importMode.set(true);
+  }
+
+  cancelImport(): void {
+    this.resetImport();
+    this.importMode.set(false);
+  }
+
+  onArchiveSelected(event: Event): void {
+    const inputElement = event.target as HTMLInputElement;
+    const file = inputElement.files?.[0] ?? null;
+    // cleared so picking the same file again fires a change event
+    inputElement.value = '';
+    if (!file) return;
+    this.selectArchive(file);
+  }
+
+  onArchiveDragOver(event: DragEvent): void {
+    // without preventDefault the browser refuses the drop
+    event.preventDefault();
+    if (this.isImporting()) return;
+    this.isDraggingArchive.set(true);
+  }
+
+  onArchiveDragLeave(event: DragEvent): void {
+    // moving over a child of the drop zone also fires dragleave on it
+    const zone = event.currentTarget as HTMLElement;
+    if (event.relatedTarget instanceof Node && zone.contains(event.relatedTarget)) {
+      return;
+    }
+    this.isDraggingArchive.set(false);
+  }
+
+  onArchiveDrop(event: DragEvent): void {
+    // without preventDefault the browser opens the dropped file
+    event.preventDefault();
+    this.isDraggingArchive.set(false);
+    if (this.isImporting()) return;
+    // one archive per import: the first dropped file
+    const file = event.dataTransfer?.files[0];
+    if (!file) return;
+    this.selectArchive(file);
+  }
+
+  importArchive(): void {
+    const file = this.archiveFile();
+    if (!file || !this.canImport()) return;
+
+    this.isImporting.set(true);
+    this.importProblems.set([]);
+    this.importErrorKey.set(null);
+
+    this.chatbotService.importArchive(file).subscribe({
+      next: (result) => {
+        this.isImporting.set(false);
+        switch (result.kind) {
+          case 'created':
+            this.importResult.set(result.response);
+            break;
+          case 'tooLarge':
+            this.archiveTooLarge.set({
+              size: this.formatFileSize(result.sizeBytes),
+              limit: this.formatFileSize(result.limitBytes),
+            });
+            break;
+          case 'rejected':
+            this.importProblems.set(result.problems);
+            break;
+        }
+      },
+      error: (error) => {
+        console.error('Error importing chatbot archive:', error);
+        this.isImporting.set(false);
+        this.importErrorKey.set('chatbotArchive.import.failed');
+      },
+    });
+  }
+
+  openImportedChatbot(): void {
+    const result = this.importResult();
+    if (!result) return;
+    this.router.navigate(['/chatbots', result.chatbot_id]);
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+  }
+
+  private selectArchive(file: File): void {
+    this.importProblems.set([]);
+    this.importErrorKey.set(null);
+    this.archiveFile.set(file);
+    // refused before upload; the server and the proxy refuse it too
+    this.archiveTooLarge.set(
+      file.size > IMPORT_MAX_ARCHIVE_BYTES
+        ? {
+            size: this.formatFileSize(file.size),
+            limit: this.formatFileSize(IMPORT_MAX_ARCHIVE_BYTES),
+          }
+        : null
+    );
+  }
+
+  private resetImport(): void {
+    this.archiveFile.set(null);
+    this.archiveTooLarge.set(null);
+    this.importProblems.set([]);
+    this.importErrorKey.set(null);
+    this.importResult.set(null);
   }
 
   private hasUnsavedChanges(): boolean {

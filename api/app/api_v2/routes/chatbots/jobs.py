@@ -146,24 +146,11 @@ def set_reindex_schedule(
     AccessService.verify_ownership(chatbot, user)
 
     if payload.enabled:
-        if payload.frequency is None or payload.hour is None:
-            raise HTTPException(
-                status_code=400,
-                detail="frequency and hour are required when enabling a schedule",
-            )
-        if payload.frequency == ReindexFrequency.WEEKLY and payload.day_of_week is None:
-            raise HTTPException(
-                status_code=400,
-                detail="day_of_week is required for weekly frequency",
-            )
-        if (
-            payload.frequency == ReindexFrequency.MONTHLY
-            and payload.day_of_month is None
-        ):
-            raise HTTPException(
-                status_code=400,
-                detail="day_of_month is required for monthly frequency",
-            )
+        rule_error = reindex_schedule_rule_error(payload)
+        if rule_error is not None:
+            raise HTTPException(status_code=400, detail=rule_error)
+        # the rules above require both
+        assert payload.frequency is not None and payload.hour is not None
         # scheduled reindex only makes sense for remote sources that
         # can drift. file/free-text KBs are reingested on every edit.
         if not IndexingService._get_moodle_datasource_ids(

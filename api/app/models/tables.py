@@ -169,7 +169,10 @@ class KnowledgeBase(KnowledgeBaseBase, table=True):
     index_manifest: str | None = Field(default=None)
 
 
-class ChatbotBase(SQLModel):
+class ChatbotFields(SQLModel):
+    """Every chatbot setting except its knowledge base, so a chatbot can be
+    described before its knowledge base exists."""
+
     name: str
     description: str | None = None
     access_level: str = Field(default=ChatbotAccessLevel.PRIVATE)
@@ -200,6 +203,10 @@ class ChatbotBase(SQLModel):
     reindex_schedule_day_of_month: int | None = Field(default=None)
     reindex_schedule_hour: int | None = Field(default=None)
     reindex_schedule_minute: int = Field(default=0)
+
+
+class ChatbotBase(ChatbotFields):
+    knowledge_base_id: uuid.UUID = Field(foreign_key="knowledgebase.id")
 
 
 class Chatbot(ChatbotBase, table=True):

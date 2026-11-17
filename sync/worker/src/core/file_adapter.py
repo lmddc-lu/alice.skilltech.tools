@@ -12,7 +12,7 @@ from pathlib import Path
 
 from minio.error import S3Error
 
-from core.source_adapter import SourceAdapter
+from core.source_adapter import CourseResult, PrunedFile, SourceAdapter
 from core.source_types import SourceType
 from storage.minio_client import StorageListingError, object_etag
 
@@ -32,10 +32,10 @@ class FileSourceAdapter(SourceAdapter):
         owner_id: str,
         selected_files: list,
         force: bool,
-    ) -> tuple[int, list[str]]:
+    ) -> tuple[int, list[PrunedFile], list[CourseResult]]:
         """Verify each selected file is present in storage.
 
-        Always returns (0, []), nothing is downloaded or pruned. Missing
+        Always returns (0, [], []), nothing is downloaded or pruned. Missing
         files are logged so a broken upload surfaces here instead of later as
         a confusing ingestion failure.
         """
@@ -57,7 +57,7 @@ class FileSourceAdapter(SourceAdapter):
         logger.info(
             f"Verified {verified_count}/{len(selected_files)} files for FILE datasource"
         )
-        return 0, []
+        return 0, [], []
 
     def collect_files(self, datasource: dict, owner_id: str) -> list[dict]:
         """Turn the selection list into ingestion entries.

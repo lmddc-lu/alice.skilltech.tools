@@ -7,13 +7,21 @@ from faststream.rabbit import ExchangeType, RabbitBroker, RabbitExchange, Rabbit
 from sqlmodel import select
 
 from app.api_v2.deps import SessionDep
-from app.core.config import settings
+from app.core.broker import broker
+from app.core.metrics import (
+    ARCHIVE_DIRECTION_EXPORT,
+    CHATBOT_ARCHIVE_BYTES,
+    CHATBOT_ARCHIVE_EXPORTS,
+    EXPORT_OUTCOME_COMPLETED,
+    EXPORT_OUTCOME_FAILED,
+)
 from app.models.enums import JobStatus, JobType
 from app.models.tables import Job
 from app.repositories.job import JobRepository
 from app.services.datasource_service import DatasourceService
 from app.services.knowledgebase_service import KnowledgebaseService
 from app.services.messaging_service import CANCEL_EXCHANGE
+from app.services.moodle_course_status import apply_course_results
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +40,10 @@ content_sync_failed_queue = RabbitQueue(name="content_sync_jobs_failed", durable
 ingestion_jobs_queue = RabbitQueue(name="ingestion_jobs", durable=True)
 ingestion_completed_queue = RabbitQueue(name="ingestion_jobs_completed", durable=True)
 ingestion_failed_queue = RabbitQueue(name="ingestion_jobs_failed", durable=True)
+
+export_jobs_queue = RabbitQueue(name="export_jobs", durable=True)
+export_completed_queue = RabbitQueue(name="export_jobs_completed", durable=True)
+export_failed_queue = RabbitQueue(name="export_jobs_failed", durable=True)
 
 progress_update_queue = RabbitQueue(name="job_progress_updates", durable=True)
 
@@ -120,9 +132,12 @@ def _complete_job(
 def _fail_job(
     session: SessionDep,
     message: dict[str, Any],
-    default_error: str = "Unknown error",
+    default_error: str,
+    result_summary: dict[str, Any] | None,
 ) -> Job | None:
-    """Mark a job as failed if job_id is present. Returns the Job or None."""
+    """Mark a job as failed if job_id is present. Returns the Job or None.
+
+    result_summary replaces the stored summary when given."""
     job_id = _get_job_id(message)
     if not job_id:
         logger.warning(
@@ -142,6 +157,7 @@ def _fail_job(
             or message.get("traceback")
             or message.get("error_details"),
             error_kind=message.get("error_kind"),
+            result_summary=result_summary,
         )
         if job:
             logger.info(f"Job {job_id} marked as failed")
@@ -309,7 +325,9 @@ async def metadata_sync_failed(message: dict[str, Any], session: SessionDep) -> 
         f"{message.get('error')}"
     )
 
-    _fail_job(session, message, default_error="Metadata sync failed")
+    _fail_job(
+        session, message, default_error="Metadata sync failed", result_summary=None
+    )
 
     DatasourceService(session).handle_metadata_sync_failure(message)
 
@@ -326,6 +344,8 @@ async def content_sync_complete(message: dict[str, Any], session: SessionDep) ->
         f"Content sync completed for datasource {message.get('datasource_id')}: "
         f"{message.get('files_downloaded', 0)} files downloaded"
     )
+
+    apply_course_results(session, message)
 
     result_summary = {
         "files_downloaded": message.get("files_downloaded", 0),
@@ -346,7 +366,11 @@ async def content_sync_failed(message: dict[str, Any], session: SessionDep) -> N
         f"{message.get('error')} (downloaded {message.get('files_downloaded', 0)} files)"
     )
 
-    _fail_job(session, message, default_error="Content sync failed")
+    apply_course_results(session, message)
+
+    _fail_job(
+        session, message, default_error="Content sync failed", result_summary=None
+    )
 
     DatasourceService(session).handle_content_sync_failure(message)
 
@@ -363,6 +387,9 @@ async def kb_sync_complete(message: dict[str, Any], session: SessionDep) -> None
         f"{files_skipped} skipped (unchanged), "
         f"{message.get('chunks_created', 0)} chunks created"
     )
+
+    # applied even for a cancelled job: the downloads it reports happened
+    apply_course_results(session, message)
 
     result_summary = {
         "knowledge_base_id": message.get("knowledge_base_id"),
@@ -398,8 +425,16 @@ async def kb_sync_failed(message: dict[str, Any], session: SessionDep) -> None:
         f"{message.get('error')}"
     )
 
+    # applied even for a cancelled job: the downloads it reports happened
+    apply_course_results(session, message)
+
     # None means the job was cancelled, skip KB status update
-    job = _fail_job(session, message, default_error="Knowledge base ingestion failed")
+    job = _fail_job(
+        session,
+        message,
+        default_error="Knowledge base ingestion failed",
+        result_summary=None,
+    )
 
     if job is not None:
         KnowledgebaseService(session).handle_knowledgebase_sync_failure(message)
@@ -408,3 +443,53 @@ async def kb_sync_failed(message: dict[str, Any], session: SessionDep) -> None:
             f"Skipping KB failure update for cancelled/unknown job "
             f"(KB={message.get('knowledge_base_id')})"
         )
+
+
+@broker.subscriber(export_completed_queue)
+async def export_job_complete(message: dict[str, Any], session: SessionDep) -> None:
+    """Handle completed chatbot exports: the archive is in storage."""
+    size_bytes = message.get("size_bytes")
+    logger.info(
+        "Chatbot export completed",
+        extra={**_message_refs(message), "size_bytes": size_bytes},
+    )
+    job = _complete_job(
+        session,
+        message,
+        result_summary={
+            "size_bytes": size_bytes,
+            "entry_count": message.get("entry_count"),
+        },
+    )
+    if job is not None:
+        CHATBOT_ARCHIVE_EXPORTS.labels(outcome=EXPORT_OUTCOME_COMPLETED).inc()
+        if isinstance(size_bytes, int):
+            CHATBOT_ARCHIVE_BYTES.labels(direction=ARCHIVE_DIRECTION_EXPORT).observe(
+                size_bytes
+            )
+
+
+@broker.subscriber(export_failed_queue)
+async def export_job_failed(message: dict[str, Any], session: SessionDep) -> None:
+    """Handle failed chatbot exports. The message has no error_kind, so the
+    failure metric classifies the error text."""
+    logger.warning(
+        "Chatbot export failed",
+        extra={
+            **_message_refs(message),
+            "error_code": message.get("error_code"),
+            "course_name": message.get("course_name"),
+            "error": message.get("error"),
+        },
+    )
+    job = _fail_job(
+        session,
+        message,
+        default_error="Chatbot export failed",
+        result_summary={
+            "error_code": message.get("error_code"),
+            "course_name": message.get("course_name"),
+        },
+    )
+    if job is not None:
+        CHATBOT_ARCHIVE_EXPORTS.labels(outcome=EXPORT_OUTCOME_FAILED).inc()

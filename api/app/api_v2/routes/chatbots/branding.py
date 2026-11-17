@@ -7,9 +7,7 @@ serving it is public so the embedded/public chat can render it.
 
 import logging
 import mimetypes
-import os
-import tempfile
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
@@ -19,6 +17,12 @@ from app.core.rate_limit import limiter
 from app.core.storage import StorageManager
 from app.models.schemas import DetailedChatbotResponse
 from app.repositories.chatbot import ChatbotRepository
+from app.services.access_service import AccessService
+from app.services.branding_service import (
+    BrandingService,
+    ImageTooLargeError,
+    InvalidImageError,
+)
 
 from .router import router
 
@@ -48,56 +52,14 @@ async def upload_chatbot_header_logo(
     AccessService.verify_ownership(chatbot, user)
 
     content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
-    if len(content) > _LOGO_MAX_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail=f"Header logo exceeds {_LOGO_MAX_BYTES // (1024 * 1024)} MB limit",
-        )
-
-    storage = StorageManager()
-    stored_filename = f"{uuid4().hex}{extension}"
-    storage_path = _build_header_logo_storage_path(
-        chatbot_id=chatbot_uuid,
-        stored_filename=stored_filename,
-    )
-
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=extension)
     try:
-        tmp.write(content)
-        tmp.close()
-        uploaded = storage.upload_file(
-            local_path=tmp.name,
-            storage_path=storage_path,
-            content_type=file.content_type or "application/octet-stream",
-        )
-        if not uploaded:
-            raise HTTPException(
-                status_code=500, detail="Failed to store header logo image"
-            )
-    finally:
-        try:
-            os.unlink(tmp.name)
-        except OSError:
-            pass
+        BrandingService(session).store_header_logo(chatbot, content)
+    except InvalidImageError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ImageTooLargeError as e:
+        raise HTTPException(status_code=413, detail=str(e))
 
-    previous_path = chatbot.header_logo_storage_path
-    updated_chatbot = chatbot_repo.update_chatbot(
-        chatbot_id=chatbot_uuid,
-        chatbot_in={"header_logo_storage_path": storage_path},
-    )
-
-    # best-effort cleanup, new logo is already active
-    if previous_path and previous_path != storage_path:
-        try:
-            storage.delete_file(previous_path)
-        except Exception as e:
-            logger.warning(
-                f"Failed to delete previous header logo {previous_path}: {e}"
-            )
-
-    return chatbot_service.build_detailed_response(updated_chatbot)
+    return chatbot_service.build_detailed_response(chatbot)
 
 
 @router.delete("/chatbots/{chatbot_id}/header-logo")

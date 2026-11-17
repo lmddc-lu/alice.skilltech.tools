@@ -47,6 +47,7 @@ import {
             <option value="ingestion">Ingestion</option>
             <option value="metadata_sync">Metadata Sync</option>
             <option value="content_sync">Content Sync</option>
+            <option value="export">Export</option>
           </select>
         </div>
 
@@ -485,6 +486,8 @@ export class AdminJobsComponent implements OnInit {
         return '/icons/refresh.svg';
       case 'content_sync':
         return '/icons/download.svg';
+      case 'export':
+        return '/icons/package.svg';
       default:
         return '/icons/package.svg';
     }

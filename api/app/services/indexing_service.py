@@ -6,7 +6,8 @@ from uuid import UUID
 from faststream.rabbit import ExchangeType, RabbitExchange
 from sqlmodel import Session, select
 
-from app.core.metrics import JOB_TOTAL_DURATION_SECONDS, JOBS_COMPLETED
+from app.core.advisory_lock import uuid_advisory_lock
+from app.core.config import settings
 from app.models.enums import (
     JobType,
     KnowledgeBaseStatus,

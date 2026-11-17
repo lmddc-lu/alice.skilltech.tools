@@ -6,13 +6,7 @@ are linked afterwards from the user's library via the sources endpoints.
 
 from fastapi import Request
 
-from app.api_v2.deps import (
-    DatasourceServiceDep,
-    FileServiceDep,
-    SessionDep,
-    UserDep,
-)
-from app.core.config import settings
+from app.api_v2.deps import ChatbotServiceDep, UserDep
 from app.core.rate_limit import limiter
 from app.models.schemas import DetailedChatbotResponse
 from app.models.tables import ChatbotFields
@@ -30,133 +24,18 @@ def create_chatbot(
     user: UserDep = None,  # type: ignore[assignment]
     chatbot_service: ChatbotServiceDep = None,  # type: ignore[assignment]
 ) -> DetailedChatbotResponse:
-    """Create a chatbot from uploaded files in a single step.
-
-    ``text_entries`` is a JSON array of ``{title, content}`` objects for
-    free-text entries the user typed in the wizard.
-    """
-    try:
-        parsed_text_entries = json.loads(text_entries) if text_entries else []
-        if not isinstance(parsed_text_entries, list):
-            raise ValueError("text_entries must be a JSON array")
-    except (json.JSONDecodeError, ValueError) as e:
-        raise HTTPException(
-            status_code=400, detail=f"Invalid text_entries format: {str(e)}"
-        )
-
-    if (not files or len(files) == 0) and not parsed_text_entries:
-        raise HTTPException(
-            status_code=400,
-            detail="At least one file or text entry must be provided",
-        )
-
-    chatbot_repo = ChatbotRepository(session)
-    kb_repo = KnowledgeBaseRepository(session)
-    indexing_service = IndexingService(router.broker)
-
-    try:
-        datasource_create = DataSourceCreate(
-            name=f"Files for: {name}",
-            source_type=SourceType.FILE,
-            moodle_config=None,
-            nextcloud_config=None,
-        )
-        datasource = await datasource_service.create_datasource(datasource_create, user)
-        logger.info(f"Created FILE datasource {datasource.id} for chatbot '{name}'")
-
-        uploaded_files = []
-        if files:
-            uploaded_files = await file_service.upload_files(
-                session=session,
-                user=user,
-                datasource_id=datasource.id,
-                files=files,
-            )
-
-        for entry in parsed_text_entries:
-            title = (entry or {}).get("title", "")
-            content = (entry or {}).get("content", "")
-            if not content or not str(content).strip():
-                continue
-            try:
-                uploaded_text = await file_service.upload_text_entry(
-                    session=session,
-                    user=user,
-                    datasource_id=datasource.id,
-                    title=str(title),
-                    content=str(content),
-                )
-                uploaded_files.append(uploaded_text)
-            except Exception as e:
-                logger.error(f"Failed to upload text entry '{title}': {e}")
-
-        if not uploaded_files:
-            raise HTTPException(
-                status_code=500,
-                detail="Failed to upload any files. Please check file formats and sizes.",
-            )
-
-        knowledge_base = kb_repo.create_knowledge_base(
-            name=f"KB: {name}",
-            description=f"Automatically created for chatbot: {name}",
-            user_id=user.id,
-        )
-        logger.info(f"Created knowledge base {knowledge_base.id} for chatbot '{name}'")
-
-        file_selections = SelectionService.build_file_selections(
-            [uf.id for uf in uploaded_files]
-        )
-        kb_repo.add_datasource(
-            knowledge_base_id=knowledge_base.id,
-            datasource_id=datasource.id,
-            selection=file_selections,
-        )
-        logger.info(f"Linked {len(file_selections)} files to knowledge base")
-
-        chatbot_data = ChatbotBase(
-            name=name,
-            description=description,
-            persona=persona,
-            personaType=persona_type,
-            prompt_suggestions=prompt_suggestions,
-            cite_sources=cite_sources,
-            force_ocr=force_ocr,
-            knowledge_base_id=knowledge_base.id,
-            datasource_types="FILE",
-        )
-        chatbot = chatbot_repo.create_chatbot(chatbot=chatbot_data, owner_id=user.id)
-        logger.info(f"Created chatbot {chatbot.id} with name '{name}'")
-
-        # keep the chatbot row even if publish fails. trigger_reindex's
-        # exception path marks the KB ERROR so the user can retry from the
-        # Synchronize button. surface the error so the UI doesn't pretend
-        # the sync started.
-        reindex_ok, _ = await indexing_service.trigger_reindex_safe(
-            session=session,
-            knowledge_base_id=knowledge_base.id,
-            user=user,
-            force_ocr=force_ocr,
-        )
-
-        return DetailedChatbotResponse(
-            id=chatbot.id,
-            name=chatbot.name,
-            description=chatbot.description,
-            personaType=ChatbotPersonaType(chatbot.personaType),
-            persona=chatbot.persona,
-            knowledge_base_id=chatbot.knowledge_base_id,
-            owner_id=chatbot.owner_id,
-            owner_email=chatbot.owner.email,
-            created_at=chatbot.created_at,
-            updated_at=chatbot.updated_at,
-            enabled=chatbot.enabled,
-            access_level=chatbot.access_level,
-            api_enabled=chatbot.api_enabled,
-            token=chatbot.token,
-            status=(
-                KnowledgeBaseStatus.PROCESSING
-                if reindex_ok
-                else KnowledgeBaseStatus.ERROR
+    """Create a chatbot with an empty knowledge base."""
+    chatbot = chatbot_service.create_chatbot_with_knowledge_base(
+        user,
+        ChatbotFields(
+            name=body.name,
+            description=body.description,
+            persona_type=body.persona_type,
+            custom_persona=body.custom_persona,
+            prompt_suggestions=(
+                dump_prompt_suggestions(body.prompt_suggestions)
+                if body.prompt_suggestions is not None
+                else None
             ),
             last_sync_error=None if reindex_ok else SyncErrorCode.FAILED,
             course_count=len(uploaded_files),

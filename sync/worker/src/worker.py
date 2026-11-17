@@ -2,12 +2,26 @@ import json
 import logging
 import sys
 import tempfile
+import time
 import traceback
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict
 
+from minio.error import S3Error
+from urllib3.exceptions import HTTPError as Urllib3HTTPError
+
 from api.haystack import HaystackClient
 from config import Config
+from core.chatbot_archive_format import ExportError
+from core.chatbot_export import (
+    PROGRESS_INTERVAL_SECONDS,
+    ArchiveSummary,
+    ExportCourseError,
+    ExportMessage,
+    build_archive,
+    empty_directory,
+)
 from core.file_adapter import FileSourceAdapter
 from core.moodle_adapter import MoodleSourceAdapter
 from core.moodle_export_client import (
@@ -17,7 +31,13 @@ from core.moodle_export_client import (
 )
 from core.nextcloud_adapter import NextCloudSourceAdapter
 from core.processors import default_registry as processor_registry
-from core.source_adapter import SourceAdapter
+from core.source_adapter import (
+    CourseResult,
+    PrunedFile,
+    SourceAdapter,
+    attach_course_results,
+    attached_course_results,
+)
 from core.source_types import SourceType
 from core.url_validation import log_effective_allowlists
 from messaging.progress import ProgressPublisher
@@ -35,12 +55,13 @@ from metrics import (
     JOB_STATUS_CANCELLED,
     JOB_STATUS_FAILED,
     JOB_TYPE_CONTENT_SYNC,
+    JOB_TYPE_EXPORT,
     JOB_TYPE_INGESTION,
     JOB_TYPE_METADATA_SYNC,
     track_file_stage,
     track_job,
 )
-from storage.minio_client import MinioStorage
+from storage.minio_client import MinioStorage, StorageListingError
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +72,21 @@ SYNC_ERROR_MOODLE_DOWNLOAD_DENIED = "moodle_download_denied"
 
 # generic user-facing message; specific converter error goes in error_detail for admin triage
 USER_FACING_INGEST_ERROR = "Could not process file"
+
+# archives are uploaded in parts of this size, one at a time
+EXPORT_UPLOAD_PART_BYTES = 64 * 1024 * 1024
+
+# failures of object storage or local disk during an export
+_EXPORT_STORAGE_ERRORS = (StorageListingError, S3Error, Urllib3HTTPError, OSError)
+
+
+def _export_failure(error: Exception) -> tuple[ExportError, str | None]:
+    """(error_code, course_name) of a failed export."""
+    if isinstance(error, ExportCourseError):
+        return error.code, error.course_name
+    if isinstance(error, _EXPORT_STORAGE_ERRORS):
+        return ExportError.STORAGE_ERROR, None
+    return ExportError.UNEXPECTED, None
 
 
 class JobFileState:
@@ -141,6 +177,65 @@ def _should_clear_index(objects_to_sync: list[dict], datasources: list[dict]) ->
     return not any(ds.get("selected_files") for ds in datasources)
 
 
+def _datasource_source_type(datasource: dict) -> SourceType:
+    """Parse a datasource's source_type, naming the datasource on failure.
+
+    Raises ValueError and fails the job: skipping the datasource would leave
+    its files out of the collected set, and the orphan sweep would then
+    delete their chunks from the index.
+    """
+    try:
+        return SourceType.parse(datasource.get("source_type"))
+    except ValueError as e:
+        raise ValueError(f"Datasource {datasource.get('datasource_id')}: {e}") from e
+
+
+# a Moodle failure raised before any course was tried fails every course
+_MOODLE_ERRORS = (
+    MoodleAuthenticationError,
+    MoodleConnectionError,
+    MoodleAccessException,
+)
+
+
+def _moodle_selections(datasources: list[dict]) -> list[tuple[str, list[str]]]:
+    """(datasource_id, selected_files) of each Moodle datasource. A content
+    sync message has the same keys, so it is passed as a one-item list."""
+    return [
+        (str(ds.get("datasource_id")), ds.get("selected_files", []))
+        for ds in datasources
+        if ds.get("source_type") == SourceType.MOODLE
+    ]
+
+
+def _failure_course_results(
+    error: Exception,
+    known_results: list[CourseResult] | None,
+    moodle_selections: list[tuple[str, list[str]]],
+) -> list[CourseResult]:
+    """course_results of a failed content sync or ingestion, from the first
+    source that has them:
+
+    - the results the adapter attached to the exception;
+    - the results of a content step that finished before a later step failed;
+    - a failed result per selected Moodle course, for a Moodle failure raised
+      before any course was tried;
+    - none, for any other failure before content was ensured.
+    """
+    attached = attached_course_results(error)
+    if attached is not None:
+        return attached
+    if known_results is not None:
+        return known_results
+    if isinstance(error, _MOODLE_ERRORS):
+        return [
+            result
+            for datasource_id, selected_files in moodle_selections
+            for result in failed_course_results(datasource_id, selected_files, error)
+        ]
+    return []
+
+
 def _partition_by_inventory(
     objects_to_sync: list[dict], inventory: dict[str, dict], force_ocr: bool
 ) -> tuple[list[dict], set[str], list[dict]]:
@@ -205,6 +300,7 @@ class SyncWorker:
         self.content_sync_queue = QueueConfig(QueueNames.CONTENT_SYNC)
         self.ingestion_queue = QueueConfig(QueueNames.INGESTION)
         self.metadata_sync_queue = QueueConfig(QueueNames.METADATA_SYNC)
+        self.export_queue = QueueConfig(QueueNames.EXPORT)
         # publisher resolves mq_client lazily; start() wires it via _connect_rabbitmq
         self.progress = ProgressPublisher(lambda: self.mq_client)
         self.moodle = MoodleSourceAdapter(self.config, self.storage)
@@ -256,6 +352,7 @@ class SyncWorker:
             self.mq_client.setup_queue(self.content_sync_queue)
             self.mq_client.setup_queue(self.ingestion_queue)
             self.mq_client.setup_queue(self.metadata_sync_queue)
+            self.mq_client.setup_queue(self.export_queue)
             logger.info("Successfully connected to RabbitMQ")
         except Exception as e:
             logger.error(f"Failed to connect to RabbitMQ: {e}")
@@ -359,11 +456,13 @@ class SyncWorker:
                     job_id,
                     error_msg=f"{type(e).__name__}: {e}",
                     error_detail=traceback.format_exc(),
+                    course_results=[],
                 )
 
     def process_content_sync_message(self, ch, method, properties, body):
         message = None
         job_id = None
+        course_results: list[CourseResult] | None = None
 
         with track_job(JOB_TYPE_CONTENT_SYNC) as job_status:
             try:
@@ -384,15 +483,16 @@ class SyncWorker:
                 if not owner_id:
                     raise ValueError("owner_id is required in content sync message")
 
-                files_downloaded = self._get_adapter(source_type).sync_content(
-                    message, selected_files, force
-                )
+                files_downloaded, course_results = self._get_adapter(
+                    source_type
+                ).sync_content(message, selected_files, force)
 
                 completion_message = {
                     "job_id": job_id,
                     "datasource_id": datasource_id,
                     "files_downloaded": files_downloaded,
                     "operation": "content_sync",
+                    "course_results": course_results,
                 }
                 self.mq_client.publish(
                     self.content_sync_queue.completed_name, completion_message
@@ -415,6 +515,9 @@ class SyncWorker:
                     job_id,
                     error_detail=traceback.format_exc(),
                     error_kind="auth",
+                    course_results=_failure_course_results(
+                        e, course_results, _moodle_selections([message or {}])
+                    ),
                 )
             except (MoodleAuthenticationError, MoodleConnectionError) as e:
                 job_status["value"] = JOB_STATUS_AUTH_ERROR
@@ -428,6 +531,9 @@ class SyncWorker:
                     error_kind="auth"
                     if isinstance(e, MoodleAuthenticationError)
                     else "connection",
+                    course_results=_failure_course_results(
+                        e, course_results, _moodle_selections([message or {}])
+                    ),
                 )
             except Exception as e:
                 job_status["value"] = JOB_STATUS_FAILED
@@ -438,12 +544,16 @@ class SyncWorker:
                     job_id,
                     error_msg=f"{type(e).__name__}: {e}",
                     error_detail=traceback.format_exc(),
+                    course_results=_failure_course_results(
+                        e, course_results, _moodle_selections([message or {}])
+                    ),
                 )
 
     def process_ingestion_message(self, ch, method, properties, body):
         """KB sync with automatic content download."""
         message = None
         job_id = None
+        course_results: list[CourseResult] | None = None
 
         with track_job(JOB_TYPE_INGESTION) as job_status:
             try:
@@ -487,9 +597,11 @@ class SyncWorker:
                     job_id, message="Connected to processing service"
                 )
 
-                total_downloaded, pruned_files = self._ensure_content_available(
-                    datasources, owner_email, force
-                )
+                (
+                    total_downloaded,
+                    pruned_files,
+                    course_results,
+                ) = self._ensure_content_available(datasources, owner_id, force)
                 logger.info(f"Downloaded {total_downloaded} missing files")
                 self._publish_progress(
                     job_id,
@@ -587,6 +699,7 @@ class SyncWorker:
                     # a forced sync recreates the Qdrant collection; the API uses
                     # this to know it can re-stamp the KB's index manifest.
                     "force": force,
+                    "course_results": course_results,
                 }
                 self.mq_client.publish(
                     self.ingestion_queue.completed_name, completion_message
@@ -614,6 +727,12 @@ class SyncWorker:
                     job_id,
                     error_detail=traceback.format_exc(),
                     error_kind="auth",
+                    sync_error_code=SYNC_ERROR_MOODLE_DOWNLOAD_DENIED,
+                    course_results=_failure_course_results(
+                        e,
+                        course_results,
+                        _moodle_selections((message or {}).get("datasources", [])),
+                    ),
                 )
             except (MoodleAuthenticationError, MoodleConnectionError) as e:
                 job_status["value"] = JOB_STATUS_AUTH_ERROR
@@ -627,6 +746,11 @@ class SyncWorker:
                     error_kind="auth"
                     if isinstance(e, MoodleAuthenticationError)
                     else "connection",
+                    course_results=_failure_course_results(
+                        e,
+                        course_results,
+                        _moodle_selections((message or {}).get("datasources", [])),
+                    ),
                 )
             except Exception as e:
                 job_status["value"] = JOB_STATUS_FAILED
@@ -637,7 +761,109 @@ class SyncWorker:
                     job_id,
                     error_msg=f"{type(e).__name__}: {e}",
                     error_detail=traceback.format_exc(),
+                    course_results=_failure_course_results(
+                        e,
+                        course_results,
+                        _moodle_selections((message or {}).get("datasources", [])),
+                    ),
                 )
+
+    def process_export_message(self, ch, method, properties, body):
+        """Build a chatbot archive, upload it and report the outcome.
+
+        Progress is published from this thread only, because the pika
+        connection is not thread-safe. A cancelled export publishes nothing.
+        The local archive is deleted whatever the outcome.
+        """
+        job_id = None
+        out_path: Path | None = None
+
+        with track_job(JOB_TYPE_EXPORT) as job_status:
+            try:
+                message: ExportMessage = json.loads(body)
+                job_id = message["job_id"]
+                logger.info(f"Processing export job {job_id}")
+                out_path = Path(self.config.export_tmp_dir) / f"{job_id}.zip"
+                summary = self._build_and_upload_archive(message, out_path)
+                self._require_mq_client().publish(
+                    self.export_queue.completed_name,
+                    {
+                        "job_id": job_id,
+                        "size_bytes": summary.size_bytes,
+                        "entry_count": summary.entry_count,
+                    },
+                )
+                logger.info(
+                    f"Export job {job_id} completed: {summary.entry_count} entries, "
+                    f"{summary.size_bytes} bytes"
+                )
+            except JobCancelledException:
+                job_status["value"] = JOB_STATUS_CANCELLED
+                logger.info(f"Export job {job_id} cancelled, nothing published")
+            except Exception as e:
+                job_status["value"] = JOB_STATUS_FAILED
+                logger.error(f"Export job {job_id} failed: {e}", exc_info=True)
+                self._publish_export_failure(job_id, e)
+            finally:
+                if out_path is not None:
+                    out_path.unlink(missing_ok=True)
+
+    def _build_and_upload_archive(
+        self, message: ExportMessage, out_path: Path
+    ) -> ArchiveSummary:
+        job_id = message["job_id"]
+        mq_client = self._require_mq_client()
+
+        def check_cancelled() -> None:
+            if mq_client.is_job_cancelled(job_id):
+                raise JobCancelledException(job_id)
+
+        summary = build_archive(
+            message,
+            storage=self.storage,
+            bucket=self.config.bucket_name,
+            moodle_adapter=self.moodle,
+            out_path=out_path,
+            exported_at=datetime.now(UTC),
+            on_progress=lambda text: self._publish_progress(job_id, message=text),
+            check_cancelled=check_cancelled,
+            clock=time.monotonic,
+        )
+
+        check_cancelled()
+        self._publish_progress(job_id, message="Uploading archive")
+        last_sent = time.monotonic()
+
+        def on_part(done: int, total: int) -> None:
+            nonlocal last_sent
+            check_cancelled()
+            if time.monotonic() - last_sent >= PROGRESS_INTERVAL_SECONDS:
+                self._publish_progress(job_id, message="Uploading archive")
+                last_sent = time.monotonic()
+
+        self.storage.upload_multipart(
+            self.config.bucket_name,
+            message["archive_key"],
+            out_path,
+            EXPORT_UPLOAD_PART_BYTES,
+            on_part,
+        )
+        return summary
+
+    def _publish_export_failure(self, job_id: str | None, error: Exception) -> None:
+        code, course_name = _export_failure(error)
+        try:
+            self._require_mq_client().publish(
+                self.export_queue.failed_name,
+                {
+                    "job_id": job_id,
+                    "error_code": code.value,
+                    "error": f"{type(error).__name__}: {error}",
+                    "course_name": course_name,
+                },
+            )
+        except Exception as e:
+            logger.error(f"Error publishing export failure for job {job_id}: {e}")
 
     def _sync_with_hayhooks(
         self,
@@ -1185,20 +1411,23 @@ class SyncWorker:
     ) -> tuple[int, list[PrunedFile], list[CourseResult]]:
         """Ensure selected content is in storage; dispatches per SourceAdapter.
 
-        Returns (files_downloaded, pruned). pruned is a list of
-        {"file_id", "basename"} records for storage objects removed because
-        they no longer exist upstream; the caller deletes the matching
-        documents from the vector index.
-        """
-        total_downloaded = 0
-        pruned_records: list[dict] = []
+        Returns (files_downloaded, pruned, course_results). pruned is a list
+        of {"file_id", "basename"} records for storage objects removed
+        because they no longer exist upstream; the caller deletes the
+        matching documents from the vector index.
 
-        for datasource in datasources:
-            try:
-                source_type = SourceType.parse(datasource.get("source_type"))
-            except ValueError as e:
-                logger.warning(f"Skipping datasource: {e}")
-                continue
+        Every datasource is tried. The courses of a Moodle datasource whose
+        client failed get a failed result. When any datasource failed, the
+        first failure is re-raised after the last datasource, with every
+        course result attached.
+        """
+        typed = [(ds, _datasource_source_type(ds)) for ds in datasources]
+        total_downloaded = 0
+        pruned_records: list[PrunedFile] = []
+        course_results: list[CourseResult] = []
+        first_error: Exception | None = None
+
+        for datasource, source_type in typed:
             selected_files = datasource.get("selected_files", [])
             datasource_id = datasource.get("datasource_id")
             ds_owner_id = datasource.get("owner_id", owner_id)
@@ -1208,13 +1437,31 @@ class SyncWorker:
                 continue
 
             logger.info(f"Ensuring content availability for datasource {datasource_id}")
-            downloaded, pruned = self._get_adapter(source_type).ensure_content(
-                datasource, ds_owner_email, selected_files, force
-            )
+            try:
+                downloaded, pruned, results = self._get_adapter(
+                    source_type
+                ).ensure_content(datasource, ds_owner_id, selected_files, force)
+            except Exception as e:
+                logger.error(
+                    f"Ensuring content for datasource {datasource_id} failed: {e}"
+                )
+                attached = attached_course_results(e)
+                if attached is not None:
+                    course_results.extend(attached)
+                elif source_type == SourceType.MOODLE:
+                    course_results.extend(
+                        failed_course_results(str(datasource_id), selected_files, e)
+                    )
+                first_error = first_error or e
+                continue
             total_downloaded += downloaded
             pruned_records.extend(pruned)
+            course_results.extend(results)
 
-        return total_downloaded, pruned_records
+        if first_error is not None:
+            attach_course_results(first_error, course_results)
+            raise first_error
+        return total_downloaded, pruned_records, course_results
 
     def _collect_datasource_files(
         self, datasources: list[dict], owner_id: str
@@ -1271,6 +1518,9 @@ class SyncWorker:
         error_msg: str,
         error_detail: str | None,
         error_kind: str | None = None,
+        sync_error_code: str | None = None,
+        *,
+        course_results: list[CourseResult],
     ) -> tuple[str, dict] | None:
         """Build (queue, payload) for a job-level failure. Keeps both error handlers in lockstep.
 
@@ -1304,6 +1554,7 @@ class SyncWorker:
                     "datasource_id": message.get("datasource_id"),
                     "operation": "content_sync",
                     "files_downloaded": 0,
+                    "course_results": course_results,
                 },
             )
         if routing_key == QueueNames.INGESTION:
@@ -1314,6 +1565,7 @@ class SyncWorker:
                     "knowledge_base_id": message.get("knowledge_base_id"),
                     "files_processed": 0,
                     "files_downloaded": 0,
+                    "course_results": course_results,
                 },
             )
         return None
@@ -1326,6 +1578,9 @@ class SyncWorker:
         job_id: str | None = None,
         error_detail: str | None = None,
         error_kind: str | None = None,
+        sync_error_code: str | None = None,
+        *,
+        course_results: list[CourseResult],
     ) -> None:
         """Immediately fail the job. error_detail carries the traceback; error_msg stays user-facing."""
         try:
@@ -1360,6 +1615,8 @@ class SyncWorker:
         job_id: str | None = None,
         error_msg: str = "Job failed",
         error_detail: str | None = None,
+        *,
+        course_results: list[CourseResult],
     ) -> None:
         """Publish to the failed queue. error_detail carries the traceback; error_msg stays generic."""
         try:
@@ -1371,7 +1628,12 @@ class SyncWorker:
             logger.error(f"Job failed (job_id={job_id}). Moving to failed queue.")
 
             built = self._build_failure_payload(
-                method.routing_key, message, job_id, error_msg, error_detail
+                method.routing_key,
+                message,
+                job_id,
+                error_msg,
+                error_detail,
+                course_results=course_results,
             )
             if built is not None:
                 queue, payload = built
@@ -1383,6 +1645,8 @@ class SyncWorker:
     def start(self) -> None:
         try:
             logger.info("Starting worker...")
+            # archives left by a crashed export
+            empty_directory(Path(self.config.export_tmp_dir))
             self._connect_rabbitmq()
             mq_client = self._require_mq_client()
 
@@ -1393,12 +1657,14 @@ class SyncWorker:
             mq_client.consume(
                 self.metadata_sync_queue.name, self.process_metadata_sync_message
             )
+            mq_client.consume(self.export_queue.name, self.process_export_message)
 
             logger.info(
-                "Worker started. Listening on: %s, %s, %s",
+                "Worker started. Listening on: %s, %s, %s, %s",
                 self.content_sync_queue.name,
                 self.ingestion_queue.name,
                 self.metadata_sync_queue.name,
+                self.export_queue.name,
             )
             mq_client.start_consuming()
 

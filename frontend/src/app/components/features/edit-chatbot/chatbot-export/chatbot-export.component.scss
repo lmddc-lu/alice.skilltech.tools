@@ -1,0 +1,79 @@
+// same separator as the other settings groups (the host breaks the
+// sibling rule that draws it)
+:host .settings-group {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--gray-200);
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--gray-600);
+}
+
+.export-status,
+.export-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.export-status {
+  flex-wrap: wrap;
+}
+
+.export-ready {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--border-radius);
+  background-color: var(--gray-50);
+}
+
+.export-ready-label {
+  font-weight: 600;
+  color: var(--gray-800);
+}
+
+// amber-100 / amber-800: the same family as --warning-color, readable as text
+.export-temporary-badge {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background-color: #fef3c7;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.export-expiry {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0.5rem 0 0;
+  color: var(--gray-600);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+
+  img {
+    flex-shrink: 0;
+    margin-top: 0.1875rem;
+    opacity: 0.7;
+  }
+}
+
+.export-error {
+  margin: 0.75rem 0 0;
+  color: var(--error-color);
+  font-size: 0.875rem;
+}
+
+// spacing only; the box is the global .inline-notice
+.export-notice {
+  margin: 0.75rem 0 0;
+}
+
+.export-token-hint {
+  display: block;
+  font-style: italic;
+}

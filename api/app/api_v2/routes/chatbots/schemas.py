@@ -3,7 +3,7 @@
 import re
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.core.config import settings
 from app.models.enums import (
@@ -229,11 +229,126 @@ class ReindexScheduleRequest(BaseModel):
     )
 
 
-class ReindexScheduleResponse(BaseModel):
+def reindex_schedule_rule_error(schedule: ReindexScheduleRequest) -> str | None:
+    """Why an enabled schedule is incomplete, or None when it is complete.
+
+    An enabled schedule needs frequency and hour; weekly also needs
+    day_of_week, monthly needs day_of_month.
+    """
+    if schedule.frequency is None or schedule.hour is None:
+        return "frequency and hour are required when enabling a schedule"
+    if schedule.frequency == ReindexFrequency.WEEKLY and schedule.day_of_week is None:
+        return "day_of_week is required for weekly frequency"
+    if schedule.frequency == ReindexFrequency.MONTHLY and schedule.day_of_month is None:
+        return "day_of_month is required for monthly frequency"
+    return None
+
+
+class ExportStartedResponse(BaseModel):
+    job_id: UUID
+
+
+class ChatbotExportStatus(BaseModel):
+    """The latest export of a chatbot."""
+
+    job_id: UUID
+    status: JobStatus
+    progress_message: str | None
+    created_at: datetime
+    completed_at: datetime | None
+    # null until the job is completed
+    size_bytes: int | None
+    # whether no Alice instance will import the archive; null until completed
+    over_import_cap: bool | None
+    # completed, and the archive was not deleted yet
+    archive_available: bool
+    # when the retention sweep deletes the archive; null when the archive is
+    # not available or the retention sweep is disabled
+    expires_at: datetime | None
+    error_code: ExportErrorCode | None
+    error_message: str | None
+
+
+class ExportBlockedCourse(BaseModel):
+    """A selected Moodle course that blocks an export."""
+
+    course_id: str
+    # null when the course is no longer in Moodle
+    course_name: str | None
+    reason: ExportBlockReason
+    last_error: str | None
+    # the last error is an authentication error: the owner should fix the
+    # Moodle token or unlink the course
+    auth_error: bool
+
+
+class ArchiveJobErrorDetail(BaseModel):
+    """Error body naming an export job: export_already_running,
+    export_not_ready, archive_deleted or export_publish_failed."""
+
+    code: ArchiveErrorCode
+    job_id: UUID
+
+
+class CoursesNeverSyncedDetail(BaseModel):
+    code: Literal[ArchiveErrorCode.COURSES_NEVER_SYNCED]
+    courses: list[ExportBlockedCourse]
+
+
+class ImportProblem(BaseModel):
+    """One reason an archive cannot be imported. ``item`` is
+    ``chatbot.<field>``, an archive path, a URL, or ``urls`` for a page
+    budget."""
+
+    item: str
+    reason: ImportProblemReason
+    detail: str | None
+
+
+class ImportRejectedDetail(BaseModel):
+    """422 body of a refused import: one archive problem, or every item
+    problem."""
+
+    problems: list[ImportProblem]
+
+
+class ArchiveTooLargeDetail(BaseModel):
+    code: Literal[ArchiveErrorCode.ARCHIVE_TOO_LARGE]
+    size_bytes: int
+    limit_bytes: int
+
+
+class UrlCrawlSettings(BaseModel):
+    crawl_depth: int
+    max_pages: int
+
+
+class UrlSettingsDifference(BaseModel):
+    """A web page already in the importer's library, kept with its own crawl
+    settings although the archive has others."""
+
+    url: str
+    archive: UrlCrawlSettings
+    kept: UrlCrawlSettings
+
+
+class ChatbotImportReport(BaseModel):
+    files_created: int
+    # library names of existing files the new chatbot uses instead of copies
+    files_reused: list[str]
+    # existing files that became knowledge only, for every chatbot using them
+    files_made_knowledge_only: list[str]
+    # Moodle items the archive marks as not importable
+    items_not_imported: int
+    urls_created: int
+    urls_reused_with_other_settings: list[UrlSettingsDifference]
+    schedule: ImportScheduleOutcome
+    # the schedule was set in another timezone and is read in this one
+    source_timezone_differs: bool
+    reindex_started: bool
+    reindex_error: str | None
+
+
+class ChatbotImportResponse(BaseModel):
     chatbot_id: UUID
-    enabled: bool
-    frequency: ReindexFrequency | None = None
-    day_of_week: int | None = None
-    day_of_month: int | None = None
-    hour: int | None = None
-    minute: int = 0
+    report: ChatbotImportReport

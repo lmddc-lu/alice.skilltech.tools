@@ -1,0 +1,130 @@
+{
+  "format": "alice-chatbot-archive",
+  "schema_version": 2,
+  "source_timezone": "Europe/Luxembourg",
+  "chatbot": {
+    "name": "Biology helper",
+    "description": "Week 1-6",
+    "persona_type": "teacher",
+    "custom_persona": null,
+    "prompt_suggestions": {
+      "en": [
+        "What is osmosis?"
+      ],
+      "fr": [
+        "Qu'est-ce que l'osmose ?"
+      ]
+    },
+    "opening_question": {
+      "en": "Which chapter are you working on?"
+    },
+    "cite_sources": true,
+    "force_ocr": false,
+    "persist_session": false,
+    "pii_filter_enabled": false,
+    "accent_color": "#1a73e8",
+    "header_color": "#0b1f3a",
+    "avatar_path": "chatbot/avatar.png",
+    "header_logo_path": null,
+    "reindex_schedule": {
+      "frequency": "weekly",
+      "day_of_week": 0,
+      "day_of_month": null,
+      "hour": 6,
+      "minute": 0
+    }
+  },
+  "exported_at": "2026-10-30T14:00:00Z",
+  "files": [
+    {
+      "path": "files/syllabus.pdf",
+      "original_filename": "syllabus.pdf",
+      "size": 28,
+      "sha256": "ee542266e274a21529b391348b578a42b9ac714447efd848de625235bfb83acd",
+      "mime_type": "application/pdf",
+      "is_free_text": false,
+      "knowledge_only": false
+    },
+    {
+      "path": "files/Course notes.txt",
+      "original_filename": "Course notes.txt",
+      "size": 49,
+      "sha256": "35ceebfbe84bdccaa661dfebab2e64da5345659e14f5b99dac6efac07c358c4f",
+      "mime_type": "text/plain",
+      "is_free_text": true,
+      "knowledge_only": true
+    }
+  ],
+  "moodle_courses": [
+    {
+      "course_name": "Biology 2027",
+      "moodle_url": "https://moodle.example.org",
+      "last_synced_at": "2026-10-23T06:02:11Z",
+      "items": [
+        {
+          "path": "moodle/Biology 2027/Lab 2 - protocol.pdf",
+          "display_name": "Lab 2 - protocol.pdf",
+          "size": 20,
+          "sha256": "942dbebe3d06b45d673b05b9aa6f340a3a60a344efa963dc62ce4550ea7930dd",
+          "mime_type": "application/pdf",
+          "kind": "attachment",
+          "importable": true,
+          "not_importable_reason": null
+        },
+        {
+          "path": "moodle/Biology 2027/not-imported/Lab 2 - demo.mp4",
+          "display_name": "Lab 2 - demo.mp4",
+          "size": 17,
+          "sha256": "e55c2d3427bad764b97cc280696d11f93aabeb9c59f3d96063784b8ab13a466a",
+          "mime_type": "video/mp4",
+          "kind": "attachment",
+          "importable": false,
+          "not_importable_reason": "unsupported_type"
+        },
+        {
+          "path": "moodle/Biology 2027/not-imported/Lab 3 - data.zip",
+          "display_name": "Lab 3 - data.zip",
+          "size": 122,
+          "sha256": "3783980656ee4e7e9e37d6db1c99b0b52226ec102b78b4632b7d10c8da2e34a9",
+          "mime_type": "application/zip",
+          "kind": "attachment",
+          "importable": false,
+          "not_importable_reason": "not_a_course_package"
+        },
+        {
+          "path": "moodle/Biology 2027/Glossary - Osmosis.html",
+          "display_name": "Glossary - Osmosis.html",
+          "size": 59,
+          "sha256": "231cdd9939d88bebb31b01b311e6d8b8b99f134f54ba49439bed49e003fce673",
+          "mime_type": "text/html",
+          "kind": "text",
+          "importable": true,
+          "not_importable_reason": null
+        },
+        {
+          "path": "moodle/Biology 2027/Week 1.html",
+          "display_name": "Week 1.html",
+          "size": 148,
+          "sha256": "5d9bd0bd1a7eca78667606f5e927d295d50747d5c34c38f5212672455951f2f6",
+          "mime_type": "text/html",
+          "kind": "text",
+          "importable": true,
+          "not_importable_reason": null
+        }
+      ]
+    },
+    {
+      "course_name": "Chemistry",
+      "moodle_url": "https://moodle.example.org",
+      "last_synced_at": "2026-10-24T06:00:00Z",
+      "items": []
+    }
+  ],
+  "urls": [
+    {
+      "url": "https://example.org/osmosis",
+      "crawl_depth": 1,
+      "max_pages": 10
+    }
+  ]
+}

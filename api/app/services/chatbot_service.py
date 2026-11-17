@@ -39,11 +39,14 @@ from app.models.schemas import (
 )
 from app.models.tables import (
     Chatbot,
+    ChatbotBase,
+    ChatbotFields,
     DataSource,
     KnowledgeBaseDatasourceLink,
     MoodleCourse,
     MoodleDataSourceConfig,
     UploadedFile,
+    User,
 )
 from app.repositories.chatbot import ChatbotRepository
 from app.repositories.knowledge_base import KnowledgeBaseRepository
@@ -121,6 +124,102 @@ class ChatbotService:
 
     def get_chatbot(self, chatbot_id: UUID) -> Chatbot | None:
         return self.chatbot_repo.get(chatbot_id)
+
+    def create_chatbot_with_knowledge_base(
+        self, user: User, fields: ChatbotFields
+    ) -> Chatbot:
+        """Create an empty knowledge base and a chatbot on it owned by
+        ``user``, with every value of ``fields``. When the chatbot cannot be
+        created, the knowledge base is deleted and the error re-raised."""
+        knowledge_base = KnowledgeBaseRepository(self.session).create_knowledge_base(
+            name=f"KB: {fields.name}",
+            description=f"Automatically created for chatbot: {fields.name}",
+            user_id=user.id,
+        )
+        logger.info(
+            "Created knowledge base for new chatbot",
+            extra={
+                "knowledge_base_id": str(knowledge_base.id),
+                "chatbot_name": fields.name,
+            },
+        )
+
+        try:
+            chatbot = self.chatbot_repo.create_chatbot(
+                chatbot=ChatbotBase(
+                    **fields.model_dump(), knowledge_base_id=knowledge_base.id
+                ),
+                owner_id=user.id,
+            )
+        except Exception:
+            # the knowledge base is new and unlinked: remove it with the
+            # failed chatbot, so the caller has nothing to clean up
+            self.session.rollback()
+            KnowledgeBaseRepository(self.session).delete(knowledge_base.id)
+            logger.warning(
+                "Chatbot creation failed, deleted its knowledge base",
+                extra={"knowledge_base_id": str(knowledge_base.id)},
+            )
+            raise
+        logger.info(
+            "Created chatbot",
+            extra={"chatbot_id": str(chatbot.id), "chatbot_name": chatbot.name},
+        )
+        return chatbot
+
+    def delete_chatbot(self, chatbot: Chatbot, user: User) -> None:
+        """Delete a chatbot, its sessions, branding images and knowledge base.
+
+        Library datasources and files survive. Failures to delete branding
+        objects or to clean up the knowledge base are logged and do not
+        stop the deletion.
+        """
+        # imported here: scheduler_service imports the supervised services,
+        # which import this module
+        from app.services.scheduler_service import scheduler_service
+
+        chatbot_id = chatbot.id
+        branding_paths = [
+            path
+            for path in (chatbot.avatar_storage_path, chatbot.header_logo_storage_path)
+            if path
+        ]
+        kb_id = chatbot.knowledge_base_id
+        scheduler_service.unschedule_chatbot_reindex(chatbot_id)
+        # Chatbot.knowledge_base_id has a RESTRICT FK on KnowledgeBase, so the
+        # chatbot row must be deleted before the KB
+        self.chatbot_repo.delete_with_sessions(chatbot_id)
+
+        storage = StorageManager()
+        for path in branding_paths:
+            try:
+                storage.delete_file(path)
+            except Exception as e:
+                logger.warning(
+                    "Failed to delete chatbot branding image",
+                    extra={
+                        "chatbot_id": str(chatbot_id),
+                        "storage_path": path,
+                        "error": str(e),
+                    },
+                )
+
+        try:
+            kb_result = KnowledgebaseService(
+                self.session
+            ).delete_knowledgebase_with_validation(kb_id=str(kb_id), user=user)
+            if kb_result.get("vector_index_error"):
+                logger.warning(
+                    f"Vector index cleanup warning for KB {kb_id}: "
+                    f"{kb_result['vector_index_error']}"
+                )
+            if kb_result.get("s3_errors"):
+                logger.warning(
+                    f"S3 cleanup errors for KB {kb_id}: {kb_result['s3_errors']}"
+                )
+            logger.info(f"Deleted chatbot {chatbot_id} and its knowledge base {kb_id}")
+        except Exception as e:
+            logger.error(f"Chatbot deleted but KB cleanup failed: {str(e)}")
 
     def get_knowledge_base_links(
         self, knowledge_base_id: UUID

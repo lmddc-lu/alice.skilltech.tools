@@ -7111,6 +7111,104 @@ RESPONSIVE - COURSE SELECTION
   }
 }
 
+// Failed chatbot creation, under the sources notice of the review step: same
+// box shape, in the error colors of the edit page's sync error banner
+.create-error-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: var(--border-radius);
+  color: #b91c1c;
+
+  .create-error-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+}
+
+// Inline notice inside a card: full border, rounded, a leading icon, then the
+// text. The color modifier sets the palette; the icon follows the text color.
+//   <div class="inline-notice inline-notice-error">
+//     <span class="inline-notice-icon warning-mask-icon" aria-hidden="true"></span>
+//     <div class="inline-notice-content">...</div>
+//   </div>
+.inline-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid;
+  border-radius: var(--border-radius);
+  font-size: 0.875rem;
+  line-height: 1.5;
+
+  .inline-notice-icon {
+    width: 18px;
+    height: 18px;
+    margin-top: 0.0625rem;
+  }
+
+  // the content is a <p> or a <div> of <p>s: both drop the global p
+  // margin and gray color
+  .inline-notice-content {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: inherit;
+
+    p {
+      margin: 0;
+      color: inherit;
+    }
+
+    p + ul {
+      margin-top: 0.375rem;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+  }
+}
+
+.inline-notice-success {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+  color: var(--success-color);
+}
+
+.inline-notice-warning {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.inline-notice-error {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+// check in a circle, colored like .warning-mask-icon
+.check-mask-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask: url('/icons/circle-check.svg') no-repeat center / contain;
+  -webkit-mask: url('/icons/circle-check.svg') no-repeat center / contain;
+}
+
 .processing-status {
   display: flex;
   flex-direction: column;

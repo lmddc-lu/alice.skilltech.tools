@@ -51,6 +51,9 @@ class MonitoringService:
         "ingestion_jobs",
         "ingestion_jobs_completed",
         "ingestion_jobs_failed",
+        "export_jobs",
+        "export_jobs_completed",
+        "export_jobs_failed",
     ]
 
     def __init__(self, session: Session):

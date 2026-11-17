@@ -1,0 +1,140 @@
+{
+  "job_id": "1d2c3b4a-5f6e-4d7c-8b9a-0f1e2d3c4b5a",
+  "owner_id": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b",
+  "archive_key": "alice/users/6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b/exports/1d2c3b4a-5f6e-4d7c-8b9a-0f1e2d3c4b5a.zip",
+  "manifest_base": {
+    "format": "alice-chatbot-archive",
+    "schema_version": 2,
+    "source_timezone": "Europe/Luxembourg",
+    "chatbot": {
+      "name": "Biology helper",
+      "description": "Week 1-6",
+      "persona_type": "teacher",
+      "custom_persona": null,
+      "prompt_suggestions": {
+        "en": [
+          "What is osmosis?"
+        ],
+        "fr": [
+          "Qu'est-ce que l'osmose ?"
+        ]
+      },
+      "opening_question": {
+        "en": "Which chapter are you working on?"
+      },
+      "cite_sources": true,
+      "force_ocr": false,
+      "persist_session": false,
+      "pii_filter_enabled": false,
+      "accent_color": "#1a73e8",
+      "header_color": "#0b1f3a",
+      "avatar_path": "chatbot/avatar.png",
+      "header_logo_path": null,
+      "reindex_schedule": {
+        "frequency": "weekly",
+        "day_of_week": 0,
+        "day_of_month": null,
+        "hour": 6,
+        "minute": 0
+      }
+    }
+  },
+  "settings_markdown": "# Biology helper\n\nWeek 1-6\n",
+  "branding": {
+    "avatar": "alice/users/6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b/chatbots/3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a9f/avatar/5f2a9c.png",
+    "header_logo": null
+  },
+  "files": [
+    {
+      "storage_path": "alice/users/6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b/library/0a1b2c3d-0000-4000-8000-000000000001.pdf",
+      "original_filename": "syllabus.pdf",
+      "mime_type": "application/pdf",
+      "size": 28,
+      "is_free_text": false,
+      "knowledge_only": false
+    },
+    {
+      "storage_path": "alice/users/6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b/library/0a1b2c3d-0000-4000-8000-000000000002.txt",
+      "original_filename": "Course notes.txt",
+      "mime_type": "text/plain",
+      "size": 49,
+      "is_free_text": true,
+      "knowledge_only": true
+    }
+  ],
+  "skipped_selections": [
+    {
+      "selection": "file:0a1b2c3d-0000-4000-8000-000000000003",
+      "reason": "file_not_uploaded"
+    }
+  ],
+  "moodle_courses": [
+    {
+      "datasource_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "owner_id": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b",
+      "moodle_domain": "https://moodle.example.org",
+      "course_id": "42",
+      "course_name": "Biology 2027",
+      "last_synced_at": "2026-10-23T06:02:11Z"
+    },
+    {
+      "datasource_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "owner_id": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b",
+      "moodle_domain": "https://moodle.example.org",
+      "course_id": "43",
+      "course_name": "Chemistry",
+      "last_synced_at": "2026-10-24T06:00:00Z"
+    }
+  ],
+  "urls": [
+    {
+      "url": "https://example.org/osmosis",
+      "crawl_depth": 1,
+      "max_pages": 10
+    }
+  ],
+  "library_rules": {
+    "accepted_extensions": [
+      ".adoc",
+      ".asc",
+      ".asciidoc",
+      ".bmp",
+      ".csv",
+      ".docm",
+      ".docx",
+      ".dotm",
+      ".dotx",
+      ".gif",
+      ".h5p",
+      ".htm",
+      ".html",
+      ".jpeg",
+      ".jpg",
+      ".markdown",
+      ".md",
+      ".pdf",
+      ".png",
+      ".potm",
+      ".potx",
+      ".ppsm",
+      ".ppsx",
+      ".pptm",
+      ".pptx",
+      ".qmd",
+      ".rmd",
+      ".tex",
+      ".text",
+      ".tif",
+      ".tiff",
+      ".txt",
+      ".webp",
+      ".xhtml",
+      ".xlsm",
+      ".xlsx",
+      ".xltm",
+      ".xltx",
+      ".zip"
+    ],
+    "max_file_bytes": 104857600
+  }
+}

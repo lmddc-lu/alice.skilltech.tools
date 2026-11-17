@@ -35,6 +35,8 @@ export interface JobStatistics {
     ingestion: number;
     metadata_sync: number;
     content_sync: number;
+    // chatbot archive exports, counted once any exists
+    export?: number;
   };
   avg_duration_seconds: number;
   success_rate: number;
@@ -49,7 +51,7 @@ export interface JobProgress {
 
 export interface Job {
   id: string;
-  job_type: 'ingestion' | 'metadata_sync' | 'content_sync';
+  job_type: 'ingestion' | 'metadata_sync' | 'content_sync' | 'export';
   status:
     | 'pending'
     | 'running'

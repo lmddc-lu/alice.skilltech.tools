@@ -1,0 +1,119 @@
+<div class="settings-group chatbot-export">
+  <h4>{{ "chatbotArchive.export.title" | translate }}</h4>
+  <p class="field-hint">{{ "chatbotArchive.export.description" | translate }}</p>
+
+  @if (blockedCourses().length > 0) {
+    <div class="inline-notice inline-notice-error export-notice" role="alert">
+      <span class="inline-notice-icon warning-mask-icon" aria-hidden="true"></span>
+      <div class="inline-notice-content">
+      <p>{{ "chatbotArchive.errorCode.courses_never_synced" | translate }}</p>
+      <ul>
+        @for (course of blockedCourses(); track course.course_id) {
+          <li>
+            <strong>{{
+              course.course_name ??
+                ("chatbotArchive.export.unknownCourse"
+                  | translate: { id: course.course_id })
+            }}</strong>
+            {{ "chatbotArchive.blockReason." + course.reason | translate }}
+            @if (course.auth_error) {
+              <span class="export-token-hint">{{
+                "chatbotArchive.export.tokenHint" | translate
+              }}</span>
+            }
+          </li>
+        }
+      </ul>
+      </div>
+    </div>
+  }
+
+  @if (latest(); as job) {
+    @if (isRunning()) {
+      <div class="export-status" role="status">
+        <div class="loading-spinner small"></div>
+        <span>{{
+          job.progress_message ?? ("chatbotArchive.export.waiting" | translate)
+        }}</span>
+      </div>
+    } @else if (downloadUrl(); as url) {
+      <div class="export-ready">
+        <div class="export-status">
+          <span class="export-ready-label">{{
+            "chatbotArchive.export.ready"
+              | translate: { size: formatFileSize(job.size_bytes ?? 0) }
+          }}</span>
+          @if (timeLeft()) {
+            <span class="export-temporary-badge">{{
+              "chatbotArchive.export.temporary" | translate
+            }}</span>
+          }
+          <a class="btn btn-secondary btn-sm" [href]="url" download>
+            {{ "chatbotArchive.export.download" | translate }}
+            <img src="/icons/download-line.svg" alt="" width="16" height="16" aria-hidden="true" />
+          </a>
+        </div>
+        @if (timeLeft(); as left) {
+          @let until =
+            expiresAt()
+              | localizedDate: ("chatbots.lastUpdatedFormat" | translate);
+          <p class="export-expiry">
+            <img src="/icons/clock.svg" alt="" width="14" height="14" aria-hidden="true" />
+            <span>
+              @switch (left.unit) {
+                @case ("hours") {
+                  {{
+                    "chatbotArchive.export.expiresInHours"
+                      | pluralKey: left.count
+                      | translate: { count: left.count, time: until }
+                  }}
+                }
+                @case ("minutes") {
+                  {{
+                    "chatbotArchive.export.expiresInMinutes"
+                      | pluralKey: left.count
+                      | translate: { count: left.count, time: until }
+                  }}
+                }
+                @case ("soon") {
+                  {{ "chatbotArchive.export.expiresSoon" | translate }}
+                }
+              }
+            </span>
+          </p>
+        }
+      </div>
+      @if (job.over_import_cap) {
+        <div class="inline-notice inline-notice-warning export-notice">
+          <span class="inline-notice-icon warning-mask-icon" aria-hidden="true"></span>
+          <p class="inline-notice-content">
+            {{ "chatbotArchive.export.overImportCap" | translate }}
+          </p>
+        </div>
+      }
+    } @else if (failureKey(); as key) {
+      <p class="export-error">{{ key | translate }}</p>
+    }
+  }
+
+  @if (errorKey(); as key) {
+    <p class="export-error">{{ key | translate }}</p>
+  }
+
+  <div class="export-actions">
+    <button
+      type="button"
+      class="btn btn-secondary btn-sm"
+      (click)="startExport()"
+      [disabled]="isStarting() || isRunning()"
+    >
+      @if (isStarting()) {
+        <div class="loading-spinner small"></div>
+        {{ "chatbotArchive.export.starting" | translate }}
+      } @else {
+        {{ "chatbotArchive.export.start" | translate }}
+        <img src="/icons/download-line.svg" alt="" width="16" height="16" aria-hidden="true" />
+      }
+    </button>
+  </div>
+</div>

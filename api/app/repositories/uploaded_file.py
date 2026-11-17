@@ -54,6 +54,24 @@ class UploadedFileRepository(BaseRepository[UploadedFile]):
 
         return list(self.session.exec(statement))
 
+    def find_reusable(
+        self, datasource_id: UUID, file_hash: str, is_free_text: bool
+    ) -> UploadedFile | None:
+        """Oldest uploaded file of the datasource with this content and kind,
+        so an import can reuse it instead of storing a copy."""
+        statement = (
+            select(UploadedFile)
+            .where(
+                UploadedFile.datasource_id == datasource_id,
+                UploadedFile.file_hash == file_hash,
+                UploadedFile.is_free_text == is_free_text,
+                UploadedFile.status == FileStatus.UPLOADED,
+            )
+            .order_by(col(UploadedFile.upload_date), col(UploadedFile.id))
+            .limit(1)
+        )
+        return self.session.exec(statement).first()
+
     def search(
         self,
         datasource_id: UUID,

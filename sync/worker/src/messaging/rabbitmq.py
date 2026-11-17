@@ -47,6 +47,7 @@ class QueueNames:
     CONTENT_SYNC = "content_sync_jobs"
     INGESTION = "ingestion_jobs"
     METADATA_SYNC = "metadata_sync_jobs"
+    EXPORT = "export_jobs"
     JOB_PROGRESS_UPDATES = "job_progress_updates"
 
 

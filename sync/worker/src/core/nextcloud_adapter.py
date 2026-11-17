@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 
-from core.source_adapter import SourceAdapter
+from core.source_adapter import CourseResult, PrunedFile, SourceAdapter
 from core.source_types import SourceType
 
 logger = logging.getLogger(__name__)
@@ -25,9 +25,11 @@ class NextCloudSourceAdapter(SourceAdapter):
         logger.info("NextCloud metadata sync not yet implemented")
         return []
 
-    def sync_content(self, message: dict, selected_files: list, force: bool) -> int:
+    def sync_content(
+        self, message: dict, selected_files: list, force: bool
+    ) -> tuple[int, list[CourseResult]]:
         logger.info("NextCloud content sync not yet implemented")
-        return 0
+        return 0, []
 
     def ensure_content(
         self,
@@ -35,6 +37,6 @@ class NextCloudSourceAdapter(SourceAdapter):
         owner_id: str,
         selected_files: list,
         force: bool,
-    ) -> tuple[int, list[str]]:
+    ) -> tuple[int, list[PrunedFile], list[CourseResult]]:
         logger.warning("NextCloud auto-download not yet implemented")
-        return 0, []
+        return 0, [], []

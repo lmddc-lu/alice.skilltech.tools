@@ -126,6 +126,10 @@ class Settings(BaseSettings):
     # terminal jobs (and their job files/events) older than this are pruned
     # by the daily retention sweep. <= 0 disables the sweep.
     JOB_RETENTION_DAYS: int = 60
+    # exported chatbot archives are deleted from storage this long after
+    # their job ended, by the hourly export retention sweep. <= 0 disables
+    # the sweep.
+    EXPORT_RETENTION_HOURS: int = 24
 
     HAYSTACK_INFERENCE_URL: str
     HAYSTACK_INGESTION_URL: str

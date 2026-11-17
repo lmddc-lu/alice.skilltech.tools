@@ -700,6 +700,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         return '/icons/refresh.svg';
       case 'content_sync':
         return '/icons/download.svg';
+      case 'export':
+        return '/icons/package.svg';
       default:
         return '/icons/package.svg';
     }

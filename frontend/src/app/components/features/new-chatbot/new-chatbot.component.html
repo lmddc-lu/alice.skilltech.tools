@@ -4,20 +4,210 @@
       
       {{ 'overview.overview-title' | translate }}
     </button>
-    <span class="breadcrumb-separator">
-      <img src="/icons/icon_chevronRight.svg" alt="">
-    </span>
-    <span class="breadcrumb-current" [innerHTML]="'newChatbot.title' | translate"></span>
-  </nav>
-  
-  <div class="page-header">
-    <h1 class="page-title" [innerHTML]="'newChatbot.title' | translate"></h1>
-    <p class="page-description">
-      {{ 'newChatbot.wizardDescription' | translate }}
-    </p>
+    <div class="page-topbar-title">
+      <button type="button" class="page-topbar-parent" (click)="goToDashboard()">{{ 'overview.overview-title2' | translate }}</button>
+      <h1 [innerHTML]="'newChatbot.title' | translate"></h1>
+    </div>
+    <!-- the other way in: an exported chatbot, offered on the first step -->
+    @if (currentStep() === 1 && !importMode()) {
+    <button
+      type="button"
+      class="btn btn-secondary page-topbar-action"
+      [title]="'chatbotArchive.import.optionHint' | translate"
+      (click)="startImport()"
+    >
+      {{ 'chatbotArchive.import.option' | translate }}
+      <img src="/icons/upload.svg" alt="" width="16" height="16" aria-hidden="true" />
+    </button>
+    }
   </div>
-  
-  <div class="wizard-container">
+</header>
+<div class="page-container">
+  <div class="wizard-container chatbot-wizard">
+    @if (importMode()) {
+    <div class="step-card import-card">
+      @if (importResult(); as result) {
+      <!-- built like a wizard step: header, content, actions -->
+      <div class="step-header">
+        <span class="import-badge is-done" aria-hidden="true"></span>
+        <div class="step-info">
+          <h2 class="step-title">{{ 'chatbotArchive.report.title' | translate }}</h2>
+        </div>
+      </div>
+      <div class="step-content">
+      <div class="step-container import-body">
+      <ul class="import-report">
+        <li>
+          {{ 'chatbotArchive.report.filesCreated' | translate: { count: result.report.files_created } }}
+        </li>
+        @if (result.report.files_reused.length > 0) {
+        <li>
+          {{ 'chatbotArchive.report.filesReused' | translate: { names: result.report.files_reused.join(', ') } }}
+        </li>
+        }
+        @if (result.report.files_made_knowledge_only.length > 0) {
+        <li>
+          {{ 'chatbotArchive.report.filesMadeKnowledgeOnly' | translate: { names: result.report.files_made_knowledge_only.join(', ') } }}
+        </li>
+        }
+        @if (result.report.items_not_imported > 0) {
+        <li>
+          {{ 'chatbotArchive.report.itemsNotImported' | translate: { count: result.report.items_not_imported } }}
+        </li>
+        }
+        <li>
+          {{ 'chatbotArchive.report.urlsCreated' | translate: { count: result.report.urls_created } }}
+        </li>
+        @for (difference of result.report.urls_reused_with_other_settings; track difference.url) {
+        <li>
+          {{ 'chatbotArchive.report.urlKept' | translate: {
+            url: difference.url,
+            keptDepth: difference.kept.crawl_depth,
+            keptPages: difference.kept.max_pages,
+            archiveDepth: difference.archive.crawl_depth,
+            archivePages: difference.archive.max_pages
+          } }}
+        </li>
+        }
+        @if (result.report.schedule === 'imported') {
+        <li>{{ 'chatbotArchive.report.scheduleImported' | translate }}</li>
+        } @else if (result.report.schedule === 'dropped_no_url_sources') {
+        <li>{{ 'chatbotArchive.report.scheduleDropped' | translate }}</li>
+        }
+        @if (result.report.source_timezone_differs) {
+        <li>{{ 'chatbotArchive.report.timezoneDiffers' | translate }}</li>
+        }
+      </ul>
+      @if (result.report.reindex_started) {
+      <div class="inline-notice inline-notice-success">
+        <span class="inline-notice-icon check-mask-icon" aria-hidden="true"></span>
+        <p class="inline-notice-content">{{ 'chatbotArchive.report.reindexStarted' | translate }}</p>
+      </div>
+      } @else {
+      <div class="inline-notice inline-notice-error" role="alert">
+        <span class="inline-notice-icon warning-mask-icon" aria-hidden="true"></span>
+        <p class="inline-notice-content">{{ 'chatbotArchive.report.reindexFailed' | translate }}</p>
+      </div>
+      }
+      </div>
+      </div>
+      <div class="step-actions">
+        <div class="actions-left"></div>
+        <div class="actions-right">
+          <button class="btn btn-primary" (click)="openImportedChatbot()">
+            {{ 'chatbotArchive.report.open' | translate }}
+            <img src="/icons/arrow-right.svg" alt="" width="16" height="16" />
+          </button>
+        </div>
+      </div>
+      } @else {
+      <div class="step-header">
+        <span class="import-badge" aria-hidden="true"></span>
+        <div class="step-info">
+          <h2 class="step-title">{{ 'chatbotArchive.import.title' | translate }}</h2>
+          <p class="step-description">{{ 'chatbotArchive.import.description' | translate }}</p>
+        </div>
+      </div>
+      <div class="step-content">
+      <div class="step-container import-body">
+      <!-- drop zone: an archive dropped on it, or picked with the button -->
+      <div
+        class="import-picker"
+        [class.has-file]="archiveFile()"
+        [class.dragging]="isDraggingArchive()"
+        (dragover)="onArchiveDragOver($event)"
+        (dragleave)="onArchiveDragLeave($event)"
+        (drop)="onArchiveDrop($event)"
+      >
+        <input
+          #archiveInput
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          (change)="onArchiveSelected($event)"
+        />
+        <span class="import-picker-icon" aria-hidden="true"></span>
+        @if (archiveFile(); as file) {
+        <span class="import-file">
+          {{ 'chatbotArchive.import.selected' | translate: { name: file.name, size: formatFileSize(file.size) } }}
+        </span>
+        }
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="archiveInput.click()"
+          [disabled]="isImporting()"
+        >
+          {{ 'chatbotArchive.import.chooseFile' | translate }}
+        </button>
+        @if (!archiveFile()) {
+        <span class="import-drop-hint">{{ 'chatbotArchive.import.dropHint' | translate }}</span>
+        }
+      </div>
+      @if (archiveTooLarge(); as tooLarge) {
+      <div class="inline-notice inline-notice-error" role="alert">
+        <span class="inline-notice-icon warning-mask-icon" aria-hidden="true"></span>
+        <p class="inline-notice-content">{{ 'chatbotArchive.errorCode.archive_too_large' | translate: tooLarge }}</p>
+      </div>
+      }
+      @if (importProblems().length > 0) {
+      <div class="inline-notice inline-notice-error" role="alert">
+        <span class="inline-notice-icon warning-mask-icon" aria-hidden="true"></span>
+        <div class="inline-notice-content">
+        <p>{{ 'chatbotArchive.import.rejected' | translate }}</p>
+        <ul>
+          @for (problem of importProblems(); track $index) {
+          <li>
+            <code>{{ problem.item }}</code>:
+            {{ 'chatbotArchive.problem.' + problem.reason | translate }}
+            @if (problem.detail) {
+            <span class="import-problem-detail">({{ problem.detail }})</span>
+            }
+          </li>
+          }
+        </ul>
+        </div>
+      </div>
+      }
+      @if (importErrorKey(); as key) {
+      <div class="inline-notice inline-notice-error" role="alert">
+        <span class="inline-notice-icon warning-mask-icon" aria-hidden="true"></span>
+        <p class="inline-notice-content">{{ key | translate }}</p>
+      </div>
+      }
+      </div>
+      </div>
+      <div class="step-actions">
+        <div class="actions-left">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="cancelImport()"
+            [disabled]="isImporting()"
+          >
+            <img src="/icons/chevron-left.svg" alt="" width="16" height="16" />
+            {{ 'chatbotArchive.import.back' | translate }}
+          </button>
+        </div>
+        <div class="actions-right">
+          <button
+            class="btn btn-primary"
+            (click)="importArchive()"
+            [disabled]="!canImport()"
+          >
+            @if (isImporting()) {
+            <div class="loading-spinner small"></div>
+            {{ 'chatbotArchive.import.importing' | translate }}
+            } @else {
+            {{ 'chatbotArchive.import.submit' | translate }}
+            <img src="/icons/upload.svg" alt="" width="16" height="16" />
+            }
+          </button>
+        </div>
+      </div>
+      }
+    </div>
+    } @else {
     <div class="wizard-progress">
       <div class="progress-steps">
         @for (step of visibleSteps(); track step.number) {
@@ -164,5 +354,6 @@
     </div>
   </div>
 </div>
+    }
 </div>
 </div>

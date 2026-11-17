@@ -26,6 +26,7 @@ from app.models.tables import (
 )
 from app.services.orphan_detection import (
     _classify_s3_object,
+    _live_export_job_ids,
     detect_all,
     find_orphan_job_files,
     find_orphan_knowledge_bases,
@@ -212,6 +213,7 @@ def test_classifier_accepts_sync_cache_under_live_connection() -> None:
             file_paths=set(),
             asset_paths=set(),
             datasource_ids={ds_id},
+            export_job_ids=set(),
         )
         is None
     )
@@ -225,7 +227,11 @@ def test_classifier_flags_sync_cache_under_dead_connection() -> None:
     )
     assert (
         _classify_s3_object(
-            path, file_paths=set(), avatar_paths=set(), datasource_ids=set()
+            path,
+            file_paths=set(),
+            asset_paths=set(),
+            datasource_ids=set(),
+            export_job_ids=set(),
         )
         == "s3.orphan_datasource_dir"
     )
@@ -251,7 +257,11 @@ def test_classifier_flags_orphan_avatar() -> None:
     path = f"{_user_base()}/chatbots/{uuid.uuid4()}/avatar/old.png"
     assert (
         _classify_s3_object(
-            path, file_paths=set(), avatar_paths=set(), datasource_ids=set()
+            path,
+            file_paths=set(),
+            asset_paths=set(),
+            datasource_ids=set(),
+            export_job_ids=set(),
         )
         == "s3.orphan_avatar"
     )
@@ -261,7 +271,11 @@ def test_classifier_recognises_known_avatar() -> None:
     path = f"{_user_base()}/chatbots/{uuid.uuid4()}/avatar/current.png"
     assert (
         _classify_s3_object(
-            path, file_paths=set(), avatar_paths={path}, datasource_ids=set()
+            path,
+            file_paths=set(),
+            asset_paths={path},
+            datasource_ids=set(),
+            export_job_ids=set(),
         )
         is None
     )
@@ -271,9 +285,9 @@ def test_classifier_recognises_known_header_logo() -> None:
     path = f"{_user_base()}/chatbots/{uuid.uuid4()}/header-logo/current.svg"
     assert (
         _classify_s3_object(
-            "u@e.com/ns/wat/something/else.bin",
+            path,
             file_paths=set(),
-            avatar_paths=set(),
+            asset_paths={path},
             datasource_ids=set(),
             export_job_ids=set(),
         )
@@ -316,6 +330,7 @@ def test_classifier_flags_short_path() -> None:
             file_paths=set(),
             asset_paths=set(),
             datasource_ids=set(),
+            export_job_ids=set(),
         )
         == "s3.unknown_path"
     )
@@ -350,3 +365,35 @@ def test_detect_all_continues_when_s3_listing_raises(
     reports = detect_all(db, storage=_BoomStorage())  # type: ignore[arg-type]
     categories = {r.category for r in reports if not r.is_empty()}
     assert "db.orphan_knowledge_bases" in categories
+
+
+def _export_job(db: Session, user: User, result_summary: str | None) -> Job:
+    job = Job(
+        job_type=JobType.EXPORT.value,
+        status=JobStatus.COMPLETED.value,
+        user_id=user.id,
+        input_params="{}",
+        result_summary=result_summary,
+    )
+    db.add(job)
+    db.commit()
+    return job
+
+
+def test_export_archive_with_a_live_job_is_known(db: Session, test_user: User) -> None:
+    live = _export_job(db, test_user, '{"size_bytes": 10}')
+    swept = _export_job(db, test_user, '{"archive_deleted_at": "2026-10-31T14:00:00Z"}')
+    live_ids = _live_export_job_ids(db)
+
+    def classify(job_id: uuid.UUID) -> str | None:
+        return _classify_s3_object(
+            f"{_user_base()}/exports/{job_id}.zip",
+            file_paths=set(),
+            asset_paths=set(),
+            datasource_ids=set(),
+            export_job_ids=live_ids,
+        )
+
+    assert classify(live.id) is None
+    assert classify(swept.id) == "s3.orphan_export_archive"
+    assert classify(uuid.uuid4()) == "s3.orphan_export_archive"

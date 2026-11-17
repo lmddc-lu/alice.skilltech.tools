@@ -36,7 +36,7 @@ from app.models.tables import (
     KnowledgeBase,
     UploadedFile,
 )
-from app.services.selection_service import SelectionService
+from app.services.chatbot_export_service import export_summary
 
 if TYPE_CHECKING:
     from app.core.storage import StorageManager
@@ -153,11 +153,23 @@ def find_orphan_job_files(session: Session) -> OrphanReport:
 # ---------------------------------------------------------------------------
 
 
-def _iter_known_s3_paths(session: Session) -> tuple[set[str], set[str], set[str]]:
+def _live_export_job_ids(session: Session) -> set[str]:
+    """Ids of export jobs whose archive the retention sweep has not deleted."""
+    jobs = session.exec(select(Job).where(Job.job_type == JobType.EXPORT.value))
+    return {
+        str(job.id) for job in jobs if export_summary(job).archive_deleted_at is None
+    }
+
+
+def _iter_known_s3_paths(
+    session: Session,
+) -> tuple[set[str], set[str], set[str], set[str]]:
     """Build the set of S3 paths the DB expects to exist.
 
-    Returns (file_paths, avatar_paths, datasource_ids). datasource_ids
-    is used to recognise which datasources/<id>/ prefixes are live.
+    Returns (file_paths, asset_paths, datasource_ids, export_job_ids).
+    asset_paths holds chatbot avatars and header logos; datasource_ids is
+    used to recognise which connections/<id>/ prefixes are live, and
+    export_job_ids which exports/<job_id>.zip archives are.
     """
     file_paths: set[str] = {
         sp for sp in session.exec(select(UploadedFile.storage_path)).all() if sp
@@ -170,7 +182,7 @@ def _iter_known_s3_paths(session: Session) -> tuple[set[str], set[str], set[str]
     datasource_ids: set[str] = {
         str(ds_id) for ds_id in session.exec(select(DataSource.id)).all()
     }
-    return file_paths, avatar_paths, datasource_ids
+    return file_paths, asset_paths, datasource_ids, _live_export_job_ids(session)
 
 
 def _classify_s3_object(
@@ -178,6 +190,7 @@ def _classify_s3_object(
     file_paths: set[str],
     asset_paths: set[str],
     datasource_ids: set[str],
+    export_job_ids: set[str],
 ) -> str | None:
     """Return the orphan category for object_name or None if known.
 
@@ -186,7 +199,11 @@ def _classify_s3_object(
       tracked in UploadedFile.storage_path
     - {namespace}/users/{user_id}/connections/{ds_id}/...: Moodle /
       NextCloud sync caches, not in UploadedFile
-    - {email}/{namespace}/chatbots/{chatbot_id}/avatar/{filename}: avatars
+    - {namespace}/users/{user_id}/chatbots/{chatbot_id}/avatar/... and
+      .../header-logo/...: chatbot assets, tracked in Chatbot columns
+    - {namespace}/users/{user_id}/exports/{job_id}.zip: chatbot archives,
+      known while their export job exists and the retention sweep has not
+      deleted them
 
     For sync-cache objects under a live connection we only verify the
     datasource itself still exists (Moodle file ids are external numeric
@@ -217,6 +234,11 @@ def _classify_s3_object(
         if object_name in asset_paths:
             return None
         return "s3.orphan_avatar"
+    if section == "exports":
+        job_id = parts[4].removesuffix(".zip")
+        if len(parts) == 5 and parts[4].endswith(".zip") and job_id in export_job_ids:
+            return None
+        return "s3.orphan_export_archive"
     return "s3.unknown_path"
 
 
@@ -225,9 +247,11 @@ def find_s3_orphans(
 ) -> dict[str, OrphanReport]:
     """Walk the bucket once and classify each object against DB references.
 
-    Returns four reports keyed by category name.
+    Returns five reports keyed by category name.
     """
-    file_paths, avatar_paths, datasource_ids = _iter_known_s3_paths(session)
+    file_paths, asset_paths, datasource_ids, export_job_ids = _iter_known_s3_paths(
+        session
+    )
 
     reports: dict[str, OrphanReport] = {
         "s3.orphan_datasource_dir": OrphanReport(
@@ -246,7 +270,15 @@ def find_s3_orphans(
         "s3.orphan_avatar": OrphanReport(
             category="s3.orphan_avatar",
             description=(
-                "Avatar objects not referenced by any Chatbot.avatar_storage_path"
+                "Chatbot asset objects not referenced by any Chatbot "
+                "avatar/header-logo column"
+            ),
+        ),
+        "s3.orphan_export_archive": OrphanReport(
+            category="s3.orphan_export_archive",
+            description=(
+                "Objects under exports/ with no export job, or whose job "
+                "records the archive as deleted"
             ),
         ),
         "s3.unknown_path": OrphanReport(
@@ -261,7 +293,7 @@ def find_s3_orphans(
     # empty prefix = whole bucket
     for object_name in storage.list_files(prefix="", recursive=True):
         category = _classify_s3_object(
-            object_name, file_paths, avatar_paths, datasource_ids
+            object_name, file_paths, asset_paths, datasource_ids, export_job_ids
         )
         if category is None:
             continue

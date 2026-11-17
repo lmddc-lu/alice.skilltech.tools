@@ -14,9 +14,11 @@ import logging
 import re
 import tempfile
 from pathlib import Path
+from typing import Literal, TypedDict
 from urllib.parse import unquote
 
 from bs4 import BeautifulSoup
+from minio.datatypes import Object
 from minio.error import S3Error
 
 from core.moodle_export_client import (
@@ -25,7 +27,14 @@ from core.moodle_export_client import (
     MoodleConnectionError,
     MoodleExportClient,
 )
-from core.source_adapter import SourceAdapter
+from core.source_adapter import (
+    CourseResult,
+    CourseSyncOutcome,
+    PrunedFile,
+    SourceAdapter,
+    attach_course_results,
+    course_error_text,
+)
 from core.source_types import SourceType
 from core.storage_paths import get_connection_path
 from core.url_validation import UrlValidationError
@@ -432,10 +441,14 @@ class MoodleSourceAdapter(SourceAdapter):
             json.dumps(structure_data, sort_keys=True).encode()
         ).hexdigest()
 
-    def sync_content(self, message: dict, selected_files: list, force: bool) -> int:
+    def sync_content(
+        self, message: dict, selected_files: list, force: bool
+    ) -> tuple[int, list[CourseResult]]:
         """Download selected Moodle files to S3.
 
-        selected_files contains `course:<id>` keys.
+        selected_files contains `course:<id>` keys. Every course is tried;
+        when any failed, the first failure is re-raised after the last
+        course with the course results attached.
         """
         moodle_domain = message.get("moodle_domain")
         moodle_token = message.get("moodle_token")
@@ -458,38 +471,66 @@ class MoodleSourceAdapter(SourceAdapter):
             moodle_domain, moodle_token, allow_private_networks=allow_private
         )
 
-        course_selections = [s for s in selected_files if s.startswith("course:")]
+        course_ids = selected_course_ids(selected_files)
         ignored = [s for s in selected_files if not s.startswith("course:")]
         if ignored:
             logger.warning(
                 f"Ignoring {len(ignored)} non-course selection(s); "
                 f"individual-file selection is not supported: {ignored}"
             )
-        logger.info(f"Processing {len(course_selections)} courses")
+        logger.info(f"Processing {len(course_ids)} courses")
 
         files_downloaded = 0
+        results: list[CourseResult] = []
+        first_error: Exception | None = None
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_dir_path = Path(temp_dir)
 
-            for course_selection in course_selections:
-                course_id = course_selection.split(":")[1]
+            for course_id in course_ids:
                 # index pruning is wired through ensure_content (which has the
                 # vector-store client); sync_content only refreshes storage
-                downloaded, _ = self._download_entire_course(
-                    client,
-                    course_id,
-                    temp_dir_path,
-                    datasource_id,
-                    owner_email,
-                    moodle_domain,
-                )
+                try:
+                    download = self._download_entire_course(
+                        client,
+                        course_id,
+                        temp_dir_path,
+                        datasource_id,
+                        owner_id,
+                        moodle_domain,
+                    )
+                except Exception as e:
+                    logger.error(f"Content sync of course {course_id} failed: {e}")
+                    results.append(
+                        _course_result(
+                            datasource_id, course_id, CourseSyncOutcome.FAILED, e
+                        )
+                    )
+                    first_error = first_error or e
+                    continue
+                if download is None:
+                    results.append(
+                        _course_result(
+                            datasource_id, course_id, CourseSyncOutcome.ABSENT, None
+                        )
+                    )
+                    continue
+                downloaded, _ = download
                 files_downloaded += downloaded
+                results.append(
+                    _course_result(
+                        datasource_id, course_id, CourseSyncOutcome.DOWNLOADED, None
+                    )
+                )
                 logger.info(f"Downloaded {downloaded} files from course {course_id}")
+
+        if first_error is not None:
+            attach_course_results(first_error, results)
+            raise first_error
 
         logger.info(
             f"Content sync completed. Total files downloaded: {files_downloaded}"
         )
-        return files_downloaded
+        return files_downloaded, results
 
     def sanitize_html(self, html: str, files: list[dict] | None = None) -> str:
         """Clean Moodle HTML for RAG ingestion.
@@ -749,20 +790,22 @@ class MoodleSourceAdapter(SourceAdapter):
         datasource_id: str,
         owner_id: str,
         moodle_domain: str,
-    ) -> tuple[int, list[dict]]:
+    ) -> tuple[int, list[PrunedFile]] | None:
         """Download all files from a course and upload the manifest.
 
         Returns (files_downloaded, pruned), where pruned is a list of
         {"file_id", "basename"} records for stale objects removed from
         storage, so the caller can delete the matching documents from the
         vector index by stable file_id where known, basename otherwise.
+        Returns None when the course is not in Moodle's export.
         """
         try:
             response = client.export_course(int(course_id))
             course = response.get("course")
             if not course:
                 logger.error(f"Course {course_id} not found")
-                return 0, []
+                return None
+            course = unescape_course_names(course)
 
             logger.info(f"Downloading course: {course['fullname']} (ID: {course_id})")
             course_name = course.get("fullname", "Unknown Course")
@@ -854,19 +897,16 @@ class MoodleSourceAdapter(SourceAdapter):
                     f"course {course_id}"
                 )
 
-            if manifest:
-                manifest_path = temp_dir / "text_content_manifest.json"
-                with open(manifest_path, "w", encoding="utf-8") as f:
-                    json.dump(manifest, f)
-                manifest_storage = (
-                    f"{base_path}/moodle/{domain_clean}/course_{course_id}/"
-                    "text_content_manifest.json"
-                )
-                self._upload_file_to_storage(manifest_path, manifest_storage)
-                logger.info(
-                    f"Uploaded manifest with {len(manifest)} entries for "
-                    f"course {course_id}"
-                )
+            # written even when empty ({}), so a present manifest always
+            # means the course synced
+            manifest_path = temp_dir / MANIFEST_NAME
+            with open(manifest_path, "w", encoding="utf-8") as f:
+                json.dump(manifest, f)
+            manifest_storage = f"{course_path}/{MANIFEST_NAME}"
+            self._upload_file_to_storage(manifest_path, manifest_storage)
+            logger.info(
+                f"Uploaded manifest with {len(manifest)} entries for course {course_id}"
+            )
 
             # Reconcile storage against the live course export: objects that
             # are no longer part of the course (a file removed or replaced
@@ -998,13 +1038,15 @@ class MoodleSourceAdapter(SourceAdapter):
         owner_id: str,
         selected_files: list[str],
         force: bool,
-    ) -> tuple[int, list[dict]]:
+    ) -> tuple[int, list[PrunedFile], list[CourseResult]]:
         """Download anything in selected_files that's not already in storage.
 
-        Returns (files_downloaded, pruned). pruned is a list of
-        {"file_id", "basename"} records for stale objects removed from
+        Returns (files_downloaded, pruned, course_results). pruned is a list
+        of {"file_id", "basename"} records for stale objects removed from
         storage during the course refresh; the caller deletes the matching
-        documents from the vector index.
+        documents from the vector index. Every course is tried; when any
+        failed, the first failure is re-raised after the last course with
+        the course results attached.
         """
         moodle_domain = datasource.get("moodle_domain")
         moodle_token = datasource.get("moodle_token")
@@ -1022,39 +1064,66 @@ class MoodleSourceAdapter(SourceAdapter):
         )
 
         for selection in selected_files:
-            if selection.startswith("course:"):
-                course_missing = self._course_needs_reconcile(
-                    client, datasource_id, owner_email, selection, moodle_domain, force
-                )
-                missing_files.extend(course_missing)
-            else:
+            if not selection.startswith("course:"):
                 logger.warning(
                     f"Ignoring unsupported non-course selection: {selection}"
                 )
 
-        if not missing_files:
-            logger.info("All selected content is already available")
-            return 0, []
-
-        logger.info(f"Found {len(missing_files)} missing files to download")
+        files_downloaded = 0
+        pruned_records: list[PrunedFile] = []
+        results: list[CourseResult] = []
+        first_error: Exception | None = None
 
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_dir_path = Path(temp_dir)
 
-            for course_selection in missing_files:
-                course_id = course_selection.split(":")[1]
-                downloaded, pruned = self._download_entire_course(
-                    client,
-                    course_id,
-                    temp_dir_path,
-                    datasource_id,
-                    owner_email,
-                    moodle_domain,
-                )
-                files_downloaded += downloaded
-                pruned_records.extend(pruned)
+            for course_id in selected_course_ids(selected_files):
+                try:
+                    check = self._course_needs_reconcile(
+                        client, datasource_id, owner_id, course_id, moodle_domain, force
+                    )
+                    download = (
+                        self._download_entire_course(
+                            client,
+                            course_id,
+                            temp_dir_path,
+                            datasource_id,
+                            owner_id,
+                            moodle_domain,
+                        )
+                        if check == "reconcile"
+                        else None
+                    )
+                except Exception as e:
+                    logger.error(f"Content refresh of course {course_id} failed: {e}")
+                    results.append(
+                        _course_result(
+                            datasource_id, course_id, CourseSyncOutcome.FAILED, e
+                        )
+                    )
+                    first_error = first_error or e
+                    continue
 
-        return files_downloaded, pruned_records
+                if check == "absent":
+                    outcome = CourseSyncOutcome.ABSENT
+                elif check == "current":
+                    outcome = CourseSyncOutcome.UNCHANGED
+                elif download is None:
+                    outcome = CourseSyncOutcome.ABSENT
+                else:
+                    downloaded, pruned = download
+                    files_downloaded += downloaded
+                    pruned_records.extend(pruned)
+                    outcome = CourseSyncOutcome.DOWNLOADED
+                results.append(_course_result(datasource_id, course_id, outcome, None))
+
+        if first_error is not None:
+            attach_course_results(first_error, results)
+            raise first_error
+
+        if files_downloaded == 0 and not pruned_records:
+            logger.info("All selected content is already available")
+        return files_downloaded, pruned_records, results
 
     def _course_needs_reconcile(
         self,
@@ -1064,11 +1133,15 @@ class MoodleSourceAdapter(SourceAdapter):
         course_id: str,
         moodle_domain: str,
         force: bool,
-    ) -> list[str]:
-        """Return [course_selection] when storage diverges from the export.
+    ) -> CourseCheck:
+        """Return "reconcile" when storage diverges from the export, "current"
+        when it matches, and "absent" when the course is not in the export.
 
         Triggers a re-download (which rebuilds the manifest and prunes stale
         objects) when:
+
+        - the course manifest is missing (a course never synced, or an empty
+          course synced before empty manifests were written), or
 
         - objects are missing from storage or storage still holds objects no
           longer in the course (added/deleted/replaced upstream), or
@@ -1086,20 +1159,24 @@ class MoodleSourceAdapter(SourceAdapter):
         name forever. Everything here works off the export response and the
         manifest: no file is downloaded to decide.
         """
+        # a forced sync re-downloads, and the download reports an absent course
         if force:
-            return [course_selection]
+            return "reconcile"
 
-        course_id = course_selection.split(":")[1]
         try:
             response = client.export_course(int(course_id))
             course = response.get("course")
             if not course:
-                return []
+                return "absent"
+            course = unescape_course_names(course)
 
             domain_clean = _clean_moodle_domain(moodle_domain)
             base_path = get_connection_path(owner_id, datasource_id)
             course_path = f"{base_path}/moodle/{domain_clean}/course_{course_id}"
             manifest = self._load_text_content_manifest(course_path)
+            if not manifest and not self._manifest_exists(course_path):
+                logger.info(f"Course {course_id} has no manifest, needs reconcile")
+                return "reconcile"
 
             # expected basename → content hash. Files use the export's
             # contenthash (None when an older export plugin omits it, which
@@ -1195,7 +1272,7 @@ class MoodleSourceAdapter(SourceAdapter):
             # rebuilds the course from the same export and raises on its own
             # if it cannot
             logger.warning(f"Error checking course {course_id}, will re-download: {e}")
-            return [course_selection]
+            return "reconcile"
 
     def collect_files(self, datasource: dict, owner_id: str) -> list[dict]:
         """Enumerate files for ingestion under this Moodle datasource.
@@ -1239,16 +1316,74 @@ class MoodleSourceAdapter(SourceAdapter):
         course_path = f"{base_path}/moodle/{domain_clean}/course_{course_id}"
         manifest = self._load_text_content_manifest(course_path)
 
-        # The manifest is rebuilt from the course's *current* files on every
-        # sync, so when present it is the authoritative set. Objects left in
-        # storage but absent from it are stale leftovers from a prior sync
-        # (a file replaced or removed upstream); re-ingesting them would
-        # surface citations with no file_id/source_url. Only fall back to
-        # ingesting everything unenriched when no manifest is available
-        # (first sync, or a course with no text content).
-        enforce_manifest = bool(manifest)
-
         objects: list[dict] = []
+        for obj, meta in self._list_course_objects(course_path, course_id, manifest):
+            obj_name = str(obj.object_name)
+            obj_basename = Path(obj_name).name
+            entry: dict = {
+                "path": Path(obj_name),
+                "filename": obj_basename,
+                "mime_type": None,
+                "content_etag": object_etag(obj),
+            }
+            if meta is not None:
+                entry["filename"] = meta.get("filename", obj_basename)
+                entry["source_url"] = meta.get("source_url")
+                entry["file_id"] = meta.get("file_id")
+                if "/text_content/" in obj_name:
+                    entry["mime_type"] = "text/html"
+            objects.append(entry)
+        return objects
+
+    def list_course_objects_for_export(
+        self, course: ExportCourseRef
+    ) -> list[ExportObject]:
+        """The cached objects of one course, for a chatbot export.
+
+        Raises MissingCourseCacheError when the course has no manifest (it
+        never synced, or its cache was deleted outside a sync). Lists with
+        the same rules as ingestion, with sizes from the listing.
+        """
+        base_path = get_connection_path(course["owner_id"], course["datasource_id"])
+        domain_clean = _clean_moodle_domain(course["moodle_domain"])
+        course_id = course["course_id"]
+        course_path = f"{base_path}/moodle/{domain_clean}/course_{course_id}"
+        if not self._manifest_exists(course_path):
+            raise MissingCourseCacheError(
+                f"Course {course_id} has no {MANIFEST_NAME} under {course_path}"
+            )
+        manifest = self._load_text_content_manifest(course_path)
+
+        return [
+            {
+                "key": str(obj.object_name),
+                "filename": (
+                    meta.get("filename", Path(str(obj.object_name)).name)
+                    if meta is not None
+                    else Path(str(obj.object_name)).name
+                ),
+                "size": int(obj.size or 0),
+                "is_text": "/text_content/" in str(obj.object_name),
+            }
+            for obj, meta in self._list_course_objects(course_path, course_id, manifest)
+        ]
+
+    def _list_course_objects(
+        self, course_path: str, course_id: str, manifest: dict
+    ) -> list[tuple[Object, dict | None]]:
+        """The course's objects with their manifest entry (None when the
+        manifest does not know them), manifest object excluded.
+
+        The manifest is rebuilt from the course's *current* files on every
+        sync, so when present it is the authoritative set. Objects left in
+        storage but absent from it are stale leftovers from a prior sync
+        (a file replaced or removed upstream); re-ingesting them would
+        surface citations with no file_id/source_url. Only fall back to
+        listing everything unenriched when the manifest is empty (first
+        sync under older workers, or a course with no content).
+        """
+        enforce_manifest = bool(manifest)
+        objects: list[tuple[Object, dict | None]] = []
         skipped_stale = 0
         try:
             for obj in self.storage.list_objects(
@@ -1257,35 +1392,14 @@ class MoodleSourceAdapter(SourceAdapter):
                 obj_basename = Path(str(obj.object_name)).name
                 if obj_basename == MANIFEST_NAME:
                     continue
-
-                in_manifest = obj_basename in manifest
-                if enforce_manifest and not in_manifest:
+                meta = manifest.get(obj_basename)
+                if enforce_manifest and meta is None:
                     skipped_stale += 1
                     logger.info(
                         f"Skipping stale object absent from manifest: {obj_basename}"
                     )
                     continue
-
-                entry: dict = {
-                    "path": Path(obj_name),
-                    "filename": obj_basename,
-                    "mime_type": None,
-                    "content_etag": object_etag(obj),
-                }
-
-                if in_manifest:
-                    meta = manifest[obj_basename]
-                    entry["filename"] = meta.get("filename", obj_basename)
-                    entry["source_url"] = meta.get("source_url")
-                    entry["file_id"] = meta.get("file_id")
-                    if "/text_content/" in obj_name:
-                        entry["mime_type"] = "text/html"
-
-                objects.append(entry)
-            logger.info(
-                f"Found {len(objects)} files for course {course_id} "
-                f"({skipped_stale} stale object(s) skipped)"
-            )
+                objects.append((obj, meta))
         except Exception as e:
             # a partial listing must fail the job: the sync deletes indexed
             # chunks for anything absent from this list, so degrading here
@@ -1294,7 +1408,29 @@ class MoodleSourceAdapter(SourceAdapter):
                 f"Failed to list storage objects for course {course_id} "
                 f"under {course_path}: {e}"
             ) from e
+        logger.info(
+            f"Found {len(objects)} files for course {course_id} "
+            f"({skipped_stale} stale object(s) skipped)"
+        )
         return objects
+
+    def _manifest_exists(self, course_path: str) -> bool:
+        """True when the course manifest object exists.
+
+        Only NoSuchKey means absent; any other S3 error raises
+        StorageListingError, since a wrong answer would hide a never-synced
+        course.
+        """
+        manifest_path = f"{course_path}/{MANIFEST_NAME}"
+        try:
+            self.storage.client.stat_object(self.config.bucket_name, manifest_path)
+        except S3Error as e:
+            if e.code == "NoSuchKey":
+                return False
+            raise StorageListingError(
+                f"Failed to stat manifest {manifest_path}: {e}"
+            ) from e
+        return True
 
     def _load_text_content_manifest(self, course_path: str) -> dict:
         """Load the per-course manifest mapping S3 basenames to metadata.

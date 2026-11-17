@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 JOB_TYPE_METADATA_SYNC = "metadata_sync"
 JOB_TYPE_CONTENT_SYNC = "content_sync"
 JOB_TYPE_INGESTION = "ingestion"
+JOB_TYPE_EXPORT = "export"
 
 JOB_STATUS_COMPLETED = "completed"
 JOB_STATUS_FAILED = "failed"

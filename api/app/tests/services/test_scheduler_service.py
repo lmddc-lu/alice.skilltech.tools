@@ -1,9 +1,18 @@
+import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
+from sqlmodel import Session
 
-from app.models.enums import ReindexFrequency
+from app.models.enums import JobStatus, JobType, ReindexFrequency
+from app.models.tables import Job, User
+from app.services.chatbot_export_service import (
+    export_summary,
+    sweep_expired_export_archives,
+)
 from app.services.scheduler_service import (
     SchedulerService,
     _chatbot_reindex_job_id,
@@ -372,3 +381,79 @@ class TestReconcileChatbotSchedules:
         service._reconcile_chatbot_schedules()
 
         assert service.scheduler.get_job("check_stalled_jobs") is not None
+
+
+NOW = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
+
+
+def _export_job(db: Session, user: User, status: JobStatus, ended: datetime) -> Job:
+    """An export job that ended at ``ended``; stalled and cancelled jobs
+    have no completed_at, so their age comes from their last progress."""
+    job_id = uuid.uuid4()
+    terminal = status in (JobStatus.COMPLETED, JobStatus.FAILED)
+    job = Job(
+        id=job_id,
+        job_type=JobType.EXPORT.value,
+        status=status.value,
+        user_id=user.id,
+        created_at=ended - timedelta(hours=1),
+        progress_updated_at=ended,
+        completed_at=ended if terminal else None,
+        input_params=json.dumps(
+            {
+                "chatbot_id": str(uuid.uuid4()),
+                "archive_key": f"alice/users/{user.id}/exports/{job_id}.zip",
+                "archive_name": "Bot-2026-11-01.zip",
+            }
+        ),
+    )
+    db.add(job)
+    db.commit()
+    return job
+
+
+class TestExportRetentionSweep:
+    def test_deletes_every_terminal_status_past_retention_once(
+        self, db: Session, test_user: User
+    ) -> None:
+        old = NOW - timedelta(hours=25)
+        expired = [
+            _export_job(db, test_user, status, old)
+            for status in (
+                JobStatus.COMPLETED,
+                JobStatus.FAILED,
+                JobStatus.STALLED,
+                JobStatus.CANCELLED,
+            )
+        ]
+        recent = _export_job(db, test_user, JobStatus.COMPLETED, NOW)
+        running = _export_job(db, test_user, JobStatus.RUNNING, old)
+        storage = MagicMock()
+        storage.delete_file.return_value = True
+
+        first = sweep_expired_export_archives(db, storage, NOW)
+        second = sweep_expired_export_archives(db, storage, NOW)
+
+        assert (first, second) == (4, 0)
+        deleted = {call.args[0] for call in storage.delete_file.call_args_list}
+        assert deleted == {
+            f"alice/users/{test_user.id}/exports/{j.id}.zip" for j in expired
+        }
+        for job in expired:
+            db.refresh(job)
+            assert export_summary(job).archive_deleted_at is not None
+        for job in (recent, running):
+            db.refresh(job)
+            assert export_summary(job).archive_deleted_at is None
+
+    def test_unconfirmed_delete_is_retried(self, db: Session, test_user: User) -> None:
+        job = _export_job(db, test_user, JobStatus.COMPLETED, NOW - timedelta(days=2))
+        storage = MagicMock()
+        storage.delete_file.return_value = False
+
+        assert sweep_expired_export_archives(db, storage, NOW) == 0
+        db.refresh(job)
+        assert export_summary(job).archive_deleted_at is None
+
+        storage.delete_file.return_value = True
+        assert sweep_expired_export_archives(db, storage, NOW) == 1

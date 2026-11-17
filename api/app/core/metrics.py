@@ -126,6 +126,60 @@ SCHEDULER_STALLED_JOBS_SWEPT = Counter(
     "Jobs marked stalled by the periodic sweep (sum across all sweeps).",
 )
 
+SUPERVISED_ROOM_SUMMARIES = Counter(
+    "supervised_room_summaries_total",
+    "Room summary attempts by the sweep: done (stored), failed (given up, "
+    "transcript deleted) or retried.",
+    ["outcome"],
+)
+
+# --- Chatbot archive metrics -----------------------------------------------
+
+EXPORT_OUTCOME_COMPLETED = "completed"
+EXPORT_OUTCOME_FAILED = "failed"
+EXPORT_OUTCOME_BLOCKED_NEVER_SYNCED = "blocked_never_synced"
+EXPORT_OUTCOME_BLOCKED_RUNNING = "blocked_running"
+
+IMPORT_OUTCOME_CREATED = "created"
+IMPORT_OUTCOME_REJECTED_INVALID = "rejected_invalid"
+IMPORT_OUTCOME_REJECTED_TOO_LARGE = "rejected_too_large"
+IMPORT_OUTCOME_FAILED = "failed"
+
+ARCHIVE_DIRECTION_EXPORT = "export"
+ARCHIVE_DIRECTION_IMPORT = "import"
+
+_MIB = 1024 * 1024
+
+CHATBOT_ARCHIVE_EXPORTS = Counter(
+    "chatbot_archive_exports_total",
+    "Chatbot export requests and jobs: completed, failed, or refused at the "
+    "click (blocked_never_synced, blocked_running).",
+    ["outcome"],
+)
+
+CHATBOT_ARCHIVE_IMPORTS = Counter(
+    "chatbot_archive_imports_total",
+    "Chatbot archive imports: created, rejected (invalid or too large) or failed.",
+    ["outcome"],
+)
+
+CHATBOT_ARCHIVE_BYTES = Histogram(
+    "chatbot_archive_bytes",
+    "Size of exported and imported chatbot archives, by direction.",
+    ["direction"],
+    buckets=(
+        1 * _MIB,
+        10 * _MIB,
+        50 * _MIB,
+        100 * _MIB,
+        250 * _MIB,
+        500 * _MIB,
+        1024 * _MIB,
+        2048 * _MIB,
+        4096 * _MIB,
+    ),
+)
+
 MONITORING_RABBITMQ_POLL = Counter(
     "monitoring_rabbitmq_poll_total",
     "Outbound polls of the RabbitMQ management API, by endpoint and outcome.",

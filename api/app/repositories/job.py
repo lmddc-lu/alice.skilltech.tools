@@ -131,11 +131,14 @@ class JobRepository(BaseRepository[Job]):
         error_message: str,
         error_details: str | None = None,
         error_kind: str | None = None,
+        result_summary: dict[str, Any] | None = None,
     ) -> Job | None:
         """Mark a job as failed. Skips if already cancelled.
 
         error_kind is the worker-declared failure bucket; unknown or
         missing values fall back to classifying the error message.
+        result_summary, when given, replaces the stored summary; when
+        omitted the stored summary is kept.
         """
         job = self.get(job_id)
         if not job:
@@ -151,6 +154,8 @@ class JobRepository(BaseRepository[Job]):
         job.completed_at = now
         job.error_message = error_message
         job.error_details = error_details
+        if result_summary is not None:
+            job.result_summary = json.dumps(result_summary)
         self.session.commit()
 
         self._log_event(

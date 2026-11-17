@@ -10,8 +10,14 @@ from uuid import UUID
 from fastapi import HTTPException, UploadFile
 from sqlmodel import Session, select
 
-from app.core.storage import StorageManager, get_file_storage_path
-from app.models.enums import FileStatus, SourceType
+from app.core.config import settings
+from app.core.storage import StorageManager, get_library_file_path
+from app.models.enums import (
+    FileStatus,
+    LibraryFileProblem,
+    LibraryUploadErrorCode,
+    SourceType,
+)
 from app.models.schemas import FileUploadRequest, UploadedFileResponse
 from app.models.tables import DataSource, UploadedFile, User
 from app.repositories.datasource import DataSourceRepository
@@ -19,6 +25,94 @@ from app.repositories.uploaded_file import UploadedFileRepository
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+# matched by extension because the indexing pipeline dispatches on it
+# and browsers report unreliable mime types (H5P is just a zip, .md
+# often comes as ""). Mirrors the docling-serve from_formats in the
+# rag-pipeline DoclingServeConverter, the local CSV conversion, and
+# the sync worker processors (H5P, SCORM and cmi5 zip). Mirrored by
+# SUPPORTED_EXTENSIONS in sync/worker/src/core/file_formats.py, which fails
+# Moodle files outside it; pinned by test_jobfilestate_contract.py.
+LIBRARY_SUPPORTED_EXTENSIONS = frozenset(
+    {
+        ".pdf",
+        # docling docx
+        ".docx",
+        ".dotx",
+        ".docm",
+        ".dotm",
+        # docling pptx
+        ".pptx",
+        ".potx",
+        ".ppsx",
+        ".pptm",
+        ".potm",
+        ".ppsm",
+        # docling xlsx
+        ".xlsx",
+        ".xlsm",
+        ".xltx",
+        ".xltm",
+        # docling html
+        ".html",
+        ".htm",
+        ".xhtml",
+        # docling md
+        ".md",
+        ".markdown",
+        ".txt",
+        ".text",
+        ".qmd",
+        ".rmd",
+        # docling asciidoc
+        ".adoc",
+        ".asciidoc",
+        ".asc",
+        # docling image
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".tif",
+        ".tiff",
+        ".bmp",
+        ".webp",
+        ".gif",
+        ".csv",
+        ".tex",
+        ".h5p",
+        ".zip",
+    }
+)
+
+# largest library file, uploaded or typed as free text
+LIBRARY_MAX_FILE_BYTES = 100 * 1024 * 1024
+
+_SIZE_UNITS = ("B", "KB", "MB", "GB")
+
+
+def format_bytes(size: int) -> str:
+    """Size in binary units with at most one decimal: 10 B, 2.5 MB, 1 GB.
+
+    A value that rounds to 1024 moves to the next unit, so 1 GB minus a
+    few bytes reads 1 GB, not 1024 MB.
+    """
+    value = float(size)
+    for unit in _SIZE_UNITS[:-1]:
+        if round(value, 1) < 1024:
+            return f"{round(value, 1):g} {unit}"
+        value /= 1024
+    return f"{round(value, 1):g} {_SIZE_UNITS[-1]}"
+
+
+class LibraryUploadError(Exception):
+    """An upload was refused for a reason the UI translates from ``code``;
+    ``message`` is the English explanation for API clients and logs."""
+
+    def __init__(self, code: LibraryUploadErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
 
 
 class FileUploadManager:
@@ -98,22 +192,13 @@ class FileUploadManager:
         if not upload_file.filename:
             return False, "Filename is required"
 
-        if upload_file.size and upload_file.size > 100 * 1024 * 1024:
+        # an upload of unknown size is checked by type only
+        problem = self.check_library_file(upload_file.filename, upload_file.size or 0)
+        if problem == LibraryFileProblem.FILE_TOO_LARGE:
             return False, "File size exceeds 100MB limit"
-
-        ext = (
-            "." + upload_file.filename.rsplit(".", 1)[-1].lower()
-            if "." in upload_file.filename
-            else ""
-        )
-        if ext in self.supported_extensions:
-            return True, ""
-
-        mime_type = (
-            upload_file.content_type or mimetypes.guess_type(upload_file.filename)[0]
-        )
-        if mime_type not in self.supported_mime_types:
-            return False, f"Unsupported file type: {mime_type}"
+        if problem == LibraryFileProblem.UNSUPPORTED_TYPE:
+            ext = self.file_extension(upload_file.filename)
+            return False, f"Unsupported file type: {ext or 'no extension'}"
 
         return True, ""
 
@@ -428,7 +513,7 @@ class FileUploadManager:
 
         file_bytes = content.encode("utf-8")
         file_size = len(file_bytes)
-        if file_size > 100 * 1024 * 1024:
+        if file_size > LIBRARY_MAX_FILE_BYTES:
             raise HTTPException(status_code=400, detail="Text exceeds 100MB limit")
 
         file_hash = self.calculate_file_hash(file_bytes)
