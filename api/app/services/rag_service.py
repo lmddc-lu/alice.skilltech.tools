@@ -441,15 +441,14 @@ async def chat_with_knowledgebase_stream(
 
 async def chat_with_kb_stream(
     messages: list[HayhooksMessage],
-    knowledgebase_id: str,
-    chatbot: Chatbot,
-    session: Session,
-    source_doc_token: str | None = None,
-    cite_sources: bool = True,
+    target: KbStreamTarget,
+    persona: str | None,
+    source_doc_token: str | None,
+    cite_sources: bool,
 ) -> AsyncIterator[bytes]:
-    """Yield streaming chunks for a local KB chat via Hayhooks."""
-    statement = select(KnowledgeBase).where(KnowledgeBase.id == knowledgebase_id)
-    knowledgebase = session.exec(statement).first()
+    """Stream an answer from a ready knowledge base with an explicit system
+    prompt. Callers that need to extend the persona (supervised rooms add the
+    teacher's instructions) build it themselves and pass it here.
 
     if not knowledgebase:
         raise HTTPException(status_code=404, detail="Knowledge base not found")

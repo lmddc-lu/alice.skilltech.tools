@@ -1,8 +1,8 @@
- <div class="page-container">
-  <nav class="breadcrumb-nav">
-    <button class="breadcrumb-link" (click)="goToDashboard()">
-      
-      {{ 'overview.overview-title' | translate }}
+<!-- same top bar as the chatbot edit page: back, parent, title -->
+<header class="page-topbar">
+  <div class="page-topbar-inner">
+    <button type="button" class="btn btn-back" [attr.aria-label]="'editChatbot.goBack' | translate" (click)="goToDashboard()">
+      <img src="/icons/arrow-left.svg" alt="" width="20" height="20" />
     </button>
     <div class="page-topbar-title">
       <button type="button" class="page-topbar-parent" (click)="goToDashboard()">{{ 'overview.overview-title2' | translate }}</button>

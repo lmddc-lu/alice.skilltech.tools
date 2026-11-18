@@ -638,7 +638,7 @@
         },
         "processing": {
             "title": "Veraarbechtung am Gaang",
-            "description": "Dëse Chatbot gëtt am Moment ageriicht. Probéiert w.e.g. an e puer Momenter nach eng Kéier."
+            "description": "Dëse Chatbot gëtt am Moment virbereet, dat ka eng Zäit daueren. Kommt w.e.g. méi spéit erëm."
         },
         "disabled": {
             "title": "Chatbot net disponibel",
@@ -647,6 +647,7 @@
         "password": {
             "title": "Passwuert erfuerderlech",
             "description": "Dëse Chatbot ass mat engem Passwuert geschützt. Gitt w.e.g. d'Passwuert an fir weiderzefueren.",
+            "label": "Passwuert",
             "placeholder": "Passwuert aginn",
             "incorrect": "Falscht Passwuert. Probéiert w.e.g. nach eng Kéier.",
             "changed": "D'Passwuert gouf geännert. Gitt w.e.g. dat neit Passwuert an."
@@ -693,5 +694,781 @@
         "confirmHeader": "Text fir ze späicheren",
         "replaces": "ersetzt",
         "untitled": "Ouni Titel"
+    },
+    "library": {
+        "title": "Meng Bibliothéik",
+        "myFiles": "Meng Fichieren",
+        "moodleConnections": "Moodle-Verbindungen",
+        "uploading": "Gëtt eropgelueden...",
+        "selectedForChatbot": "fir dëse Chatbot ausgewielt",
+        "selectedSources": {
+            "one": "{{count}} Quell fir dëse Chatbot ausgewielt",
+            "other": "{{count}} Quelle fir dëse Chatbot ausgewielt"
+        },
+        "moodle": "Moodle",
+        "emptyFiles": "Nach keng Fichieren an Ärer Bibliothéik. Luet Dokumenter erop fir unzefänken.",
+        "emptyConnections": "Nach keng Moodle-Verbindungen. Setzt eng derbäi fir Coursen ze synchroniséieren.",
+        "notLinked": "vu kengem Chatbot benotzt",
+        "courses": "Cours(en)",
+        "addConnection": "Verbindung derbäisetzen",
+        "addUrls": "Websäiten derbäisetzen",
+        "addSource": "Quell derbäisetzen",
+        "addSourceFiles": "Fichieren",
+        "addSourceText": "Text",
+        "addSourceMoodle": "Moodle-Verbindung",
+        "addSourceUrls": "Websäiten",
+        "createConnection": "Verbindung erstellen",
+        "editConnection": "Verbindung änneren",
+        "connectionTokenKeepPlaceholder": "Eidel loossen, fir den aktuellen Token ze halen",
+        "connectionName": "Numm vun der Verbindung",
+        "connectionNamePlaceholder": "z. B. Moodle vu menger Universitéit",
+        "connectionSyncFailed": "Course-Synchronisatioun feelgeschloen. Probéiert nach eng Kéier.",
+        "syncConnection": "Coursen aktualiséieren",
+        "syncConnectionAndChatbots": "Coursen nei lueden an {{count}} Chatbot(en) aktualiséieren",
+        "urlRefetchAndChatbots": "Nach eng Kéier ofruffen an {{count}} Chatbot(en) aktualiséieren",
+        "chatbotsUpdating": "Aktualiséierung gestart fir:",
+        "chatbotsUpdateFailed": "D'Aktualiséierung vu {{count}} Chatbot(en) konnt net gestart ginn. Probéiert et nach eng Kéier op der Säit vum Chatbot.",
+        "dismiss": "Zoumaachen",
+        "loadFilesError": "Är Fichiere konnten net geluede ginn. Probéiert w.e.g. nach eng Kéier.",
+        "loadConnectionsError": "Är Moodle-Verbindunge konnten net geluede ginn. Probéiert w.e.g. nach eng Kéier.",
+        "uploadError": "Eroplueden feelgeschloen. Probéiert w.e.g. nach eng Kéier.",
+        "unsupportedType": "Net ënnerstëtzten Dateityp",
+        "fileTooLarge": "Fichier ass méi grouss wéi 100 MB",
+        "notCoursePackage": "Dësen ZIP-Fichier ass kee SCORM-, cmi5- oder H5P-Package (imsmanifest.xml, cmi5.xml oder h5p.json muss am Haaptdossier leien)",
+        "storageLimitReached": "De Späicher vun Ärer Bibliothéik ass voll. Läscht e puer Fichieren, fir der nei derbäizesetzen.",
+        "deleteBlocked": "Dëst Element gëtt benotzt vun: {{names}}. Läscht d'Verknëppung mat dëse Chatbots fir d'éischt.",
+        "deleteBlockedShort": "Vu Chatbots benotzt - Verknëppung fir d'éischt läschen",
+        "deleteBlockedThisChatbot": "Vun dësem Chatbot benotzt: huelt et eraus a späichert, ier Dir et läscht",
+        "deleteError": "Läsche feelgeschloen. Probéiert w.e.g. nach eng Kéier.",
+        "knowledgeOnly": "Just Wëssen",
+        "knowledgeOnlyEnable": "Just als Wëssen notzen: d'Chatbots benotzen de Fichier fir z'äntweren, zitéieren en awer ni, an d'Benotzer kënnen en net opmaachen oder eroflueden",
+        "knowledgeOnlyDisable": "Erëm zitéierbar maachen: d'Chatbots kënnen de Fichier zitéieren an d'Benotzer kënnen en iwwer d'Zitater opmaachen",
+        "knowledgeOnlyError": "De Fichier konnt net aktualiséiert ginn. Probéiert w.e.g. nach eng Kéier.",
+        "rename": "Ëmbenennen",
+        "renameHint": "Ëmbenennen: Den neien Numm erschéngt och an de Quellenugaben vun de Chatbots",
+        "renameError": "De Fichier konnt net ëmbenannt ginn. Probéiert w.e.g. nach eng Kéier.",
+        "loadTextError": "Textinhalt konnt net geluede ginn. Probéiert w.e.g. nach eng Kéier.",
+        "saveTextError": "Textentrée konnt net gespäichert ginn. Probéiert w.e.g. nach eng Kéier.",
+        "syncError": "Course-Synchronisatioun konnt net gestart ginn. Probéiert w.e.g. nach eng Kéier.",
+        "connectionCreateError": "Moodle-Verbindung konnt net iwwerpréift ginn. Kontrolléiert URL an Token.",
+        "connectionUpdateError": "Moodle-Verbindung konnt net aktualiséiert ginn. Kontrolléiert den Token.",
+        "allSources": "All Quellen",
+        "textEntries": "Texter",
+        "urls": "Websäiten",
+        "uploadFiles": "Fichieren eroplueden",
+        "dropHint": "Fichieren hei erofloossen, fir se an Är Bibliothéik derbäizesetzen - bis zu 100 MB",
+        "totalSummary": {
+            "one": "{{count}} Element",
+            "other": "{{count}} Elementer"
+        },
+        "storageUsage": "{{used}} vun {{limit}} benotzt",
+        "notUsed": "Net benotzt",
+        "usedByThisChatbot": "Vun dësem Chatbot benotzt",
+        "openChatbot": "Chatbot {{name}} opmaachen",
+        "emptyLibrary": "Är Bibliothéik ass eidel. Setzt Fichieren, Text oder eng Moodle-Verbindung derbäi.",
+        "emptyTextEntries": "Nach keng Texter. Setzt Text derbäi, aus deem Är Chatbots léiere sollen.",
+        "synced": "Synchroniséiert",
+        "lastRefreshed": "Lescht aktualiséiert den {{time}}",
+        "syncing": "Gëtt synchroniséiert...",
+        "syncFailed": "Synchroniséierung feelgeschloen",
+        "linkedToChatbot": "Mat dësem Chatbot verlinkt",
+        "fromYourLibrary": "Aus Ärer Bibliothéik",
+        "pickerHint": "Wielt aus Ärer Bibliothéik. Alles Neits, dat Dir hei derbäisetzt, kënnt och an d’Bibliothéik.",
+        "searchLibrary": "An der Bibliothéik sichen...",
+        "search": "Sichen...",
+        "alsoUsedIn": "Och an",
+        "noSearchResults": "Näischt an dëser Usiicht entsprécht Ärer Sich.",
+        "usedByFilter": "Benotzt vun",
+        "filterAll": "All",
+        "usedByCount": "{{count}} Chatbots",
+        "filteredOn": "Gefiltert no {{names}} · {{count}} Element(er)",
+        "selectAllVisible": "All auswielen ({{count}})",
+        "clearFilter": "Filter zrécksetzen",
+        "clearSelection": "Zrécksetzen",
+        "emptyUrls": "Nach keng Websäiten an Ärer Bibliothek",
+        "loadUrlsError": "Websäiten konnten net gelueden ginn. Probéiert et nach eng Kéier.",
+        "urlPlaceholder": "https://beispill.lu/sait",
+        "urlAdd": {
+            "one": "{{count}} Websäit derbäisetzen",
+            "other": "{{count}} Websäiten derbäisetzen"
+        },
+        "urlAddEmpty": "Derbäisetzen",
+        "urlHint": "Nëmmen ëffentlech erreechbar https-Adressen. Säite ginn beim Derbäisetzen an bei all Aktualiséierung vun de Chatbots gelueden, déi se benotzen.",
+        "urlUsageWarning": "Dës Funktioun däerf just fir pädagogesch Zwecker benotzt ginn. Dir sidd verantwortlech fir den Inhalt, deen doriwwer ofgeruff gëtt.",
+        "urlAddError": "Websäit konnt net derbäigesat ginn. Probéiert et nach eng Kéier.",
+        "urlTooMany": "Bis zu {{max}} Websäite kënnen op eemol derbäigesat ginn. Huelt {{count}} Zeil(en) eraus.",
+        "urlOpenPage": "Säit an neiem Tab opmaachen",
+        "urlPasteLabel": "Websäiten, eng Adress pro Linn",
+        "urlFollowLinks": "Och d'Ënnersäiten derbäisetzen",
+        "urlCrawlDepth": "Déift",
+        "urlCrawlMaxPages": "Max. Säiten",
+        "urlCrawlHint": "Luet och d'Säite vun derselwechter Websäit, op déi all Adress ënnert hirem Pfad verlinkt, bis zu {{max}} Säite pro Adress. Säiten, déi d'robots.txt vun der Websäit ausschléisst, ginn iwwersprongen.",
+        "urlCrawlEdit": "Astellunge vun den Ënnersäiten änneren",
+        "urlCrawlTitle": "Astellunge vun den Ënnersäiten",
+        "urlCrawlRefetchHint": "Beim Späicheren gëtt d'Säit mat den neien Astellungen nach eng Kéier gelueden.",
+        "urlCrawlSaveError": "D'Astellunge konnten net gespäichert ginn. Probéiert et nach eng Kéier.",
+        "urlCrawlMaxPagesInvalid": "Gitt eng ganz Zuel vun 1 bis {{max}} an.",
+        "urlCrawlChatbotBudget": "Dës Astellunge géifen déi {{max}} Websäiten iwwerschreiden, déi e Chatbot benotze kann, fir: {{chatbots}}. E Crawl zielt seng Säitelimit.",
+        "urlCrawlLibraryBudget": "Dës Astellunge géifen déi {{max}} Websäiten iwwerschreiden, déi Är Bibliothéik enthale kann. E Crawl zielt seng Säitelimit.",
+        "urlBrowsePagesShort": "Säite kucken",
+        "urlViewText": "Den extrahéierten Text weisen",
+        "urlPageChars": "{{count}} Zeechen",
+        "urlPageKiloChars": "{{count}}K Zeechen",
+        "urlPageLowText": "wéineg Text",
+        "urlRefetch": "Nach eng Kéier lueden",
+        "urlRefetchError": "Websäit konnt net nach eng Kéier gelueden ginn. Probéiert et nach eng Kéier.",
+        "urlOverBudget": "Dës Auswiel géif déi {{max}} Websäiten iwwerschreiden, déi e Chatbot benotze kann. E Crawl zielt seng Säitelimit.",
+        "urlStatus": {
+            "readyShort": "Prett",
+            "pageCount": {
+                "one": "{{count}} Säit",
+                "other": "{{count}} Säiten"
+            },
+            "unusablePages": {
+                "one": "{{count}} onbrauchbar Säit",
+                "other": "{{count}} onbrauchbar Säiten"
+            },
+            "refreshedRelative": "Aktualiséiert {{time}}",
+            "refreshedOn": "Aktualiséiert den {{time}}",
+            "changedRelative": "geännert {{time}}",
+            "previousKeptShort": "Vireg Kopie behalen",
+            "pagesDetail": "{{usable}} benotzbar · {{chars}}K Zeechen",
+            "pagesDetailCrawl": "{{usable}} benotzbar · {{chars}}K Zeechen · {{depth}} Linkniveau(en), max. {{max}} Säiten",
+            "pending": "Nach net gelueden",
+            "fetching": "Gëtt gelueden...",
+            "changedAt": "geännert den {{time}}"
+        },
+        "urlFailure": {
+            "unreachable": "Net erreechbar",
+            "not_found": "Säit net fonnt",
+            "blocked": "Blockéiert oder Umeldung néideg",
+            "login_required": "Umeldung néideg",
+            "nothing_extractable": "Keen Text extrahéierbar",
+            "unsupported_content": "Inhaltstyp net ënnerstëtzt",
+            "fetch_failed": "Lueden feelgeschloen",
+            "fetcher_unavailable": "Luedservice net disponibel"
+        },
+        "urlFailureHint": {
+            "unreachable": "Kontrolléiert d'Adress, oder probéiert et méi spéit nach eng Kéier, wann de Site offline ass.",
+            "not_found": "Kontrolléiert d'Adress a luet se dann nach eng Kéier.",
+            "blocked": "De Site refuséiert dat automatescht Lueden. Späichert d'Säit als PDF a setzt se als Fichier derbäi.",
+            "login_required": "Nëmmen ëffentlech Säite kënne gelueden ginn. Späichert d'Säit als PDF a setzt se als Fichier derbäi.",
+            "nothing_extractable": "D'Säit huet keen liesbaren Text. Setzt hiren Inhalt als Fichier oder als Text derbäi.",
+            "unsupported_content": "Luet d'Dokument erof a setzt et als Fichier derbäi.",
+            "fetch_failed": "Luet d'Säit nach eng Kéier.",
+            "fetcher_unavailable": "Probéiert et méi spéit nach eng Kéier."
+        },
+        "urlRejected": {
+            "invalid_url": "Keng gëlteg Webadress",
+            "too_long": "Dës Adress ass ze laang",
+            "has_credentials": "Adresse mat engem Benotzernumm oder Passwuert kënnen net benotzt ginn",
+            "not_https": "D'Adress muss mat https:// ufänken",
+            "unresolvable": "Dës Websäit gouf net fonnt. Kontrolléiert d'Adress.",
+            "private_address": "Dës Adress weist op e privaten oder internen Netzwierk a kann net benotzt ginn",
+            "duplicate": "Schonn an Ärer Bibliothéik",
+            "library_full": "Är Bibliothéik huet hir Limit u Websäiten erreecht. Läscht der e puer, fir anerer derbäizesetzen."
+        },
+        "notUsedElsewhere": "Vu kengem anere Chatbot benotzt",
+        "pickerCourseCount": "{{count}} vun {{total}} ausgewielt",
+        "pickerSelectItem": "{{name}} auswielen",
+        "pickerPending": "Net gespäichert Ännerungen",
+        "pickerToAdd": "Gëtt derbäigesat",
+        "pickerToRemove": "Gëtt ewechgeholl",
+        "pickerAddedCount": "+{{count}} derbäizesetzen",
+        "pickerRemovedCount": "−{{count}} ewechzehuelen",
+        "pickerLoadError": "Är Quelle konnten net geluede ginn. Probéiert w.e.g. nach eng Kéier.",
+        "pickerCoursesError": "D'Moodle-Coursen konnten net geluede ginn. Probéiert w.e.g. nach eng Kéier.",
+        "pickerSaveError": "Är Ännerunge konnten net gespäichert ginn. Probéiert w.e.g. nach eng Kéier."
+    },
+    "filePreview": {
+        "close": "Virschau zoumaachen",
+        "download": "Eroflueden",
+        "openInNewTab": "An engem neien Tab opmaachen",
+        "unavailable": "Dësen Dateityp kann net am Browser ugewise ginn. Luet de Fichier erof fir en opzemaachen."
+    },
+    "sessions": {
+        "tab": "Sessiounen",
+        "title": "Sessiounen",
+        "start": "Sessioun starten",
+        "intro": "Ee Raum pro Schüler:in oder Grupp",
+        "live": "Live",
+        "past": "Ofgeschloss",
+        "backLive": "Live-Sessiounen",
+        "backPast": "Ofgeschloss Sessiounen",
+        "liveNow": {
+            "one": "{{count}} Live-Sessioun",
+            "other": "{{count}} Live-Sessiounen"
+        },
+        "emptyLive": "Keng Sessioun leeft.",
+        "emptyLiveHint": "Gestart Sessiounen erschéngen hei während dem Cours, mat der verbleiwender Zäit an de Warnungen.",
+        "emptyPast": "Nach keng ofgeschloss Sessiounen.",
+        "emptyPastHint": "Sessiounen erschéngen hei, soubal se fäerdeg sinn, mat engem Resumé vun all Raum.",
+        "search": "Sessioun sichen",
+        "allChatbots": "All Chatbots",
+        "noResults": "Keng Sessioun entsprécht dëse Filteren.",
+        "table": {
+            "session": "Sessioun",
+            "chatbot": "Chatbot",
+            "date": "Datum",
+            "rooms": "Schüler:innen",
+            "flags": "Warnungen",
+            "noFlags": "keng",
+            "dateFormat": "EEE, d. MMM, HH:mm",
+            "dayFormat": "d. MMM",
+            "dayYearFormat": "d. MMM y",
+            "duration": "{{minutes}} Min."
+        },
+        "status": {
+            "active": "Live",
+            "ended": "Ofgeschloss"
+        },
+        "card": {
+            "rooms": {
+                "one": "{{count}} Raum",
+                "other": "{{count}} Raim"
+            },
+            "joined": {
+                "one": "Schüler:in verbonnen",
+                "other": "Schüler:innen verbonnen"
+            },
+            "flagged": {
+                "one": "{{count}} markéiert",
+                "other": "{{count}} markéiert"
+            },
+            "alerts": {
+                "one": "{{count}} Warnung",
+                "other": "{{count}} Warnungen"
+            },
+            "ends": "Enn {{time}}",
+            "remaining": "nach {{minutes}} Min",
+            "open": "Live verfollegen",
+            "rerun": "Erëm benotzen",
+            "rerunHint": "Nei Sessioun mat deene selwechten Astellungen erstellen"
+        },
+        "errors": {
+            "loadFailed": "D'Sessiounen konnten net geluede ginn. Probéiert w.e.g. nach eng Kéier.",
+            "createFailed": "D'Sessioun konnt net erstallt ginn. Kontrolléiert de Formulaire a probéiert nach eng Kéier.",
+            "actionFailed": "D'Aktioun ass feelgeschloen. Probéiert w.e.g. nach eng Kéier.",
+            "chatbotLoadFailed": "D'Astellunge vum Chatbot konnten net geluede ginn. Seng Optioune bleiwen eidel."
+        },
+        "create": {
+            "title": "Nei iwwerwaacht Sessioun",
+            "steps": {
+                "basics": {
+                    "label": "Chatbot",
+                    "description": "Wielt de Chatbot, mat deem d'Schüler:innen schwätzen, a gitt der Sessioun en Numm."
+                },
+                "rooms": {
+                    "label": "Raim",
+                    "description": "Leet fest, wéi d'Schüler:innen identifizéiert ginn a wéi vill Raim opgemaach ginn."
+                },
+                "welcome": {
+                    "label": "Empfang",
+                    "description": "Wat d'Schüler:innen gesinn, wa se an hire Raum kommen. Standardméisseg iwwerhëlt d'Sessioun d'Astellunge vum Chatbot „{{name}}“."
+                },
+                "access": {
+                    "label": "Dauer",
+                    "description": "Wielt, wéi laang d'Sessioun op bleift."
+                },
+                "review": {
+                    "label": "Iwwersiicht",
+                    "description": "Kontrolléiert d'Astellungen, ier Dir d'Sessioun start."
+                }
+            },
+            "chatbot": "Chatbot",
+            "name": "Numm vun der Sessioun",
+            "namePlaceholder": "z. B. 3eB · Dënschdeg 14 Auer",
+            "identification": "Wéi ginn d'Schüler:innen identifizéiert?",
+            "named": "Ech ginn de Raim en Numm",
+            "namedHint": "Ee Schüler oder eng Grupp pro Raum. All Raum kritt säin eegene Code.",
+            "open": "D'Schüler:innen ginn e Spëtznumm an",
+            "openHint": "Ee Code fir déi ganz Klass: jiddereen gëtt en mat engem Spëtznumm an a kritt e fräie Raum.",
+            "roomNames": "Nimm vun de Raim",
+            "roomNamesCount": "{{count}} Raim (max. {{max}})",
+            "roomCount": "Zuel vun de Raim",
+            "roomCountHint": "Ee Raum pro Apparat.",
+            "endsAt": "Schlusszäit",
+            "errors": {
+                "endsAtRange": "D'Enn muss an der Zukunft leien an héchstens {{hours}} Stonnen ewech sinn.",
+                "basics": "Wielt e Chatbot a gitt der Sessioun en Numm, fir weiderzefueren.",
+                "chatbotMissing": "Wielt e Chatbot.",
+                "rooms": "Setzt mindestens 1 Raum derbäi, fir weiderzefueren.",
+                "welcome": "D'Ufanksfro ass eidel: schreift eng, oder klickt op Iwwerhuelen, fir keng unzeweisen.",
+                "access": "Wielt eng gülteg Schlusszäit, fir weiderzefueren."
+            },
+            "language": "Sprooch vun den Zesummefaassungen",
+            "languageHint": "D'Sprooch vun den Zesummefaassungen, déi beim Zoumaache vun de Raim fir Iech geschriwwe ginn.",
+            "cancel": "Ofbriechen",
+            "previous": "Zréck",
+            "next": "Weider",
+            "submit": "Sessioun starten",
+            "submitting": "Gëtt gestart…",
+            "back": "Zréck bei d'Sessiounen",
+            "chatbotSearch": "Chatbot sichen",
+            "chatbotShowAll": "All {{count}} Chatbots weisen",
+            "chatbotShowLess": "Manner weisen",
+            "chatbotNoMatch": "Kee Chatbot passt.",
+            "noChatbotTitle": "Dir hutt nach keen Chatbot",
+            "noChatbotText": "An enger Sessioun schwätzen är Schüler:innen mat engem vun äre Chatbots. Maacht een, a kommt dann heihinner zréck.",
+            "createChatbot": "Chatbot maachen",
+            "chatbotPreparing": "Gëtt virbereet…",
+            "chatbotsPreparingHint": "Äre Chatbot ass disponibel, soubal seng Dokumenter verschafft sinn.",
+            "roomName": "Numm vum Raum {{n}}",
+            "roomNamePlaceholder": "z. B. Léa & Tom",
+            "addRoom": "Raum derbäisetzen",
+            "removeRoom": "Raum {{n}} ewechhuelen",
+            "roomDuplicate": "Schonn an der Lëscht",
+            "namedNext": "Dir verdeelt ee Code pro Raum.",
+            "openNext": "Dir projezéiert een eenzege Code fir déi ganz Klass.",
+            "duration": "Dauer",
+            "durationOther": "Aner",
+            "durationOtherHint": "Eng Schlusszäit wielen",
+            "endsAround": "Enn géint {{time}}",
+            "endsToday": "Hält haut um {{time}} op",
+            "endsTomorrow": "Hält muer um {{time}} op",
+            "startsOnLaunch": "D'Sessioun fänkt un, soubal Dir se lancéiert; d'Dauer zielt vun do un.",
+            "options": "Optiounen",
+            "editStep": "Änneren: {{step}}",
+            "backToReview": "Zréck bei d'Iwwersiicht",
+            "launchHint": "D'Schüler:innen kënne bäitrieden, soubal Dir lancéiert."
+        },
+        "welcome": {
+            "suggestions": {
+                "title": "Prompt-Virschléi",
+                "hint": "Beispillsfroen, op déi d'Schüler:innen tippe kënnen, fir unzefänken. Si verschwannen no hirem éischte Message.",
+                "placeholder": "z. B. Erklär den Ënnerscheed tëscht enger Säier an enger Base",
+                "item": "Virschlag {{n}}",
+                "remove": "Virschlag {{n}} läschen",
+                "add": "Virschlag derbäisetzen",
+                "empty": "Keng Virschléi",
+                "edit": "D'Virschléi änneren",
+                "reset": "Déi vum Chatbot zrécksetzen",
+                "clear": "Keng Virschléi uweisen"
+            },
+            "opening": {
+                "title": "Ufanksfro",
+                "hint": "Den éischte Message vum Chatbot, ugewisen ier d'Schüler:in schreift.",
+                "none": "Keng",
+                "placeholder": "z. B. Moien! U wéi engem Deel vum Cours wëlls du haut schaffen?",
+                "empty": "Keng Ufanksfro: de Schüler schreift als éischt.",
+                "edit": "D'Ufanksfro änneren",
+                "reset": "Déi vum Chatbot zrécksetzen",
+                "emptyHint": "Eidel loossen, fir keng Fro unzeweisen.",
+                "clear": "Keng Fro uweisen"
+            },
+            "review": {
+                "noSuggestions": "Keng Virschléi"
+            },
+            "modified": "Fir dës Sessioun geännert",
+            "cancel": "Ofbriechen",
+            "done": "Iwwerhuelen"
+        },
+        "room": {
+            "unnamed": "Raum {{n}}",
+            "state": {
+                "waiting": "Waart",
+                "active": "Aktiv",
+                "idle": "Inaktiv",
+                "paused": "Pauséiert",
+                "closed": "Zou",
+                "open": "Op"
+            },
+            "messages": {
+                "one": "{{count}} Message",
+                "other": "{{count}} Messagen"
+            },
+            "pause": "Paus",
+            "resume": "Weiderfueren",
+            "close": "Raum zoumaachen",
+            "closeConfirm": "Dëse Raum zoumaachen? Dat ass definitiv: en gëtt zesummegefaasst a säin Transkript geläscht.",
+            "closeConfirmYes": "Jo, zoumaachen",
+            "moreActions": "Méi Aktiounen",
+            "resetDevice": "Apparat zrécksetzen",
+            "resetDeviceHint": "Trennt den aktuellen Apparat, fir datt en aneren mam selwechte Link bäitriede kann.",
+            "seconds": "{{count}} s",
+            "minutes": "{{count}} Min.",
+            "flagged": "Markéierte Raum"
+        },
+        "flag": {
+            "category": {
+                "personal_data": "Perséinlech Donnéeën"
+            },
+            "severity": {
+                "low": "niddereg",
+                "medium": "mëttel",
+                "high": "héich"
+            },
+            "dismiss": "Ignoréieren",
+            "intervene": "Agräifen",
+            "removed": {
+                "name": "En Numm gouf aus engem Message ewechgeholl",
+                "email": "Eng E-Mail-Adress gouf aus engem Message ewechgeholl",
+                "phone": "Eng Telefonsnummer gouf aus engem Message ewechgeholl",
+                "address": "Eng Adress gouf aus engem Message ewechgeholl",
+                "birthDate": "En Gebuertsdatum gouf aus engem Message ewechgeholl",
+                "ipAddress": "Eng IP-Adress gouf aus engem Message ewechgeholl",
+                "bankAccount": "Eng Kontonummer gouf aus engem Message ewechgeholl",
+                "card": "Eng Kaartennummer gouf aus engem Message ewechgeholl",
+                "idNumber": "Eng Ausweisnummer gouf aus engem Message ewechgeholl",
+                "other": "Perséinlech Donnéeë goufen aus engem Message ewechgeholl",
+                "several": "Verschidde perséinlech Donnéeë goufen aus engem Message ewechgeholl"
+            },
+            "sent": {
+                "name": "En Numm gouf ouni Maskéierung geschéckt",
+                "email": "Eng E-Mail-Adress gouf ouni Maskéierung geschéckt",
+                "phone": "Eng Telefonsnummer gouf ouni Maskéierung geschéckt",
+                "address": "Eng Adress gouf ouni Maskéierung geschéckt",
+                "birthDate": "En Gebuertsdatum gouf ouni Maskéierung geschéckt",
+                "ipAddress": "Eng IP-Adress gouf ouni Maskéierung geschéckt",
+                "bankAccount": "Eng Kontonummer gouf ouni Maskéierung geschéckt",
+                "card": "Eng Kaartennummer gouf ouni Maskéierung geschéckt",
+                "idNumber": "Eng Ausweisnummer gouf ouni Maskéierung geschéckt",
+                "other": "Perséinlech Donnéeë goufen ouni Maskéierung geschéckt",
+                "several": "Verschidde perséinlech Donnéeë goufen ouni Maskéierung geschéckt"
+            },
+            "markSeen": "Als gesinn markéieren"
+        },
+        "summary": {
+            "generating": "Zesummefaassung gëtt erstallt…",
+            "failed": "Zesummefaassung net disponibel; d'Transkript gouf wéi geplangt geläscht.",
+            "storageNotice": "D'Transkripter goufen beim Zoumaache vun de Raim geläscht. Nëmmen dës Zesummefaassungen an d'Zuel vun de Markéierunge bleiwen.",
+            "aiGenerated": "D'Zesummefaassunge gi vun enger KI geschriwwen a kënne Feeler enthalen. Iwwerpréift se, ier Dir Iech dorop verloosst.",
+            "exportPdf": "Als PDF exportéieren",
+            "noConversation": "An dësem Raum huet keng Konversatioun stattfonnt.",
+            "roomOpen": "Raum nach op.",
+            "inactive": "Ouni Aktivitéit",
+            "noMessage": "Keng Noriicht geschéckt",
+            "neverJoined": "ni ugemellt",
+            "participants": "Aktiv Schüler",
+            "flaggedMessages": {
+                "one": "{{count}} gemellt Noriicht",
+                "other": "{{count}} gemellt Noriichten"
+            },
+            "expandAll": "All opklappen",
+            "collapseAll": "All zouklappen",
+            "noDifficulty": "Keng Schwieregkeeten festgestallt",
+            "nothingNoted": "Näischt festgestallt",
+            "sections": {
+                "questions": "Gestallte Froen",
+                "topics": "Behandelt Themen",
+                "difficulties": "Schwieregkeeten",
+                "followUp": "Proposéiert Suivi"
+            }
+        },
+        "links": {
+            "title": "Zougang fir d'Schüler:innen",
+            "close": "Zoumaachen",
+            "intro": "D'Schüler:innen maachen dëse Link op a ginn hire Code an:",
+            "sessionCode": "Sessiounscode:",
+            "openHint": "Jiddereen gëtt dëse Code an duerno e Spëtznumm an.",
+            "room": "Raum",
+            "code": "Code",
+            "qr": "QR",
+            "copy": "Kopéieren",
+            "copied": "Kopéiert",
+            "print": "Lëscht fir ze drécken",
+            "status": "Status",
+            "joined": "Code benotzt",
+            "waiting": "Waart",
+            "copyCode": "Code {{code}} kopéieren",
+            "enlarge": "QR-Code vun {{name}} vergréisseren",
+            "project": "Grouss uweisen",
+            "closeStage": "Grouss Usiicht verloossen"
+        },
+        "print": {
+            "button": "Drécken",
+            "back": "Zréck",
+            "scanToJoin": "Scannen, fir an däi Raum ze kommen",
+            "scanToJoinSession": "Scannen, fir der Sessioun bäizetrieden",
+            "code": "Code:"
+        },
+        "dashboard": {
+            "started": "gestart {{time}}",
+            "links": "Invitéieren",
+            "pauseAll": "All pauséieren",
+            "resumeAll": "All weiderfueren",
+            "endSession": "Sessioun ofschléissen",
+            "endConfirm": "D'Sessioun fir all Raim ofschléissen? D'Transkripter ginn zesummegefaasst a geläscht.",
+            "endConfirmYes": "Jo, ofschléissen",
+            "settings": "Astellungen",
+            "moreActions": "Méi Aktiounen",
+            "toReview": "Ze kucken · {{count}}",
+            "ago": "virun {{time}}",
+            "openRoom": "Raum opmaachen",
+            "filterLabel": "Raim filteren",
+            "filters": {
+                "all": "All",
+                "active": "Aktiv",
+                "idle": "Inaktiv",
+                "waiting": "Waarden",
+                "paused": "Pauséiert",
+                "closed": "Zou"
+            },
+            "lastMessages": "Lescht Messagen",
+            "searchRoom": "Raum sichen",
+            "noRooms": "Kee Raum entsprécht der Sich.",
+            "editWelcome": "Begréissung änneren…"
+        },
+        "settings": {
+            "title": "Astellunge vun der Sessioun",
+            "intro": "Nei Virschléi erschéngen direkt an den oppene Raim. D'Ufanksfro gëllt fir Raim, déi vun elo un opgemaach ginn.",
+            "save": "Späicheren",
+            "saving": "Gëtt gespäichert…"
+        },
+        "connection": {
+            "connecting": "verbannen",
+            "open": "live",
+            "reconnecting": "nei verbannen",
+            "closed": "getrennt"
+        },
+        "transcript": {
+            "student": "Schüler/in",
+            "roomTabs": "Säll",
+            "joinedAt": "bäigetrueden {{time}}",
+            "messageNumber": "Message {{n}}",
+            "deleted": "D'Transkript vun dësem Raum gouf geläscht; d'Zesummefaassung steet op der Sessiounssäit.",
+            "empty": "Nach keng Messagen.",
+            "composerPlaceholder": "Als Enseignant un {{room}} schreiwen…",
+            "send": "Schécken"
+        },
+        "rail": {
+            "label": "Säll",
+            "search": "Schüler sichen",
+            "overview": "Iwwersiicht",
+            "alerts": "Warnungen",
+            "followUp": "Nofroen",
+            "active": "Aktiv",
+            "closed": "Zou",
+            "idleFor": "inaktiv {{time}}",
+            "notJoined": "net verbonnen",
+            "paused": "pauséiert",
+            "closedLabel": "zou",
+            "unread": "nei Noriichten"
+        },
+        "noChatbotTitle": "Maacht fir d'éischt e Chatbot",
+        "noChatbotHint": "An enger betreiter Sessioun schwätzen är Schüler:innen ënner ärem Bléck mat engem vun äre Chatbots."
+    },
+    "room": {
+        "loading": "De Raum gëtt opgemaach…",
+        "unavailable": {
+            "title": "Dëse Raum ass net disponibel",
+            "room_not_found": "Dëse Link féiert zu kengem Raum. Fro deng Enseignant.",
+            "session_ended": "Dës Sessioun ass ofgeschloss.",
+            "room_closed": "Deng Enseignant huet dëse Raum zougemaach.",
+            "rate_limited": "De Moment verbanne sech ze vill Leit vun dësem Netzwierk aus. Waart eng Minutt a lued d'Säit dann nei.",
+            "load_failed": "De Raum konnt net gelueden ginn. Kontrolléier deng Verbindung a lued d'Säit dann nei."
+        },
+        "entry": {
+            "title": "An e Raum goen",
+            "description": "Gëff de Code an, deen s du vun dengem Enseignant kritt hues.",
+            "codeLabel": "Code",
+            "codePlaceholder": "z. B. ABC234",
+            "continue": "Weider",
+            "checking": "Gëtt iwwerpréift…",
+            "errors": {
+                "room_not_found": "Dëse Code passt zu kengem Raum. Fro deng Enseignant.",
+                "session_ended": "Dës Sessioun ass eriwwer.",
+                "failed": "De Code konnt net iwwerpréift ginn. Probéier nach eng Kéier.",
+                "rate_limited": "De Moment verbanne sech ze vill Leit vun dësem Netzwierk aus. Waart eng Minutt a probéier nach eng Kéier.",
+                "not_bound": "Dëse Browser ass nach net an deem Raum. Gëff däi Code an, fir hei bäizetrieden."
+            }
+        },
+        "gate": {
+            "title": "Dem Raum bäitrieden",
+            "endsAt": "hält op um {{time}}",
+            "pseudonymLabel": "Dengen Numm oder Spëtznumm",
+            "pseudonymPlaceholder": "z. B. Léa W.",
+            "transparencyTitle": "Éier s du ufänks",
+            "transparency": "Deng Enseignant kann dës Konversatioun liesen, soulaang d'Sessioun leeft.",
+            "enter": "An de Raum goen",
+            "entering": "Gees eran…",
+            "errors": {
+                "failed": "Du konnts net an de Raum kommen. Probéier nach eng Kéier.",
+                "room_full": "An dësem Raum ass schonn een op engem aneren Apparat. Fro deng Enseignant.",
+                "session_full": "All d'Raim vun dëser Sessioun si besat. Fro deng Enseignant.",
+                "pseudonym_required": "Gëff w.e.g. en Numm oder Spëtznumm an.",
+                "room_closed": "Deng Enseignant huet dëse Raum zougemaach.",
+                "room_paused": "Dëse Raum ass pauséiert. Probéier et gläich nach eng Kéier.",
+                "room_access_revoked": "Deng Enseignant huet dëse Raum zréckgesat. Gëff däi Code nach eng Kéier an, fir weiderzemaachen.",
+                "pii_filter_unavailable": "De Raum ass de Moment net disponibel. Probéier et gläich nach eng Kéier.",
+                "rate_limited": "De Moment verbanne sech ze vill Leit vun dësem Netzwierk aus. Waart eng Minutt a probéier nach eng Kéier."
+            }
+        },
+        "chat": {
+            "supervisedHint": "Deng Enseignant kann dës Konversatioun liesen",
+            "ended": "D'Sessioun ass ofgeschloss.",
+            "closed": "Deng Enseignant huet dëse Raum zougemaach.",
+            "paused": "Deng Enseignant huet dëse Raum pauséiert. Waart e Moment.",
+            "closingSoon": "D'Sessioun hält an {{minutes}} Min op. Maach deng Fro fäerdeg.",
+            "composerDisabled": "Dëse Raum hëlt de Moment keng Messagen un",
+            "composerFinished": "Dëse Raum hëlt keng Messagen méi un",
+            "errors": {
+                "failed": "Däi Message konnt net geschéckt ginn. Probéier nach eng Kéier.",
+                "room_paused": "Dëse Raum ass pauséiert.",
+                "room_closed": "Dëse Raum ass zou.",
+                "session_ended": "D'Sessioun ass ofgeschloss.",
+                "pii_filter_unavailable": "D'Messagen kënnen de Moment net gepréift ginn. Probéier et gläich nach eng Kéier.",
+                "chatbot_unavailable": "De Chatbot ass net disponibel.",
+                "chatbot_no_content": "Dëse Chatbot huet nach keen Inhalt. Fro deng Enseignant.",
+                "network": "Däi Message gouf net geschéckt: keng Verbindung. Kontrolléier däin Internet a schéck en nach eng Kéier."
+            }
+        },
+        "piiConfirm": {
+            "title": "Perséinlech Informatiounen erkannt",
+            "message": "Déi markéiert Passagen gesinn aus wéi perséinlech Informatiounen. Du kanns se maskéieren, ier d'Noriicht un d'KI geschéckt gëtt. Wann s du dës Noriicht schécks, gëtt deng Enseignant informéiert.",
+            "edit": "Änneren",
+            "keep": "Esou schécken",
+            "mask": "Maskéieren a schécken",
+            "maskedWord": "Fir d'KI maskéiert"
+        },
+        "flagged": {
+            "notice": "Eppes an dengem Message huet ausgesinn wéi eng perséinlech Donnée (en Numm, eng Adress, eng E-Mail…), an deng Enseignant gouf informéiert. Soss ännert näischt: du kanns weidermaachen."
+        }
+    },
+    "reindexConfirm": {
+        "title": "Aktualiséierung starten?",
+        "body": "Dobäi ginn d'Quelle nach eng Kéier gelies, fir den Inhalt ze aktualiséieren. Grouss Fichieren a Websäite mat ville Ënnersäite kënne laang daueren.",
+        "chatbots": "Aktualiséiert Chatbot(en): {{names}}",
+        "cancel": "Ofbriechen",
+        "confirm": "Aktualiséierung starten"
+    },
+    "deleteChatbotConfirm": {
+        "title": "Chatbot läschen?",
+        "body": "Sidd Dir sécher, datt Dir \"{{name}}\" läsche wëllt? Dës Aktioun kann net réckgängeg gemaach ginn.",
+        "cancel": "Ofbriechen",
+        "confirm": "Chatbot läschen"
+    },
+    "deleteUrlConfirm": {
+        "title": "Websäit läschen?",
+        "body": "Dës Websäit aus Ärer Bibliothek läschen? Dat kann net zréckgesat ginn.",
+        "cancel": "Ofbriechen",
+        "confirm": "Websäit läschen"
+    },
+    "deleteFileConfirm": {
+        "title": "Fichier läschen?",
+        "body": "Dëse Fichier definitiv läschen?",
+        "cancel": "Ofbriechen",
+        "confirm": "Fichier läschen"
+    },
+    "deleteConnectionConfirm": {
+        "title": "Moodle-Verbindung läschen?",
+        "body": "Dës Moodle-Verbindung definitiv läschen?",
+        "cancel": "Ofbriechen",
+        "confirm": "Verbindung läschen"
+    },
+    "rotateApiKeyConfirm": {
+        "title": "API-Schlëssel erneieren?",
+        "body": "Den API-Schlëssel ze erneieren mécht den aktuellen direkt ongëlteg. All Integratioun, déi en benotzt, muss aktualiséiert ginn. Weiderfueren?",
+        "cancel": "Ofbriechen",
+        "confirm": "Schlëssel erneieren"
+    },
+    "leaveWizardConfirm": {
+        "title": "Dës Säit verloossen?",
+        "body": "Bass du sécher, datt du fortgoe wëlls? Däi Fortschrëtt geet verluer.",
+        "cancel": "Bleiwen",
+        "confirm": "Verloossen"
+    },
+    "discardSourcesConfirm": {
+        "title": "Ännerunge verwerfen?",
+        "body": "Dir hutt net gespäichert Ännerungen. Ouni Späicheren zoumaachen?",
+        "cancel": "Weider beaarbechten",
+        "confirm": "Ännerunge verwerfen"
+    },
+    "chatbotArchive": {
+        "export": {
+            "title": "Export",
+            "description": "Luet dëse Chatbot als Zip-Archiv erof, mat sengen Astellungen, sengem Erscheinungsbild, de Fichiere vun der Bibliothéik, dem Inhalt vun de Moodle-Coursen an den Adresse vun de Websäiten. Eng aner Alice-Instanz kann en importéieren, an d'Archiv kann een och ouni Alice opmaachen.",
+            "start": "Chatbot exportéieren",
+            "starting": "Export gëtt gestart…",
+            "waiting": "Waarden, bis den Export ufänkt…",
+            "ready": "Archiv prett ({{size}})",
+            "download": "Archiv eroflueden",
+            "temporary": "Temporär",
+            "expiresInHours": {
+                "one": "Nach {{count}} Stonn disponibel, bis {{time}}. Duerno gëtt et geläscht: luet et erof, fir eng Kopie ze halen.",
+                "other": "Nach {{count}} Stonnen disponibel, bis {{time}}. Duerno gëtt et geläscht: luet et erof, fir eng Kopie ze halen."
+            },
+            "expiresInMinutes": {
+                "one": "Nach {{count}} Minutt disponibel, bis {{time}}. Duerno gëtt et geläscht: luet et erof, fir eng Kopie ze halen.",
+                "other": "Nach {{count}} Minutten disponibel, bis {{time}}. Duerno gëtt et geläscht: luet et erof, fir eng Kopie ze halen."
+            },
+            "expiresSoon": "Dëst Archiv gëtt geschwënn geläscht: luet et elo erof, fir eng Kopie ze halen.",
+            "overImportCap": "Dëst Archiv ass méi grouss wéi 100 MB: keng Alice-Instanz wäert et importéieren. Dir kënnt et awer eroflueden an ausserhalb vun Alice halen.",
+            "startFailed": "Den Export konnt net gestart ginn. Probéiert w.e.g. nach eng Kéier.",
+            "loadFailed": "De Status vum Export konnt net geluede ginn.",
+            "stalled": "Den Export huet virum Enn opgehalen, zum Beispill während engem Alice-Update. Exportéiert de Chatbot nach eng Kéier.",
+            "cancelled": "Den Export gouf ofgebrach. Exportéiert de Chatbot nach eng Kéier.",
+            "unknownCourse": "Cours {{id}}",
+            "tokenHint": "Déi lescht Synchronisatioun gouf vu Moodle refuséiert: korrigéiert de Moodle-Token oder huelt de Cours eraus."
+        },
+        "errorCode": {
+            "export_already_running": "Een Export vun dësem Chatbot leeft schonn.",
+            "courses_never_synced": "En Export ass eréischt méiglech, wann all verbonne Moodle-Course synchroniséiert goufen:",
+            "export_not_ready": "D'Archiv ass nach net prett.",
+            "archive_deleted": "D'Archiv ass net méi disponibel. Exportéiert de Chatbot nach eng Kéier, fir et erofzelueden.",
+            "archive_too_large": "Dëst Archiv huet {{size}}, iwwer der Importlimitt vu {{limit}}. De Sender muss d'Quelle vum Chatbot reduzéieren an en nach eng Kéier exportéieren.",
+            "export_publish_failed": "Den Export konnt net an d'Waardeschlaang gesat ginn. Probéiert w.e.g. gläich nach eng Kéier."
+        },
+        "exportError": {
+            "missing_course_cache": "Den Inhalt vun engem verbonnene Moodle-Cours feelt. Indexéiert de Chatbot nei an exportéiert en dann nach eng Kéier.",
+            "storage_error": "Den Export ass wéinst engem Späicherfeeler feelgeschloen. Probéiert w.e.g. méi spéit nach eng Kéier.",
+            "unexpected": "Den Export ass feelgeschloen. Probéiert w.e.g. méi spéit nach eng Kéier."
+        },
+        "blockReason": {
+            "never_synced": "gouf nach ni synchroniséiert. Indexéiert de Chatbot nei an exportéiert en dann nach eng Kéier.",
+            "not_in_moodle": "gëtt et net méi a Moodle. Huelt en aus de Quelle vum Chatbot eraus."
+        },
+        "import": {
+            "option": "Aus engem Archiv importéieren",
+            "optionHint": "Hutt Dir e Chatbot aus Alice exportéiert?",
+            "title": "Aus engem Archiv importéieren",
+            "description": "Wielt e Chatbot-Archiv (.zip), dat aus Alice exportéiert gouf, vu maximal 100 MB. Den neie Chatbot ass privat, a seng Fichieren a Websäite ginn Ärer Bibliothéik bäigefüügt.",
+            "chooseFile": "Archiv wielen",
+            "dropHint": "oder hei erofloossen",
+            "selected": "{{name}} ({{size}})",
+            "submit": "Importéieren",
+            "importing": "Gëtt importéiert…",
+            "back": "Amplaz en neie Chatbot erstellen",
+            "rejected": "Dëst Archiv kann net importéiert ginn:",
+            "failed": "Den Import ass feelgeschloen an et gouf näischt erstallt. Probéiert w.e.g. nach eng Kéier."
+        },
+        "problem": {
+            "not_a_zip": "keen gëltegt Zip-Archiv",
+            "too_many_entries": "d'Archiv huet ze vill Entréeën",
+            "unpacked_too_large": "den Inhalt vum Archiv ass entpaakt ze grouss",
+            "unsafe_path": "d'Archiv enthält en onsécheren Pad",
+            "duplicate_entry": "d'Archiv enthält deeselwechte Pad zweemol",
+            "missing_manifest": "d'Archiv huet keng manifest.json",
+            "invalid_manifest": "d'manifest.json vum Archiv ass net gëlteg",
+            "unsupported_format": "dëst ass keen Alice-Chatbot-Archiv",
+            "newer_schema_version": "d'Archiv kënnt vun enger méi neier Alice-Versioun",
+            "invalid_field": "ongëlteg Chatbot-Astellung",
+            "missing_member": "e Fichier aus der Lëscht feelt am Archiv",
+            "unsupported_type": "Fichierstyp gëtt vun der Bibliothéik net akzeptéiert",
+            "file_too_large": "Fichier iwwer der Gréisstlimitt vun der Bibliothéik",
+            "not_a_course_package": "Zip-Fichier, deen e keen SCORM-, cmi5- oder H5P-Package ass",
+            "invalid_image": "keen PNG-, JPEG- oder WebP-Bild",
+            "image_too_large": "Bild iwwer der Limitt vu 5 MB",
+            "invalid_url": "Websäitenadress net akzeptéiert",
+            "invalid_crawl_settings": "ongëlteg Crawl-Astellungen",
+            "page_budget_exceeded": "ze vill Websäiten",
+            "storage_limit_exceeded": "Späicherlimit vun der Bibliothéik iwwerschratt",
+            "urls_disabled": "Websäite sinn op dësem Server ausgeschalt"
+        },
+        "report": {
+            "title": "Chatbot importéiert",
+            "filesCreated": "Fichieren, déi Ärer Bibliothéik bäigefüügt goufen: {{count}}",
+            "filesReused": "Fichieren, déi schonn an Ärer Bibliothéik waren an erëm benotzt ginn: {{names}}",
+            "filesMadeKnowledgeOnly": "Elo an all Äre Chatbots nëmme fir d'Wëssen: {{names}}",
+            "itemsNotImported": "Net importéiert Coursfichieren (am README vum Archiv opgelëscht): {{count}}",
+            "urlsCreated": "Websäiten, déi Ärer Bibliothéik bäigefüügt goufen: {{count}}",
+            "urlKept": "{{url}} war schonn an Ärer Bibliothéik a behält Är Crawl-Astellungen ({{keptDepth}} Link-Niveau(en), max. {{keptPages}} Säiten) amplaz där vum Archiv ({{archiveDepth}} Link-Niveau(en), max. {{archivePages}} Säiten).",
+            "scheduleImported": "De Plang fir den automateschen Update gouf importéiert.",
+            "scheduleDropped": "De Plang fir den automateschen Update gouf net importéiert, well de Chatbot keng Websäiten huet.",
+            "timezoneDiffers": "De Plang gouf an enger anerer Zäitzon festgeluecht: kontrolléiert seng Auerzäit an den Astellunge vum Chatbot.",
+            "reindexStarted": "D'Indexéierung huet ugefaang.",
+            "reindexFailed": "D'Indexéierung konnt net gestart ginn. Start se aus dem Chatbot-Editeur.",
+            "open": "Chatbot opmaachen"
+        }
     }
 }

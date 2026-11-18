@@ -29,25 +29,22 @@ describe('ChatInterfaceComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  // Stands in for the SVG mermaid renders inside the markdown output.
-  function renderDiagram(): SVGElement {
+  it('renders messages through the shared message list with the chatbot preview links', () => {
     component.messages.set([
       {
         id: 'assistant-1',
-        role: 'assistant' as const,
-        content: 'diagram',
+        role: 'assistant',
+        content: 'claim [3]',
         timestamp: new Date(),
+        citations: [{ id: 3, file_name: 'notes.pdf', file_id: 'f-3', score: 0.9 }],
       },
     ]);
     fixture.detectChanges();
-    const markdown: HTMLElement =
-      fixture.nativeElement.querySelector('markdown');
-    markdown.innerHTML = '<div class="mermaid"><svg id="diagram-1"></svg></div>';
-    return markdown.querySelector('svg')!;
-  }
 
-  it('zooms a diagram on click and restores it on the next click', () => {
-    const svg = renderDiagram();
+    expect(fixture.nativeElement.querySelector('.message-assistant')).toBeTruthy();
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('.citation-item');
+    expect(link.getAttribute('href')).toContain('/chatbots/test-bot/files/f-3/preview');
+  });
 
     svg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     fixture.detectChanges();
@@ -65,14 +62,14 @@ describe('ChatInterfaceComponent', () => {
     expect(fixture.nativeElement.querySelector('.diagram-zoom')).toBeNull();
   });
 
-  it('ignores clicks outside a diagram', () => {
-    renderDiagram();
-    const markdown: HTMLElement =
-      fixture.nativeElement.querySelector('markdown');
-
-    markdown.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.diagram-zoom')).toBeNull();
+  it('marks the last assistant message as streaming while an answer is loading', () => {
+    component.messages.set([
+      { id: 'user-1', role: 'user', content: 'q', timestamp: new Date() },
+      { id: 'assistant-1', role: 'assistant', content: 'partial', timestamp: new Date() },
+    ]);
+    component.isLoading.set(true);
+    expect(component.streamingMessageId()).toBe('assistant-1');
+    component.isLoading.set(false);
+    expect(component.streamingMessageId()).toBeNull();
   });
 });

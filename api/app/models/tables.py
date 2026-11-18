@@ -15,6 +15,11 @@ from app.models.enums import (
     JobFileState,
     JobStatus,
     KnowledgeBaseStatus,
+    OpeningQuestionSource,
+    RoomSummaryStatus,
+    SessionRoomStatus,
+    SupervisedSessionStatus,
+    UrlFetchStatus,
     UserRole,
 )
 
@@ -400,3 +405,195 @@ class JobEvent(SQLModel, table=True):
     message: str | None = None
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class SupervisedSession(SQLModel, table=True):
+    """A teacher-supervised, time-boxed run of one chatbot with a class.
+
+    Students join anonymously through rooms (see SessionRoom); the teacher
+    watches every room live. The session ends at ``ends_at`` at the latest.
+
+    ``access_code`` is set in OPEN mode only: the code students type on the
+    join page, with a pseudonym, to be given a free room. It is a classroom
+    code, not a user credential: it is short lived, printed on the hand-out
+    and only ever returned to the owner or an admin, so it is stored in
+    plaintext to stay printable. Access codes are unique across sessions and
+    rooms, since one join page resolves them all. Chatbot passwords are
+    unrelated and stay hashed.
+
+    ``chatbot_id`` is nullable with SET NULL so past sessions and their
+    summaries stay reviewable after the chatbot is deleted; ``chatbot_name``
+    keeps the name for display.
+    """
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(foreign_key="user.id", index=True)
+    chatbot_id: uuid.UUID | None = Field(
+        default=None, foreign_key="chatbot.id", ondelete="SET NULL", index=True
+    )
+    chatbot_name: str = Field(max_length=255)
+    title: str = Field(max_length=200)
+    # SessionIdentificationMode value
+    identification_mode: str
+    # InterfaceLanguage value, the language the room summaries are written in
+    language: str
+    status: str = Field(default=SupervisedSessionStatus.ACTIVE, index=True)
+    access_code: str | None = Field(
+        default=None, unique=True, index=True, max_length=64
+    )
+    # Welcome settings, editable while the session runs. NULL
+    # prompt_suggestions means the chatbot's own; otherwise a JSON object of
+    # per-language lists written for this session (possibly empty).
+    prompt_suggestions: str | None = None
+    # OpeningQuestionSource value; opening_question holds the JSON object of
+    # per-language questions only when the source is SESSION
+    opening_question_source: str = Field(default=OpeningQuestionSource.CHATBOT)
+    opening_question: str | None = None
+
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    ends_at: datetime = Field(index=True)
+    ended_at: datetime | None = None
+
+    rooms: list["SessionRoom"] = Relationship(
+        back_populates="session",
+        sa_relationship_kwargs={
+            "order_by": "SessionRoom.position",
+            "cascade": "all, delete-orphan",
+        },
+    )
+
+
+class SessionRoom(SQLModel, table=True):
+    """One conversation inside a supervised session: one student or one group
+    on one device.
+
+    ``join_code`` is the room's handle in its page URL and API paths. Students
+    reach it through the join page and never type it, and it is never
+    rotated. Revoking a device clears ``binding_nonce``, which is embedded in
+    the room cookie: the old cookie stops working and the room can be entered
+    again. ``binding_nonce`` NULL means no device holds the room.
+
+    ``access_code`` is set in NAMED mode only: the code that leads a student
+    straight to this room. It follows the same plaintext and uniqueness rules
+    as SupervisedSession.access_code.
+
+    Counters (``next_seq``, ``message_count``, ``flag_count``,
+    ``max_flag_severity``, ``last_activity_at``) are denormalised for the live
+    dashboard. Messages are deleted once the summary is stored
+    (``transcript_deleted_at``); flags survive because they carry no personal
+    data.
+    """
+
+    __table_args__ = (
+        UniqueConstraint("session_id", "position", name="uq_sessionroom_position"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    session_id: uuid.UUID = Field(
+        foreign_key="supervisedsession.id", ondelete="CASCADE", index=True
+    )
+    position: int
+    # preset name in NAMED mode; the student's pseudonym in OPEN mode, NULL
+    # until they join
+    name: str | None = Field(default=None, max_length=40)
+    join_code: str = Field(unique=True, index=True, max_length=16)
+    access_code: str | None = Field(
+        default=None, unique=True, index=True, max_length=64
+    )
+    status: str = Field(default=SessionRoomStatus.OPEN)
+
+    binding_nonce: str | None = Field(default=None, max_length=64)
+    bound_at: datetime | None = None
+
+    next_seq: int = Field(default=0)
+    message_count: int = Field(default=0)
+    last_activity_at: datetime | None = None
+    flag_count: int = Field(default=0)
+    # FlagSeverity value of the most severe undismissed flag, NULL when none
+    max_flag_severity: str | None = None
+    closed_at: datetime | None = None
+
+    summary_status: str = Field(default=RoomSummaryStatus.NONE)
+    # JSON RoomSummary (summary_service); NULL when there was nothing to
+    # summarise or generation failed
+    summary: str | None = None
+    # RoomSummaryErrorCode value when summary_status is failed
+    summary_error_code: str | None = None
+    summary_attempts: int = Field(default=0)
+    summary_generated_at: datetime | None = None
+    transcript_deleted_at: datetime | None = None
+
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    session: SupervisedSession = Relationship(back_populates="rooms")
+
+
+class RoomMessage(SQLModel, table=True):
+    """One transcript line of a room.
+
+    ``content`` is stored after PII redaction, so it only ever contains
+    ``[TYPE_N]`` placeholders where personal data was typed. ``seq`` is the
+    per-room ordering and the cursor clients use to resync after a reconnect.
+    """
+
+    __table_args__ = (
+        UniqueConstraint("room_id", "seq", name="uq_roommessage_room_seq"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    room_id: uuid.UUID = Field(
+        foreign_key="sessionroom.id", ondelete="CASCADE", index=True
+    )
+    seq: int
+    # RoomMessageRole value
+    role: str
+    content: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class RoomFlag(SQLModel, table=True):
+    """A detector hit on one student message.
+
+    ``details`` is a JSON list of ``{"type": ..., "score": ..., "masked": ...}``
+    entries: entity types, confidences and whether each was masked, never the
+    detected text, so a flag can outlive the transcript. ``message_id`` becomes NULL when the transcript is
+    deleted.
+    """
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    room_id: uuid.UUID = Field(
+        foreign_key="sessionroom.id", ondelete="CASCADE", index=True
+    )
+    message_id: uuid.UUID | None = Field(
+        default=None, foreign_key="roommessage.id", ondelete="SET NULL"
+    )
+    # FlagCategory value
+    category: str
+    # FlagSeverity value
+    severity: str
+    detector: str = Field(max_length=64)
+    details: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    dismissed_at: datetime | None = None
+
+
+class ChatCompletionError(SQLModel, table=True):
+    """A chat completion that failed after the request was accepted.
+
+    Metadata only: the conversation is never stored. ``message`` is the
+    exception text, capped in length; it can carry an upstream error body.
+    """
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC), index=True)
+    chatbot_id: uuid.UUID = Field(
+        foreign_key="chatbot.id", ondelete="CASCADE", index=True
+    )
+    # ChatEndpoint value
+    endpoint: str
+    # ChatErrorKind value
+    error_kind: str
+    status_code: int | None = None
+    exception_type: str = Field(max_length=128)
+    message: str
+    duration_ms: int

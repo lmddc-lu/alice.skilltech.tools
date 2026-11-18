@@ -1,0 +1,32 @@
+<nav class="dashboard-tabs" [attr.aria-label]="'overview.overview-title' | translate">
+  <a
+    class="dashboard-tab"
+    [routerLink]="['/chatbots']"
+    [class.active]="active() === 'chatbots'"
+    [attr.aria-current]="active() === 'chatbots' ? 'page' : null"
+  >
+    <img src="/icons/icon_chatbot2.svg" alt="" width="18" height="18" aria-hidden="true" />
+    {{ "overview.overview-title2" | translate }}
+  </a>
+  <a
+    class="dashboard-tab"
+    [routerLink]="['/library']"
+    [class.active]="active() === 'library'"
+    [attr.aria-current]="active() === 'library' ? 'page' : null"
+  >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+    </svg>
+    {{ "library.title" | translate }}
+  </a>
+  <a
+    class="dashboard-tab"
+    [routerLink]="['/sessions']"
+    [class.active]="active() === 'sessions'"
+    [attr.aria-current]="active() === 'sessions' ? 'page' : null"
+  >
+    <img src="/icons/users.svg" alt="" width="18" height="18" aria-hidden="true" />
+    {{ "sessions.tab" | translate }}
+  </a>
+</nav>

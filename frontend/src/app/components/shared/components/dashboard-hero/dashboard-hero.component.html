@@ -1,0 +1,8 @@
+<div class="create_chatbot">
+  <h1>{{ "overview.overview-title1" | translate }} <br /><span>{{
+      userName()
+    }}!</span></h1>
+  <ng-content />
+</div>
+
+<app-dashboard-tabs [active]="active()" />

@@ -20,6 +20,7 @@ from app.services.pii_filter_service import (
     StreamUnredactor,
     redact_messages,
     redact_text,
+    redact_text_with_entities,
 )
 from app.services.rag_service import HayhooksMessage
 
@@ -117,7 +118,117 @@ async def test_fails_closed_on_service_http_error(
 
     _install_transport(monkeypatch, server_error)
     with pytest.raises(HTTPException) as exc:
-        await redact_text("contact jean@lmddc.lu")
+        await redact_text("contact jean@lmddc.lu", PiiChoice.MASK)
+    assert exc.value.status_code == 502
+
+
+# --- redact_text_with_entities ----------------------------------------------
+
+
+async def test_entities_are_returned_without_surface_forms(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "redacted_text": "[FIRSTNAME_1] lives at [ADDRESS_1]",
+                "entities": [
+                    {
+                        "type": "FIRSTNAME",
+                        "start": 0,
+                        "end": 4,
+                        "score": 0.91,
+                        "surface": "Léa",
+                    },
+                    {
+                        "type": "ADDRESS",
+                        "start": 14,
+                        "end": 30,
+                        "score": 0.96,
+                        "surface": "14 rue des Bains",
+                    },
+                ],
+                "mapping": {
+                    "[FIRSTNAME_1]": "Léa",
+                    "[ADDRESS_1]": "14 rue des Bains",
+                },
+            },
+        )
+
+    _install_transport(monkeypatch, handler)
+    out = await redact_text_with_entities(
+        "Léa lives at 14 rue des Bains", PiiChoice.MASK
+    )
+    assert out.text == "[FIRSTNAME_1] lives at [ADDRESS_1]"
+    assert out.entities == [
+        EntityScore(type="FIRSTNAME", score=0.91, masked=True),
+        EntityScore(type="ADDRESS", score=0.96, masked=True),
+    ]
+    # the surface forms only travel in the mapping, never on the entities
+    assert all(not hasattr(e, "surface") for e in out.entities)
+
+
+async def test_always_masked_types_are_never_asked_about(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "redacted_text": "Kevin [IBAN_CODE_1]",
+                "entities": [
+                    {
+                        "type": "PERSON",
+                        "start": 0,
+                        "end": 5,
+                        "score": 0.9,
+                        "surface": "Kevin",
+                    },
+                    {
+                        "type": "IBAN_CODE",
+                        "start": 6,
+                        "end": 30,
+                        "score": 1.0,
+                        "surface": "LU28 0019 4006 4475 0000",
+                    },
+                ],
+                "mapping": {"[IBAN_CODE_1]": "LU28 0019 4006 4475 0000"},
+            },
+        )
+
+    _install_transport(monkeypatch, handler)
+    out = await redact_text_with_entities(
+        "Kevin LU28 0019 4006 4475 0000", PiiChoice.KEEP
+    )
+    assert out.to_confirm == [DetectedPii(type="PERSON", surface="Kevin")]
+    # kept: the name reaches the LLM, the IBAN never does
+    assert out.entities == [
+        EntityScore(type="PERSON", score=0.9, masked=False),
+        EntityScore(type="IBAN_CODE", score=1.0, masked=True),
+    ]
+
+
+async def test_blank_text_returns_no_entities(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(_request: httpx.Request) -> NoReturn:
+        raise AssertionError("PII service should not be called for blank text")
+
+    _install_transport(monkeypatch, boom)
+    out = await redact_text_with_entities("", PiiChoice.MASK)
+    assert out.text == ""
+    assert out.mapping == {}
+    assert out.entities == []
+
+
+async def test_fails_closed_on_malformed_service_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def malformed(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"unexpected": "shape"})
+
+    _install_transport(monkeypatch, malformed)
+    with pytest.raises(HTTPException) as exc:
+        await redact_text_with_entities("contact jean@lmddc.lu", PiiChoice.MASK)
     assert exc.value.status_code == 502
 
 

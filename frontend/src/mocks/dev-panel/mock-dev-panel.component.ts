@@ -13,6 +13,7 @@ import { ChatbotStatus } from '../../app/interfaces/chatbot-i';
 import { AuthService } from '../../app/services/core/auth.service';
 import { MockAuthService } from '../services/mock-auth.service';
 import { mockStore } from '../store/mock-store';
+import { resetSupervisedState } from '../store/supervised-store';
 import { SCENARIOS } from '../fixtures/scenarios';
 import { panelState } from './mock-dev-panel.state';
 
@@ -93,6 +94,7 @@ export class MockDevPanelComponent {
         `mockStore:snapshot:${scenario ?? '_default'}`
       );
       localStorage.removeItem('mockStore:currentScenario');
+      resetSupervisedState();
     } catch {
       /* ignore */
     }

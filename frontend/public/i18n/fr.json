@@ -638,7 +638,7 @@
         },
         "processing": {
             "title": "Traitement en cours",
-            "description": "Ce chatbot est en cours de préparation. Veuillez réessayer dans quelques instants."
+            "description": "Ce chatbot est en cours de préparation, ce qui peut prendre du temps. Revenez plus tard."
         },
         "disabled": {
             "title": "Chatbot indisponible",
@@ -693,5 +693,781 @@
         "confirmHeader": "Texte à enregistrer",
         "replaces": "remplace",
         "untitled": "Sans titre"
+    },
+    "library": {
+        "title": "Ma bibliothèque",
+        "myFiles": "Mes fichiers",
+        "moodleConnections": "Connexions Moodle",
+        "uploading": "Upload en cours...",
+        "selectedForChatbot": "sélectionné(s) pour ce chatbot",
+        "selectedSources": {
+            "one": "{{count}} source sélectionnée pour ce chatbot",
+            "other": "{{count}} sources sélectionnées pour ce chatbot"
+        },
+        "moodle": "Moodle",
+        "emptyFiles": "Aucun fichier dans votre bibliothèque. Envoyez des documents pour commencer.",
+        "emptyConnections": "Aucune connexion Moodle. Ajoutez-en une pour synchroniser des cours.",
+        "notLinked": "utilisé par aucun chatbot",
+        "courses": "cours",
+        "addConnection": "Ajouter une connexion",
+        "addUrls": "Ajouter des pages web",
+        "addSource": "Ajouter une source",
+        "addSourceFiles": "Fichiers",
+        "addSourceText": "Texte",
+        "addSourceMoodle": "Connexion Moodle",
+        "addSourceUrls": "Pages web",
+        "createConnection": "Créer la connexion",
+        "editConnection": "Modifier la connexion",
+        "connectionTokenKeepPlaceholder": "Laissez vide pour garder le jeton actuel",
+        "connectionName": "Nom de la connexion",
+        "connectionNamePlaceholder": "p. ex. Moodle de mon université",
+        "connectionSyncFailed": "La synchronisation des cours a échoué. Réessayez.",
+        "syncConnection": "Actualiser les cours",
+        "syncConnectionAndChatbots": "Actualiser les cours et mettre à jour {{count}} chatbot(s)",
+        "urlRefetchAndChatbots": "Récupérer à nouveau et mettre à jour {{count}} chatbot(s)",
+        "chatbotsUpdating": "Mise à jour lancée pour :",
+        "chatbotsUpdateFailed": "La mise à jour de {{count}} chatbot(s) n'a pas pu démarrer. Réessayez depuis la page du chatbot.",
+        "dismiss": "Fermer",
+        "loadFilesError": "Impossible de charger vos fichiers. Veuillez réessayer.",
+        "loadConnectionsError": "Impossible de charger vos connexions Moodle. Veuillez réessayer.",
+        "uploadError": "Échec de l'envoi. Veuillez réessayer.",
+        "unsupportedType": "Type de fichier non pris en charge",
+        "fileTooLarge": "Le fichier dépasse 100 Mo",
+        "notCoursePackage": "Ce fichier zip n'est pas un paquet SCORM, cmi5 ou H5P (imsmanifest.xml, cmi5.xml ou h5p.json doit se trouver à sa racine)",
+        "storageLimitReached": "Le stockage de votre bibliothèque est plein. Supprimez des fichiers pour en ajouter d'autres.",
+        "deleteBlocked": "Cet élément est utilisé par : {{names}}. Détachez-le d'abord de ces chatbots.",
+        "deleteBlockedShort": "Utilisé par des chatbots - détachez-le d'abord",
+        "deleteBlockedThisChatbot": "Utilisé par ce chatbot : retirez-le et enregistrez avant de le supprimer",
+        "deleteError": "Échec de la suppression. Veuillez réessayer.",
+        "knowledgeOnly": "Connaissance uniquement",
+        "knowledgeOnlyEnable": "Passer en connaissance uniquement : les chatbots l'utilisent pour répondre, mais ne le citent jamais, et les utilisateurs ne peuvent ni l'ouvrir ni le télécharger",
+        "knowledgeOnlyDisable": "Rendre citable : les chatbots peuvent le citer et les utilisateurs peuvent l'ouvrir depuis les citations",
+        "knowledgeOnlyError": "Échec de la mise à jour du fichier. Veuillez réessayer.",
+        "rename": "Renommer",
+        "renameHint": "Renommer : le nouveau nom s'affiche aussi dans les citations des chatbots",
+        "renameError": "Échec du renommage du fichier. Veuillez réessayer.",
+        "loadTextError": "Impossible de charger le contenu du texte. Veuillez réessayer.",
+        "saveTextError": "Échec de l'enregistrement du texte. Veuillez réessayer.",
+        "syncError": "Impossible de lancer la synchronisation des cours. Veuillez réessayer.",
+        "connectionCreateError": "Impossible de vérifier la connexion Moodle. Vérifiez l'URL et le jeton.",
+        "connectionUpdateError": "Impossible de mettre à jour la connexion Moodle. Vérifiez le jeton.",
+        "allSources": "Toutes les sources",
+        "textEntries": "Textes",
+        "urls": "Pages web",
+        "uploadFiles": "Ajouter des fichiers",
+        "dropHint": "Déposez des fichiers ici pour les ajouter à votre bibliothèque",
+        "totalSummary": {
+            "one": "{{count}} élément",
+            "other": "{{count}} éléments"
+        },
+        "storageUsage": "{{used}} sur {{limit}} utilisés",
+        "notUsed": "Non utilisé",
+        "usedByThisChatbot": "Utilisé par ce chatbot",
+        "openChatbot": "Ouvrir le chatbot {{name}}",
+        "emptyLibrary": "Votre bibliothèque est vide. Ajoutez des fichiers, du texte ou une connexion Moodle.",
+        "emptyTextEntries": "Pas encore de textes. Ajoutez du texte que vos chatbots doivent apprendre.",
+        "synced": "Synchronisé",
+        "lastRefreshed": "Dernière actualisation le {{time}}",
+        "syncing": "Synchronisation...",
+        "syncFailed": "Échec de la synchronisation",
+        "linkedToChatbot": "Liés à ce chatbot",
+        "fromYourLibrary": "Depuis votre bibliothèque",
+        "pickerHint": "Choisissez depuis votre bibliothèque. Tout nouvel élément ajouté ici y est aussi enregistré.",
+        "searchLibrary": "Rechercher dans la bibliothèque...",
+        "search": "Rechercher...",
+        "alsoUsedIn": "Aussi dans",
+        "noSearchResults": "Aucun élément de cette vue ne correspond à votre recherche.",
+        "usedByFilter": "Utilisé par",
+        "filterAll": "Tous",
+        "usedByCount": "{{count}} chatbots",
+        "filteredOn": "Filtré sur {{names}} · {{count}} élément(s)",
+        "selectAllVisible": "Tout sélectionner ({{count}})",
+        "clearFilter": "Effacer le filtre",
+        "clearSelection": "Effacer",
+        "emptyUrls": "Aucune page web dans votre bibliothèque",
+        "loadUrlsError": "Échec du chargement des pages web. Veuillez réessayer.",
+        "urlPlaceholder": "https://exemple.com/page",
+        "urlAdd": {
+            "one": "Ajouter {{count}} page web",
+            "other": "Ajouter {{count}} pages web"
+        },
+        "urlAddEmpty": "Ajouter",
+        "urlHint": "Uniquement des adresses https accessibles publiquement. Les pages sont récupérées à l'ajout puis à chaque mise à jour des chatbots qui les utilisent.",
+        "urlUsageWarning": "Cette fonctionnalité ne doit être utilisée qu'à des fins pédagogiques. Vous êtes responsable du contenu récupéré par son intermédiaire.",
+        "urlAddError": "Échec de l'ajout de la page web. Veuillez réessayer.",
+        "urlTooMany": "Jusqu'à {{max}} pages web peuvent être ajoutées à la fois. Retirez {{count}} ligne(s).",
+        "urlOpenPage": "Ouvrir la page dans un nouvel onglet",
+        "urlPasteLabel": "Pages web, une adresse par ligne",
+        "urlFollowLinks": "Ajouter aussi les sous-pages",
+        "urlCrawlDepth": "Profondeur",
+        "urlCrawlMaxPages": "Pages max.",
+        "urlCrawlHint": "Récupère aussi les pages du même site vers lesquelles chaque adresse renvoie, sous son chemin, jusqu'à {{max}} pages par adresse. Les pages exclues par le robots.txt du site sont ignorées.",
+        "urlCrawlEdit": "Modifier les paramètres des sous-pages",
+        "urlCrawlTitle": "Paramètres des sous-pages",
+        "urlCrawlRefetchHint": "L'enregistrement récupère à nouveau la page avec les nouveaux paramètres.",
+        "urlCrawlSaveError": "Échec de l'enregistrement des paramètres. Veuillez réessayer.",
+        "urlCrawlMaxPagesInvalid": "Entrez un nombre entier entre 1 et {{max}}.",
+        "urlCrawlChatbotBudget": "Ces paramètres dépasseraient les {{max}} pages web qu'un chatbot peut utiliser, pour : {{chatbots}}. Une exploration compte sa limite de pages.",
+        "urlCrawlLibraryBudget": "Ces paramètres dépasseraient les {{max}} pages web que votre bibliothèque peut contenir. Une exploration compte sa limite de pages.",
+        "urlBrowsePagesShort": "Voir les pages",
+        "urlViewText": "Voir le texte extrait",
+        "urlPageChars": "{{count}} caractères",
+        "urlPageKiloChars": "{{count}} K caractères",
+        "urlPageLowText": "peu de texte",
+        "urlRefetch": "Récupérer à nouveau",
+        "urlRefetchError": "Échec de la nouvelle récupération de la page web. Veuillez réessayer.",
+        "urlOverBudget": "Cette sélection dépasserait les {{max}} pages web qu'un chatbot peut utiliser. Une exploration compte sa limite de pages.",
+        "urlStatus": {
+            "readyShort": "Prête",
+            "pageCount": {
+                "one": "{{count}} page",
+                "other": "{{count}} pages"
+            },
+            "unusablePages": {
+                "one": "{{count}} page inutilisable",
+                "other": "{{count}} pages inutilisables"
+            },
+            "refreshedRelative": "Actualisée {{time}}",
+            "refreshedOn": "Actualisée le {{time}}",
+            "changedRelative": "modifiée {{time}}",
+            "previousKeptShort": "Copie précédente conservée",
+            "pagesDetail": "{{usable}} exploitable(s) · {{chars}} K caractères",
+            "pagesDetailCrawl": "{{usable}} exploitable(s) · {{chars}} K caractères · {{depth}} niveau(x) de liens, {{max}} pages max",
+            "pending": "Pas encore récupérée",
+            "fetching": "Récupération...",
+            "changedAt": "modifiée le {{time}}"
+        },
+        "urlFailure": {
+            "unreachable": "Inaccessible",
+            "not_found": "Page introuvable",
+            "blocked": "Bloquée ou connexion requise",
+            "login_required": "Connexion requise",
+            "nothing_extractable": "Aucun texte extractible",
+            "unsupported_content": "Type de contenu non pris en charge",
+            "fetch_failed": "Échec de la récupération",
+            "fetcher_unavailable": "Service de récupération indisponible"
+        },
+        "urlFailureHint": {
+            "unreachable": "Vérifiez l'adresse, ou réessayez plus tard si le site est hors ligne.",
+            "not_found": "Vérifiez l'adresse, puis récupérez-la à nouveau.",
+            "blocked": "Le site refuse la récupération automatique. Enregistrez la page en PDF et ajoutez-la comme fichier.",
+            "login_required": "Seules les pages publiques peuvent être récupérées. Enregistrez la page en PDF et ajoutez-la comme fichier.",
+            "nothing_extractable": "La page ne contient pas de texte lisible. Ajoutez son contenu comme fichier ou comme texte.",
+            "unsupported_content": "Téléchargez le document et ajoutez-le comme fichier.",
+            "fetch_failed": "Récupérez la page à nouveau.",
+            "fetcher_unavailable": "Réessayez plus tard."
+        },
+        "urlRejected": {
+            "invalid_url": "Adresse web invalide",
+            "too_long": "Cette adresse est trop longue",
+            "has_credentials": "Les adresses contenant un identifiant ou un mot de passe ne peuvent pas être utilisées",
+            "not_https": "L'adresse doit commencer par https://",
+            "unresolvable": "Ce site est introuvable. Vérifiez l'adresse.",
+            "private_address": "Cette adresse pointe vers un réseau privé ou interne et ne peut pas être utilisée",
+            "duplicate": "Déjà dans votre bibliothèque",
+            "library_full": "Votre bibliothèque a atteint sa limite de pages web. Supprimez-en pour en ajouter d'autres."
+        },
+        "notUsedElsewhere": "Pas utilisé par d'autres chatbots",
+        "pickerCourseCount": "{{count}} sur {{total}} sélectionné(s)",
+        "pickerSelectItem": "Sélectionner {{name}}",
+        "pickerPending": "Modifications non enregistrées",
+        "pickerToAdd": "À ajouter",
+        "pickerToRemove": "À retirer",
+        "pickerAddedCount": "+{{count}} à ajouter",
+        "pickerRemovedCount": "−{{count}} à retirer",
+        "pickerLoadError": "Impossible de charger vos sources. Veuillez réessayer.",
+        "pickerCoursesError": "Impossible de charger les cours Moodle. Veuillez réessayer.",
+        "pickerSaveError": "Impossible d'enregistrer vos modifications. Veuillez réessayer."
+    },
+    "filePreview": {
+        "close": "Fermer l'aperçu",
+        "download": "Télécharger",
+        "openInNewTab": "Ouvrir dans un nouvel onglet",
+        "unavailable": "Ce type de fichier ne peut pas être prévisualisé dans le navigateur. Téléchargez-le pour l'ouvrir."
+    },
+    "sessions": {
+        "tab": "Sessions",
+        "title": "Sessions",
+        "start": "Lancer une session",
+        "intro": "Une salle par apprenant ou par groupe",
+        "live": "En direct",
+        "past": "Terminées",
+        "backLive": "Sessions en direct",
+        "backPast": "Sessions terminées",
+        "liveNow": {
+            "one": "{{count}} session en direct",
+            "other": "{{count}} sessions en direct"
+        },
+        "emptyLive": "Aucune session en cours.",
+        "emptyLiveHint": "Les sessions lancées apparaissent ici pendant le cours, avec le temps restant et les alertes.",
+        "emptyPast": "Aucune session terminée pour le moment.",
+        "emptyPastHint": "Les sessions apparaissent ici une fois terminées, avec le résumé de chaque salle.",
+        "search": "Chercher une session",
+        "allChatbots": "Tous les chatbots",
+        "noResults": "Aucune session ne correspond à ces filtres.",
+        "table": {
+            "session": "Session",
+            "chatbot": "Chatbot",
+            "date": "Date",
+            "rooms": "Apprenants",
+            "flags": "Alertes",
+            "noFlags": "aucun",
+            "dateFormat": "EEE d MMM, HH:mm",
+            "dayFormat": "d MMM",
+            "dayYearFormat": "d MMM y",
+            "duration": "{{minutes}} min"
+        },
+        "status": {
+            "active": "En direct",
+            "ended": "Terminée"
+        },
+        "card": {
+            "rooms": {
+                "one": "{{count}} salle",
+                "other": "{{count}} salles"
+            },
+            "joined": {
+                "one": "apprenant connecté",
+                "other": "apprenants connectés"
+            },
+            "flagged": {
+                "one": "{{count}} signalée",
+                "other": "{{count}} signalées"
+            },
+            "alerts": {
+                "one": "{{count}} alerte",
+                "other": "{{count}} alertes"
+            },
+            "ends": "fin {{time}}",
+            "remaining": "encore {{minutes}} min",
+            "open": "Suivre en direct",
+            "rerun": "Réutiliser",
+            "rerunHint": "Créer une nouvelle session avec les mêmes réglages"
+        },
+        "errors": {
+            "loadFailed": "Impossible de charger les sessions. Veuillez réessayer.",
+            "createFailed": "Impossible de créer la session. Vérifiez le formulaire et réessayez.",
+            "actionFailed": "L'action a échoué. Veuillez réessayer.",
+            "chatbotLoadFailed": "Impossible de charger les réglages du chatbot. Ses options restent vides."
+        },
+        "create": {
+            "title": "Nouvelle session supervisée",
+            "steps": {
+                "basics": {
+                    "label": "Chatbot",
+                    "description": "Choisissez le chatbot avec lequel les apprenants vont échanger et nommez la session."
+                },
+                "rooms": {
+                    "label": "Salles",
+                    "description": "Choisissez comment les apprenants sont identifiés et combien de salles ouvrir."
+                },
+                "welcome": {
+                    "label": "Accueil",
+                    "description": "Ce que les apprenants voient en entrant dans leur salle. Par défaut, la session reprend les réglages du chatbot « {{name}} »."
+                },
+                "access": {
+                    "label": "Durée",
+                    "description": "Choisissez combien de temps la session reste ouverte."
+                },
+                "review": {
+                    "label": "Récapitulatif",
+                    "description": "Vérifiez les réglages avant de démarrer la session."
+                }
+            },
+            "chatbot": "Chatbot",
+            "name": "Nom de la session",
+            "namePlaceholder": "ex. 3eB · mardi 14h",
+            "identification": "Comment les apprenants sont-ils identifiés ?",
+            "named": "Je nomme les salles",
+            "namedHint": "Un apprenant ou un groupe par salle. Chaque salle reçoit son propre code.",
+            "open": "Les apprenants saisissent un pseudonyme",
+            "openHint": "Un seul code pour la classe : chaque apprenant le saisit avec un pseudonyme et reçoit une salle libre.",
+            "roomNames": "Noms des salles",
+            "roomNamesCount": "{{count}} salles (max {{max}})",
+            "roomCount": "Nombre de salles",
+            "roomCountHint": "Une salle par appareil.",
+            "endsAt": "Heure de fin",
+            "errors": {
+                "endsAtRange": "La fin doit être dans le futur et au plus {{hours}} heures plus tard.",
+                "basics": "Choisissez un chatbot et donnez un nom à la session pour continuer.",
+                "chatbotMissing": "Choisissez un chatbot.",
+                "rooms": "Ajoutez au moins 1 salle pour continuer.",
+                "welcome": "La question d'ouverture est vide : écrivez-en une, ou cliquez sur Valider pour n'en afficher aucune.",
+                "access": "Choisissez une heure de fin valide pour continuer."
+            },
+            "language": "Langue des résumés",
+            "languageHint": "La langue des résumés rédigés pour vous à la fermeture des salles.",
+            "cancel": "Annuler",
+            "previous": "Précédent",
+            "next": "Suivant",
+            "submit": "Lancer la session",
+            "submitting": "Lancement…",
+            "back": "Retour aux sessions",
+            "chatbotSearch": "Rechercher un chatbot",
+            "chatbotShowAll": "Afficher les {{count}} chatbots",
+            "chatbotShowLess": "Afficher moins",
+            "chatbotNoMatch": "Aucun chatbot ne correspond.",
+            "noChatbotTitle": "Vous n'avez pas encore de chatbot",
+            "noChatbotText": "Une session fait échanger vos apprenants avec l'un de vos chatbots. Créez-en un, puis revenez ici.",
+            "createChatbot": "Créer un chatbot",
+            "chatbotPreparing": "En préparation…",
+            "chatbotsPreparingHint": "Votre chatbot sera disponible dès que ses documents seront traités.",
+            "roomName": "Nom de la salle {{n}}",
+            "roomNamePlaceholder": "ex. Léa & Tom",
+            "addRoom": "Ajouter une salle",
+            "removeRoom": "Retirer la salle {{n}}",
+            "roomDuplicate": "Déjà dans la liste",
+            "namedNext": "Vous distribuerez un code par salle.",
+            "openNext": "Vous projetterez un seul code pour toute la classe.",
+            "duration": "Durée",
+            "durationOther": "Autre",
+            "durationOtherHint": "Choisir une heure de fin",
+            "endsAround": "fin vers {{time}}",
+            "endsToday": "Se termine aujourd'hui à {{time}}",
+            "endsTomorrow": "Se termine demain à {{time}}",
+            "startsOnLaunch": "La session démarre dès que vous la lancez ; la durée compte à partir de là.",
+            "options": "Options",
+            "editStep": "Modifier : {{step}}",
+            "backToReview": "Retour au récapitulatif",
+            "launchHint": "Les apprenants pourront rejoindre dès le lancement."
+        },
+        "welcome": {
+            "suggestions": {
+                "title": "Suggestions de prompts",
+                "hint": "Des questions d'exemple que l'apprenant peut toucher pour démarrer. Elles disparaissent après son premier message.",
+                "placeholder": "ex. Explique la différence entre un acide et une base",
+                "item": "Suggestion {{n}}",
+                "remove": "Supprimer la suggestion {{n}}",
+                "add": "Ajouter une suggestion",
+                "empty": "Aucune suggestion",
+                "edit": "Modifier les suggestions",
+                "reset": "Rétablir celles du chatbot",
+                "clear": "Ne pas afficher de suggestions"
+            },
+            "opening": {
+                "title": "Question d'ouverture",
+                "hint": "Le premier message du chatbot, affiché avant que l'apprenant écrive.",
+                "none": "Aucune",
+                "placeholder": "ex. Bonjour ! Sur quel point du cours voulez-vous travailler aujourd'hui ?",
+                "empty": "Aucune question d'ouverture : l'apprenant écrit en premier.",
+                "edit": "Modifier la question d'ouverture",
+                "reset": "Rétablir celle du chatbot",
+                "emptyHint": "Laissez vide pour n'afficher aucune question.",
+                "clear": "Ne pas afficher de question"
+            },
+            "review": {
+                "noSuggestions": "Aucune suggestion"
+            },
+            "modified": "Modifié pour cette session",
+            "cancel": "Annuler",
+            "done": "Valider"
+        },
+        "room": {
+            "unnamed": "Salle {{n}}",
+            "state": {
+                "waiting": "En attente",
+                "active": "Active",
+                "idle": "Inactive",
+                "paused": "En pause",
+                "closed": "Fermée",
+                "open": "Ouverte"
+            },
+            "messages": {
+                "one": "{{count}} message",
+                "other": "{{count}} messages"
+            },
+            "pause": "Pause",
+            "resume": "Reprendre",
+            "close": "Fermer la salle",
+            "closeConfirm": "Fermer cette salle ? C'est définitif : elle est résumée et sa transcription supprimée.",
+            "closeConfirmYes": "Oui, fermer",
+            "moreActions": "Plus d'actions",
+            "resetDevice": "Réinitialiser l'appareil",
+            "resetDeviceHint": "Détache l'appareil actuel pour qu'un autre puisse rejoindre avec le même lien.",
+            "seconds": "{{count}} s",
+            "minutes": "{{count}} min",
+            "flagged": "Salle signalée"
+        },
+        "flag": {
+            "category": {
+                "personal_data": "Données personnelles"
+            },
+            "severity": {
+                "low": "faible",
+                "medium": "moyen",
+                "high": "élevé"
+            },
+            "dismiss": "Ignorer",
+            "intervene": "Intervenir",
+            "removed": {
+                "name": "Un nom a été retiré d'un message",
+                "email": "Une adresse e-mail a été retirée d'un message",
+                "phone": "Un numéro de téléphone a été retiré d'un message",
+                "address": "Une adresse a été retirée d'un message",
+                "birthDate": "Une date de naissance a été retirée d'un message",
+                "ipAddress": "Une adresse IP a été retirée d'un message",
+                "bankAccount": "Un numéro de compte bancaire a été retiré d'un message",
+                "card": "Un numéro de carte bancaire a été retiré d'un message",
+                "idNumber": "Un numéro d'identité a été retiré d'un message",
+                "other": "Une donnée personnelle a été retirée d'un message",
+                "several": "Des données personnelles ont été retirées d'un message"
+            },
+            "sent": {
+                "name": "Un nom a été envoyé sans masquage",
+                "email": "Une adresse e-mail a été envoyée sans masquage",
+                "phone": "Un numéro de téléphone a été envoyé sans masquage",
+                "address": "Une adresse a été envoyée sans masquage",
+                "birthDate": "Une date de naissance a été envoyée sans masquage",
+                "ipAddress": "Une adresse IP a été envoyée sans masquage",
+                "bankAccount": "Un numéro de compte bancaire a été envoyé sans masquage",
+                "card": "Un numéro de carte bancaire a été envoyé sans masquage",
+                "idNumber": "Un numéro d'identité a été envoyé sans masquage",
+                "other": "Une donnée personnelle a été envoyée sans masquage",
+                "several": "Des données personnelles ont été envoyées sans masquage"
+            },
+            "markSeen": "Marquer comme vu"
+        },
+        "summary": {
+            "generating": "Résumé en cours…",
+            "failed": "Résumé indisponible ; la transcription a été supprimée comme prévu.",
+            "storageNotice": "Les transcriptions ont été supprimées à la fermeture des salles. Seuls ces résumés et le nombre de signalements sont conservés.",
+            "aiGenerated": "Les résumés sont rédigés par une IA et peuvent contenir des erreurs. Vérifiez-les avant de vous y fier.",
+            "exportPdf": "Exporter en PDF",
+            "noConversation": "Aucune conversation n'a eu lieu dans cette salle.",
+            "roomOpen": "Salle encore ouverte.",
+            "inactive": "Sans activité",
+            "noMessage": "Aucun message envoyé",
+            "neverJoined": "jamais connecté",
+            "participants": "Apprenants actifs",
+            "flaggedMessages": {
+                "one": "{{count}} message signalé",
+                "other": "{{count}} messages signalés"
+            },
+            "expandAll": "Tout déplier",
+            "collapseAll": "Tout replier",
+            "noDifficulty": "Aucune difficulté relevée",
+            "nothingNoted": "Rien de relevé",
+            "sections": {
+                "questions": "Questions posées",
+                "topics": "Sujets abordés",
+                "difficulties": "Points de difficulté",
+                "followUp": "Suivi suggéré"
+            }
+        },
+        "links": {
+            "title": "Accès des apprenants",
+            "close": "Fermer",
+            "intro": "Les apprenants ouvrent ce lien et saisissent leur code :",
+            "sessionCode": "Code de la session :",
+            "openHint": "Chaque apprenant saisit ce code puis son pseudonyme.",
+            "room": "Salle",
+            "code": "Code",
+            "qr": "QR",
+            "copy": "Copier",
+            "copied": "Copié",
+            "print": "Liste à imprimer",
+            "status": "Statut",
+            "joined": "Code utilisé",
+            "waiting": "En attente",
+            "copyCode": "Copier le code {{code}}",
+            "enlarge": "Agrandir le QR code de {{name}}",
+            "project": "Afficher en grand",
+            "closeStage": "Quitter l'affichage en grand"
+        },
+        "print": {
+            "button": "Imprimer",
+            "back": "Retour",
+            "scanToJoin": "Scannez pour rejoindre votre salle",
+            "scanToJoinSession": "Scannez pour rejoindre la session",
+            "code": "Code :"
+        },
+        "dashboard": {
+            "started": "démarrée à {{time}}",
+            "links": "Inviter",
+            "pauseAll": "Tout mettre en pause",
+            "resumeAll": "Tout reprendre",
+            "endSession": "Terminer la session",
+            "endConfirm": "Terminer la session pour toutes les salles ? Les transcriptions seront résumées puis supprimées.",
+            "endConfirmYes": "Oui, terminer",
+            "settings": "Réglages",
+            "moreActions": "Plus d'actions",
+            "toReview": "À regarder · {{count}}",
+            "ago": "il y a {{time}}",
+            "openRoom": "Ouvrir la salle",
+            "filterLabel": "Filtrer les salles",
+            "filters": {
+                "all": "Toutes",
+                "active": "Actives",
+                "idle": "Inactives",
+                "waiting": "En attente",
+                "paused": "En pause",
+                "closed": "Fermées"
+            },
+            "lastMessages": "Derniers messages",
+            "searchRoom": "Chercher une salle",
+            "noRooms": "Aucune salle ne correspond.",
+            "editWelcome": "Modifier l'accueil…"
+        },
+        "settings": {
+            "title": "Réglages de la session",
+            "intro": "Les nouvelles suggestions s'affichent tout de suite dans les salles ouvertes. La question d'ouverture s'applique aux salles rejointes à partir de maintenant.",
+            "save": "Enregistrer",
+            "saving": "Enregistrement…"
+        },
+        "connection": {
+            "connecting": "connexion",
+            "open": "en direct",
+            "reconnecting": "reconnexion",
+            "closed": "déconnecté"
+        },
+        "transcript": {
+            "student": "Apprenant",
+            "roomTabs": "Salles",
+            "joinedAt": "rejointe à {{time}}",
+            "messageNumber": "message {{n}}",
+            "deleted": "La transcription de cette salle a été supprimée ; son résumé est sur la page de la session.",
+            "empty": "Pas encore de messages.",
+            "composerPlaceholder": "Écrire à {{room}} en tant qu'enseignant·e…",
+            "send": "Envoyer"
+        },
+        "rail": {
+            "label": "Salles",
+            "search": "Rechercher un apprenant",
+            "overview": "Vue d'ensemble",
+            "alerts": "Alertes",
+            "followUp": "À relancer",
+            "active": "Actifs",
+            "closed": "Fermées",
+            "idleFor": "inactive {{time}}",
+            "notJoined": "pas connecté",
+            "paused": "en pause",
+            "closedLabel": "fermée",
+            "unread": "nouveaux messages"
+        },
+        "noChatbotTitle": "Commencez par créer un chatbot",
+        "noChatbotHint": "Une session supervisée fait discuter vos apprenants avec l'un de vos chatbots, sous votre regard."
+    },
+    "room": {
+        "loading": "Ouverture de la salle…",
+        "unavailable": {
+            "title": "Cette salle n'est pas disponible",
+            "room_not_found": "Ce lien ne mène à aucune salle. Vérifiez-le avec votre enseignant·e.",
+            "session_ended": "Cette session est terminée.",
+            "room_closed": "Votre enseignant·e a fermé cette salle.",
+            "rate_limited": "Trop de personnes se connectent depuis ce réseau en ce moment. Attendez une minute, puis rechargez la page.",
+            "load_failed": "La salle n'a pas pu être chargée. Vérifiez votre connexion, puis rechargez la page."
+        },
+        "entry": {
+            "title": "Rejoindre une salle",
+            "description": "Saisissez le code donné par votre enseignant·e.",
+            "codeLabel": "Code",
+            "codePlaceholder": "ex. ABC234",
+            "continue": "Continuer",
+            "checking": "Vérification…",
+            "errors": {
+                "room_not_found": "Ce code ne correspond à aucune salle. Vérifiez-le avec votre enseignant·e.",
+                "session_ended": "Cette session est terminée.",
+                "failed": "Impossible de vérifier le code. Réessayez.",
+                "rate_limited": "Trop de personnes se connectent depuis ce réseau en ce moment. Attendez une minute et réessayez.",
+                "not_bound": "Ce navigateur n'est pas encore dans cette salle. Entrez votre code pour la rejoindre ici."
+            }
+        },
+        "gate": {
+            "title": "Rejoindre la salle",
+            "endsAt": "se termine à {{time}}",
+            "pseudonymLabel": "Votre nom ou votre pseudo",
+            "pseudonymPlaceholder": "ex. Léa W.",
+            "transparencyTitle": "Avant de commencer",
+            "transparency": "Votre enseignant·e peut lire cette conversation pendant la session.",
+            "enter": "Entrer dans la salle",
+            "entering": "Entrée…",
+            "errors": {
+                "failed": "Impossible d'entrer dans la salle. Réessayez.",
+                "room_full": "Quelqu'un est déjà dans cette salle sur un autre appareil. Demandez à votre enseignant·e.",
+                "session_full": "Toutes les salles de cette session sont occupées. Demandez à votre enseignant·e.",
+                "pseudonym_required": "Indiquez un nom ou un pseudo.",
+                "room_closed": "Votre enseignant·e a fermé cette salle.",
+                "room_paused": "Cette salle est en pause. Réessayez dans un instant.",
+                "room_access_revoked": "Votre enseignant·e a réinitialisé cette salle. Saisissez à nouveau votre code pour continuer.",
+                "pii_filter_unavailable": "La salle n'est pas disponible pour le moment. Réessayez dans un instant.",
+                "rate_limited": "Trop de personnes se connectent depuis ce réseau en ce moment. Attendez une minute et réessayez."
+            }
+        },
+        "chat": {
+            "supervisedHint": "Votre enseignant·e peut lire cette conversation",
+            "ended": "La session est terminée.",
+            "closed": "Votre enseignant·e a fermé cette salle.",
+            "paused": "Votre enseignant·e a mis cette salle en pause. Patientez un instant.",
+            "closingSoon": "La session se termine dans {{minutes}} min. Terminez votre question.",
+            "composerDisabled": "Cette salle n'accepte pas de messages pour le moment",
+            "composerFinished": "Cette salle n'accepte plus de messages",
+            "errors": {
+                "failed": "Votre message n'a pas pu être envoyé. Réessayez.",
+                "room_paused": "Cette salle est en pause.",
+                "room_closed": "Cette salle est fermée.",
+                "session_ended": "La session est terminée.",
+                "pii_filter_unavailable": "Les messages ne peuvent pas être vérifiés pour le moment. Réessayez dans un instant.",
+                "chatbot_unavailable": "Le chatbot n'est pas disponible.",
+                "chatbot_no_content": "Ce chatbot n'a pas encore de contenu. Prévenez votre enseignant·e.",
+                "network": "Votre message n'a pas été envoyé : pas de connexion. Vérifiez votre connexion internet et renvoyez-le."
+            }
+        },
+        "piiConfirm": {
+            "title": "Informations personnelles détectées",
+            "message": "Les passages surlignés semblent être des informations personnelles. Vous pouvez les masquer avant l'envoi à l'IA. Si vous envoyez ce message, votre enseignant·e en sera prévenu·e.",
+            "edit": "Modifier",
+            "keep": "Envoyer tel quel",
+            "mask": "Masquer et envoyer",
+            "maskedWord": "Masqué pour l'IA"
+        },
+        "flagged": {
+            "notice": "Quelque chose dans votre message ressemblait à une donnée personnelle (un nom, une adresse, un e-mail…) et votre enseignant·e a été prévenu·e. Rien d'autre ne change : vous pouvez continuer."
+        }
+    },
+    "reindexConfirm": {
+        "title": "Lancer la mise à jour ?",
+        "body": "Cette action va relire les sources pour mettre à jour le contenu. Les gros fichiers et les pages web avec de nombreuses sous-pages peuvent prendre du temps.",
+        "chatbots": "Chatbot(s) mis à jour : {{names}}",
+        "cancel": "Annuler",
+        "confirm": "Lancer la mise à jour"
+    },
+    "deleteChatbotConfirm": {
+        "title": "Supprimer le chatbot ?",
+        "body": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible.",
+        "cancel": "Annuler",
+        "confirm": "Supprimer le chatbot"
+    },
+    "deleteUrlConfirm": {
+        "title": "Supprimer la page web ?",
+        "body": "Supprimer cette page web de votre bibliothèque ? Cette action est irréversible.",
+        "cancel": "Annuler",
+        "confirm": "Supprimer la page web"
+    },
+    "deleteFileConfirm": {
+        "title": "Supprimer le fichier ?",
+        "body": "Supprimer définitivement ce fichier ?",
+        "cancel": "Annuler",
+        "confirm": "Supprimer le fichier"
+    },
+    "deleteConnectionConfirm": {
+        "title": "Supprimer la connexion Moodle ?",
+        "body": "Supprimer définitivement cette connexion Moodle ?",
+        "cancel": "Annuler",
+        "confirm": "Supprimer la connexion"
+    },
+    "rotateApiKeyConfirm": {
+        "title": "Régénérer la clé API ?",
+        "body": "Régénérer la clé API invalidera immédiatement l'actuelle. Toute intégration l'utilisant devra être mise à jour. Continuer ?",
+        "cancel": "Annuler",
+        "confirm": "Régénérer la clé"
+    },
+    "leaveWizardConfirm": {
+        "title": "Quitter cette page ?",
+        "body": "Êtes-vous sûr de vouloir partir ? Votre progression sera perdue.",
+        "cancel": "Rester",
+        "confirm": "Quitter"
+    },
+    "discardSourcesConfirm": {
+        "title": "Abandonner les modifications ?",
+        "body": "Vous avez des modifications non enregistrées. Fermer sans enregistrer ?",
+        "cancel": "Continuer la modification",
+        "confirm": "Abandonner les modifications"
+    },
+    "chatbotArchive": {
+        "export": {
+            "title": "Exporter",
+            "description": "Téléchargez ce chatbot sous forme d'archive zip avec ses paramètres, son apparence, les fichiers de la bibliothèque, le contenu des cours Moodle et les adresses des pages web. Une autre instance d'Alice peut l'importer, et l'archive peut être ouverte sans Alice.",
+            "start": "Exporter le chatbot",
+            "starting": "Démarrage de l'export…",
+            "waiting": "En attente du démarrage de l'export…",
+            "ready": "Archive prête ({{size}})",
+            "download": "Télécharger l'archive",
+            "temporary": "Temporaire",
+            "expiresInHours": {
+                "one": "Disponible encore {{count}} heure, jusqu'au {{time}}. Elle sera ensuite supprimée : téléchargez-la pour en garder une copie.",
+                "other": "Disponible encore {{count}} heures, jusqu'au {{time}}. Elle sera ensuite supprimée : téléchargez-la pour en garder une copie."
+            },
+            "expiresInMinutes": {
+                "one": "Disponible encore {{count}} minute, jusqu'au {{time}}. Elle sera ensuite supprimée : téléchargez-la pour en garder une copie.",
+                "other": "Disponible encore {{count}} minutes, jusqu'au {{time}}. Elle sera ensuite supprimée : téléchargez-la pour en garder une copie."
+            },
+            "expiresSoon": "Cette archive va bientôt être supprimée : téléchargez-la maintenant pour en garder une copie.",
+            "overImportCap": "Cette archive dépasse 100 Mo : aucune instance d'Alice ne l'importera. Vous pouvez quand même la télécharger et la conserver en dehors d'Alice.",
+            "startFailed": "Impossible de démarrer l'export. Veuillez réessayer.",
+            "loadFailed": "Impossible de charger l'état de l'export.",
+            "stalled": "L'export s'est arrêté avant la fin, par exemple pendant une mise à jour d'Alice. Exportez à nouveau le chatbot.",
+            "cancelled": "L'export a été annulé. Exportez à nouveau le chatbot.",
+            "unknownCourse": "Cours {{id}}",
+            "tokenHint": "Sa dernière synchronisation a été refusée par Moodle : corrigez le jeton Moodle ou retirez le cours."
+        },
+        "errorCode": {
+            "export_already_running": "Un export de ce chatbot est déjà en cours.",
+            "courses_never_synced": "L'export n'est pas possible tant que tous les cours Moodle liés n'ont pas été synchronisés :",
+            "export_not_ready": "L'archive n'est pas encore prête.",
+            "archive_deleted": "L'archive n'est plus disponible. Exportez à nouveau le chatbot pour la télécharger.",
+            "archive_too_large": "Cette archive fait {{size}}, au-delà de la limite d'import de {{limit}}. L'expéditeur doit réduire les sources du chatbot et l'exporter à nouveau.",
+            "export_publish_failed": "L'export n'a pas pu être mis en file d'attente. Veuillez réessayer dans un instant."
+        },
+        "exportError": {
+            "missing_course_cache": "Le contenu d'un cours Moodle lié est manquant. Réindexez le chatbot, puis exportez-le à nouveau.",
+            "storage_error": "L'export a échoué à cause d'une erreur de stockage. Veuillez réessayer plus tard.",
+            "unexpected": "L'export a échoué. Veuillez réessayer plus tard."
+        },
+        "blockReason": {
+            "never_synced": "n'a jamais été synchronisé. Réindexez le chatbot, puis exportez-le à nouveau.",
+            "not_in_moodle": "n'existe plus dans Moodle. Retirez-le des sources du chatbot."
+        },
+        "import": {
+            "option": "Importer une archive",
+            "optionHint": "Vous avez exporté un chatbot depuis Alice ?",
+            "title": "Importer une archive",
+            "description": "Choisissez une archive de chatbot (.zip) exportée depuis Alice, de 100 Mo au plus. Le nouveau chatbot est privé, et ses fichiers et pages web sont ajoutés à votre bibliothèque.",
+            "chooseFile": "Choisir une archive",
+            "dropHint": "ou déposez-la ici",
+            "selected": "{{name}} ({{size}})",
+            "submit": "Importer",
+            "importing": "Import en cours…",
+            "back": "Créer plutôt un nouveau chatbot",
+            "rejected": "Cette archive ne peut pas être importée :",
+            "failed": "L'import a échoué et rien n'a été créé. Veuillez réessayer."
+        },
+        "problem": {
+            "not_a_zip": "archive zip non valide",
+            "too_many_entries": "l'archive contient trop d'entrées",
+            "unpacked_too_large": "le contenu de l'archive est trop volumineux une fois décompressé",
+            "unsafe_path": "l'archive contient un chemin non sûr",
+            "duplicate_entry": "l'archive contient deux fois le même chemin",
+            "missing_manifest": "l'archive n'a pas de manifest.json",
+            "invalid_manifest": "le manifest.json de l'archive n'est pas valide",
+            "unsupported_format": "ce n'est pas une archive de chatbot Alice",
+            "newer_schema_version": "l'archive provient d'une version plus récente d'Alice",
+            "invalid_field": "paramètre du chatbot non valide",
+            "missing_member": "un fichier listé manque dans l'archive",
+            "unsupported_type": "type de fichier non accepté par la bibliothèque",
+            "file_too_large": "fichier au-delà de la taille maximale de la bibliothèque",
+            "not_a_course_package": "fichier zip qui n'est pas un paquet SCORM, cmi5 ou H5P",
+            "invalid_image": "pas une image PNG, JPEG ou WebP",
+            "image_too_large": "image au-delà de la limite de 5 Mo",
+            "invalid_url": "adresse de page web non acceptée",
+            "invalid_crawl_settings": "paramètres d'exploration non valides",
+            "page_budget_exceeded": "trop de pages web",
+            "storage_limit_exceeded": "limite de stockage de la bibliothèque dépassée",
+            "urls_disabled": "les pages web sont désactivées sur ce serveur"
+        },
+        "report": {
+            "title": "Chatbot importé",
+            "filesCreated": "Fichiers ajoutés à votre bibliothèque : {{count}}",
+            "filesReused": "Fichiers déjà dans votre bibliothèque, réutilisés : {{names}}",
+            "filesMadeKnowledgeOnly": "Désormais connaissance uniquement dans tous vos chatbots : {{names}}",
+            "itemsNotImported": "Fichiers de cours non importés (listés dans le README de l'archive) : {{count}}",
+            "urlsCreated": "Pages web ajoutées à votre bibliothèque : {{count}}",
+            "urlKept": "{{url}} était déjà dans votre bibliothèque et garde vos paramètres d'exploration ({{keptDepth}} niveau(x) de liens, {{keptPages}} pages max.) au lieu de ceux de l'archive ({{archiveDepth}} niveau(x) de liens, {{archivePages}} pages max.).",
+            "scheduleImported": "La planification de mise à jour automatique a été importée.",
+            "scheduleDropped": "La planification de mise à jour automatique n'a pas été importée, car le chatbot n'a pas de pages web.",
+            "timezoneDiffers": "La planification a été définie dans un autre fuseau horaire : vérifiez son heure dans les paramètres du chatbot.",
+            "reindexStarted": "L'indexation a démarré.",
+            "reindexFailed": "L'indexation n'a pas pu démarrer. Lancez-la depuis l'éditeur du chatbot.",
+            "open": "Ouvrir le chatbot"
+        }
     }
 }

@@ -180,13 +180,61 @@ Follow-up question: {question}
 
 Standalone search query:"""
 
+# End-of-room summaries for supervised sessions. One non-streaming call per
+# room, run from a scheduler sweep, so the same explicit bounds as the rewrite
+# apply: per-attempt timeout, one retry, capped output. The transcript is cut
+# to SUMMARIZE_TRANSCRIPT_MAX_CHARS so the prompt fits the 16k context window
+# (about 3.5 chars per token leaves room for the instructions and the answer).
+SUMMARIZE_TIMEOUT = float(_get_env_from_colab_or_os("SUMMARIZE_TIMEOUT") or "60")
+SUMMARIZE_MAX_RETRIES = int(_get_env_from_colab_or_os("SUMMARIZE_MAX_RETRIES") or "1")
+SUMMARIZE_MAX_TOKENS = int(_get_env_from_colab_or_os("SUMMARIZE_MAX_TOKENS") or "1200")
+SUMMARIZE_TRANSCRIPT_MAX_CHARS = int(
+    _get_env_from_colab_or_os("SUMMARIZE_TRANSCRIPT_MAX_CHARS") or "40000"
+)
 
 
-    files = [
-        str(file_path) for file_path in INGEST_FOLDER.iterdir() if file_path.is_file()
-    ]
+# Session language codes (frontend locales) to the language name the summary
+# prompt asks for.
+SUMMARIZE_LANGUAGES = {
+    "fr": "French",
+    "de": "German",
+    "en": "English",
+    "lb": "Luxembourgish",
+}
+# Written for a teacher reviewing one student's (or group's) conversation after
+# the transcript is deleted. Placeholders like [PERSON_1] are redacted personal
+# data and must stay opaque in the summary. The reply is a JSON object whose
+# shape the generator enforces (RoomSummary in the summarize wrapper); the
+# field names below match it.
+SUMMARIZE_TEMPLATE = """You write a short report for a teacher about one conversation \
+between a student (or a small group) and a course chatbot during a supervised \
+classroom session. The teacher will only keep this report; the transcript is deleted.
 
-    if not files:
-        raise ValueError(f"No files found in '{INGEST_FOLDER}' folder")
+Answer with a JSON object. Each field is a list of a few short points written \
+in {language}, as plain text without Markdown:
+- questions: the questions the student asked.
+- topics: the topics covered.
+- difficulties: the points the student found difficult.
+- flagged: the flagged content.
+- follow_up: a suggested follow-up for the teacher.
+Leave a list empty when there is nothing to report; never write a point that \
+only says there is nothing.
 
-    return files
+Rules:
+- Tokens such as [PERSON_1], [EMAIL_ADDRESS_1] or [STREET_ADDRESS_1] mark \
+personal data that was removed. Refer to them only as "personal data"; never \
+guess what they were.
+- For flagged, report only what the flag summary below states. Do not infer or \
+add anything.
+- Do not quote long passages; paraphrase.
+{truncation_note}
+Room: {room_label}
+Flag summary: {flag_summary}
+
+Transcript:
+{transcript}
+"""
+SUMMARIZE_TRUNCATION_NOTE = (
+    "- The transcript below was cut to its beginning because the conversation "
+    "was long; say so in one last point of topics.\n"
+)

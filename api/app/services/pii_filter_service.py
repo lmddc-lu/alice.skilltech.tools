@@ -30,6 +30,7 @@ from collections.abc import Callable
 
 import httpx
 from fastapi import HTTPException
+from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
 from app.models.enums import PiiChoice
@@ -155,9 +156,9 @@ async def redact_text_with_entities(text: str, choice: PiiChoice) -> RedactedTex
     """Redact PII in a single string via the pii-filter service, as ``choice``
     asks.
 
-    Returns ``(redacted_text, mapping)`` where mapping is ``{placeholder:
-    surface}``. Returns the text unchanged with an empty mapping when there is
-    nothing to scan. Raises HTTPException(502) if the service is unreachable."""
+    Returns the text unchanged with no mapping and no entities when there is
+    nothing to scan. Raises HTTPException(502) if the service is unreachable
+    or answers with something that is not a RedactResponse."""
     if not text or not text.strip():
         return RedactedText(text=text, mapping={}, entities=[], to_confirm=[])
 
@@ -170,10 +171,7 @@ async def redact_text_with_entities(text: str, choice: PiiChoice) -> RedactedTex
                 timeout=_TIMEOUT,
             )
             response.raise_for_status()
-            data = response.json()
-            elapsed_ms = (time.perf_counter() - start) * 1000
-            logger.info("PII redaction took %.1f ms (%d chars)", elapsed_ms, len(text))
-            return data.get("redacted_text", text), data.get("mapping", {})
+            wire = _PiiRedactResponseWire.model_validate(response.json())
     except (httpx.TimeoutException, httpx.ConnectError) as exc:
         # Fail closed: never forward unredacted PII when the filter is on.
         logger.error("PII filter service unavailable: %s", exc)
@@ -188,6 +186,39 @@ async def redact_text_with_entities(text: str, choice: PiiChoice) -> RedactedTex
             status_code=502,
             detail="PII filter failed to process the message; chat blocked.",
         )
+    except ValidationError as exc:
+        logger.error("PII filter service returned an invalid response: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="PII filter returned an unreadable response; chat blocked.",
+        )
+
+    elapsed_ms = (time.perf_counter() - start) * 1000
+    logger.info("PII redaction took %.1f ms (%d chars)", elapsed_ms, len(text))
+    return RedactedText(
+        text=wire.redacted_text,
+        mapping=wire.mapping,
+        entities=[
+            EntityScore(
+                type=e.type, score=e.score, masked=is_masked_type(e.type, choice)
+            )
+            for e in wire.entities
+        ],
+        to_confirm=[
+            DetectedPii(type=e.type, surface=e.surface)
+            for e in wire.entities
+            if e.type not in ALWAYS_MASKED_TYPES
+        ],
+    )
+
+
+async def redact_text(text: str, choice: PiiChoice) -> tuple[str, dict[str, str]]:
+    """Redact PII in a single string and return ``(redacted_text, mapping)``.
+
+    Same behaviour as ``redact_text_with_entities`` for callers that only need
+    the text and the placeholder mapping."""
+    redacted = await redact_text_with_entities(text, choice)
+    return redacted.text, redacted.mapping
 
 
 def _placeholder_type(placeholder: str) -> str:

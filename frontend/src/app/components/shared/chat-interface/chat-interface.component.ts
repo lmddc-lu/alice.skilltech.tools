@@ -10,15 +10,19 @@ import {
   ChangeDetectorRef,
   DestroyRef,
   inject,
+  viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../../environments/environment';
-import { MarkdownComponent } from 'ngx-markdown';
 import { ChatbotPersonaType } from '../../../interfaces/chatbot-i';
 import { LanguageSelectorComponent } from '../components/language-selector/language-selector.component';
-import { MlangPipe } from '../../../core/mlang.pipe';
+import { ConversationMenuComponent } from '../components/conversation-menu/conversation-menu.component';
+import {
+  ChatMessageListComponent,
+  StreamIndicator,
+} from '../chat-message-list/chat-message-list.component';
 
 interface Citation {
   id: number;
@@ -93,8 +97,8 @@ interface ChatMessage {
         }
       </div>
 
-      <div class="chat-messages" #messagesContainer>
-        @if (messages().length === 0) {
+      <div class="chat-messages" #messagesContainer (scroll)="messageList()?.hideCitationTooltip()">
+        @if (displayMessages().length === 0) {
         <div class="chat-empty-state">
           <img
             [src]="effectiveAvatarUrl()"
@@ -232,26 +236,6 @@ interface ChatMessage {
             </div>
             }
           </div>
-          } @if (showSearchingIndicator() || showThinkingIndicator()) {
-          <div class="message message-assistant">
-            <div class="message-avatar" [class.has-custom-avatar]="hasCustomAvatar()">
-              <img [src]="effectiveAvatarUrl()" alt="Assistant" />
-            </div>
-            <div class="message-content">
-              @if (showSearchingIndicator()) {
-              <div class="message-thinking" role="status" [attr.aria-label]="'chat.searching' | translate">
-                <img src="/icons/search.svg" alt="" class="thinking-icon" width="16" height="16" />
-                <span class="thinking-label">{{ 'chat.searching' | translate }}</span>
-              </div>
-              } @else {
-              <div class="message-thinking" role="status" [attr.aria-label]="'chat.thinking' | translate">
-                <img src="/icons/stars_yellow.svg" alt="" class="thinking-icon" width="16" height="16" />
-                <span class="thinking-label">{{ 'chat.thinking' | translate }}</span>
-              </div>
-              }
-            </div>
-          </div>
-          }
         </div>
         }
       </div>
@@ -281,6 +265,7 @@ interface ChatMessage {
             (blur)="isInputFocused.set(false)"
             [placeholder]="'chat.typeMessage' | translate"
             rows="1"
+            enterkeyhint="send"
           ></textarea>
           <button
             class="btn btn-primary btn-send"
@@ -296,26 +281,6 @@ interface ChatMessage {
       <p class="disclaimer">
         {{ 'chat.aiDisclaimer' | translate }}
       </p>
-
-      @if (diagramZoomed()) {
-      <div
-        class="diagram-zoom"
-        role="dialog"
-        aria-modal="true"
-        [attr.aria-label]="'chat.enlargedDiagram' | translate"
-        (click)="closeDiagramZoom()"
-        (document:keydown.escape)="closeDiagramZoom()"
-      >
-        <button
-          type="button"
-          class="diagram-zoom-close"
-          [attr.aria-label]="'chat.dismiss' | translate"
-        >
-          ✕
-        </button>
-        <div class="diagram-zoom-content" #diagramZoomContent></div>
-      </div>
-      }
     </div>
   `,
   styleUrl: './chat-interface.component.scss',
@@ -329,8 +294,6 @@ export class ChatInterfaceComponent {
 
   // Bumps when the on-disk message schema changes, discard older payloads.
   private static readonly STORAGE_VERSION = 1;
-  // How long the copy button keeps its checkmark after a successful copy.
-  private static readonly COPIED_FEEDBACK_MS = 2000;
   private historyLoaded = false;
 
   constructor() {
@@ -359,22 +322,6 @@ export class ChatInterfaceComponent {
       }
       if (this.isLoading()) return;
       this.saveMessagesToStorage(id, msgs);
-    });
-
-    const hoverQuery = window.matchMedia('(hover: none)');
-    const onHoverChange = (e: MediaQueryListEvent) => this.hoverless.set(e.matches);
-    hoverQuery.addEventListener('change', onHoverChange);
-    this.destroyRef.onDestroy(() =>
-      hoverQuery.removeEventListener('change', onHoverChange)
-    );
-
-    // Lazy-load mermaid the first time a finalized message contains a diagram.
-    effect(() => {
-      if (this.mermaidLoaded()) return;
-      const needsMermaid = this.messages().some(
-        (m) => !this.isMessageStreaming(m) && m.content.includes('```mermaid')
-      );
-      if (needsMermaid) this.ensureMermaid();
     });
   }
 
@@ -504,6 +451,12 @@ export class ChatInterfaceComponent {
     return lastMessage.role === 'assistant' && this.isLoading();
   });
 
+  // The assistant message still being generated: the last one, while loading.
+  streamingMessageId = computed(() => {
+    const msgs = this.messages();
+    return this.hasStreamingMessage() ? msgs[msgs.length - 1].id : null;
+  });
+
   // Request sent, but no stream chunk has arrived yet: the server is
   // retrieving context (embed query, Qdrant search, prompt build).
   showSearchingIndicator = computed(() => {
@@ -518,85 +471,11 @@ export class ChatInterfaceComponent {
     );
   });
 
-
-  // Renumber citations to sequential display ids based on first appearance,
-  // so [1] and [5] render as [1] and [2] without visible gaps.
-  private buildCitationRemap(content: string): Map<number, number> {
-    const remap = new Map<number, number>();
-    const regex = /(?:\[(\d+)\](?!\())|(?:【(\d+)】)/g;
-    let counter = 1;
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(content)) !== null) {
-      const originalId = parseInt(match[1] || match[2], 10);
-      if (!remap.has(originalId)) {
-        remap.set(originalId, counter++);
-      }
-    }
-    return remap;
-  }
-
-  // KaTeX math spans ($$...$$ and $...$). Citation markup must never be
-  // injected inside these, or the HTML corrupts the LaTeX passed to KaTeX.
-  private static readonly MATH_SPAN_RE =
-    /(\$\$[\s\S]*?\$\$|\$(?:\\.|[^$\\\n])*?\$)/g;
-  // CJK citation brackets never occur in valid LaTeX, so they can be dropped
-  // from inside a formula; [n] optional args (e.g. \sqrt[3]) are left intact.
-  private static readonly MATH_CITATION_RE = /【\d+】/g;
-  // A citation flush against a closing $$/$ places its <sup> badge directly
-  // after the delimiter, which breaks marked-katex's closing rule (it requires
-  // whitespace, punctuation, or end-of-string after the delimiter). A leading
-  // space on the following segment keeps the formula recognizable as math.
-  private static readonly LEADING_CITATION_RE = /^(?:\[\d+\](?!\()|【\d+】)/;
-
-  formatCitations(content: string): string {
-    const remap = this.buildCitationRemap(content);
-    const toBadges = (text: string): string =>
-      text.replace(/(?:\[(\d+)\](?!\())|(?:【(\d+)】)/g, (_, n1, n2) => {
-        const originalId = parseInt(n1 || n2, 10);
-        const displayId = remap.get(originalId) ?? originalId;
-        return `<sup class="inline-citation">${displayId}</sup>`;
-      });
-    // Split on math spans: even segments are text (citations -> badges), odd
-    // segments are the math spans themselves (kept verbatim, CJK markers dropped).
-    return content
-      .split(ChatInterfaceComponent.MATH_SPAN_RE)
-      .map((part, i) => {
-        if (i % 2 === 1) {
-          return part.replace(ChatInterfaceComponent.MATH_CITATION_RE, '');
-        }
-        // Text segments after index 0 immediately follow a math span. If one
-        // starts with a citation, insert a space so the preceding delimiter is
-        // followed by whitespace and the formula still renders.
-        const needsSpace =
-          i > 0 && ChatInterfaceComponent.LEADING_CITATION_RE.test(part);
-        return (needsSpace ? ' ' : '') + toBadges(part);
-      })
-      .join('');
-  }
-
-  groupCitations(citations: Citation[], content: string): GroupedCitation[] {
-    const remap = this.buildCitationRemap(content);
-    const sorted = [...citations].sort(
-      (a, b) => (remap.get(a.id) ?? a.id) - (remap.get(b.id) ?? b.id),
-    );
-    const groups = new Map<string, GroupedCitation>();
-    for (const cite of sorted) {
-      const key = cite.file_id || cite.file_name;
-      const displayId = remap.get(cite.id) ?? cite.id;
-      const existing = groups.get(key);
-      if (existing) {
-        existing.ids.push(displayId);
-      } else {
-        groups.set(key, {
-          ids: [displayId],
-          file_name: cite.file_name,
-          file_id: cite.file_id,
-          source_url: cite.source_url,
-        });
-      }
-    }
-    return Array.from(groups.values());
-  }
+  indicator = computed<StreamIndicator>(() => {
+    if (this.showSearchingIndicator()) return 'searching';
+    if (this.showThinkingIndicator()) return 'thinking';
+    return 'none';
+  });
 
   getPreviewUrlByFileId(fileId: string | null): string {
     if (!fileId) return '#';
@@ -606,10 +485,8 @@ export class ChatInterfaceComponent {
     return `${environment.apiBaseUrl}/chatbots/${chatbotId}/files/${fileId}/preview${passwordParam}`;
   }
 
-  getCitationUrl(group: GroupedCitation): string {
-    if (group.source_url) return group.source_url;
-    return this.getPreviewUrlByFileId(group.file_id);
-  }
+  // Bound as a value so the message list can call it without losing `this`.
+  previewUrlBuilder = (fileId: string | null): string => this.getPreviewUrlByFileId(fileId);
 
   private scrollToBottom(behavior: ScrollBehavior = 'smooth'): void {
     this.cdr.detectChanges();
@@ -745,73 +622,62 @@ export class ChatInterfaceComponent {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
+      let failed = false;
+      const end = await readSseStream(response, (frame) => {
+        if (failed) return;
 
-      if (!reader) {
-        throw new Error('No response body');
-      }
-
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6);
-            try {
-              const parsed = JSON.parse(data);
-
-              if (parsed.error) {
-                console.error('Stream error event:', parsed.error);
-                this.failAssistantMessage('chat.errorProcessing');
-                return;
-              }
-
-              if (parsed.pii_filtered) {
-                this.piiFiltered.set(true);
-                continue;
-              }
-
-              if (parsed.citations) {
-                this.setCitationsOnAssistantMessage(parsed.citations);
-                this.scrollToBottom();
-                continue;
-              }
-
-              // Owner/admin-only: full retrieved chunks for debugging retrieval.
-              if (parsed.debug_chunks) {
-                this.setDebugChunksOnAssistantMessage(parsed.debug_chunks);
-                continue;
-              }
-
-              // Any delta chunk, including the empty content deltas emitted
-              // while the model reasons means generation has begun. Flip out
-              // of the "searching" phase into the "thinking" phase.
-              if (parsed.choices?.[0]?.delta) {
-                this.streamStarted.set(true);
-              }
-
-              if (parsed.choices?.[0]?.delta?.content) {
-                this.appendToAssistantMessage(parsed.choices[0].delta.content);
-                this.scrollToBottom();
-              }
-              if (parsed.choices?.[0]?.finish_reason === 'stop') {
-                this.isLoading.set(false);
-              }
-            } catch (e) {
-              console.error('Error parsing SSE data:', e);
-            }
-          }
+        if (frame.error) {
+          console.error('Stream error event:', frame.error);
+          this.failAssistantMessage(assistantId, 'chat.errorProcessing');
+          failed = true;
+          return;
         }
-      }
 
+        if (frame.sent_content !== undefined) {
+          const sentContent = frame.sent_content;
+          this.messages.update((msgs) =>
+            msgs.map((m) => (m.id === userMessage.id ? { ...m, sentContent } : m))
+          );
+          if (!userMessage.piiChoice) this.piiFiltered.set(true);
+          return;
+        }
+
+        if (frame.citations) {
+          this.updateAssistantMessage(assistantId, { citations: frame.citations });
+          this.followAnswer();
+          return;
+        }
+
+        // Owner/admin-only: full retrieved chunks for debugging retrieval.
+        if (frame.debug_chunks) {
+          this.updateAssistantMessage(assistantId, { debugChunks: frame.debug_chunks });
+          return;
+        }
+
+        const choice = frame.choices?.[0];
+        // Any delta chunk, including the empty content deltas emitted
+        // while the model reasons means generation has begun. Flip out
+        // of the "searching" phase into the "thinking" phase.
+        if (choice?.delta) {
+          this.streamStarted.set(true);
+        }
+        if (choice?.delta?.content) {
+          this.appendToAssistantMessage(assistantId, choice.delta.content);
+          this.followAnswer();
+        }
+        if (isFinishFrame(frame)) {
+          finished = true;
+        }
+      });
+
+      if (failed) return;
+      // A 200 whose body stopped before the model finished (upstream cut,
+      // proxy timeout) is a failure, not a complete answer.
+      if (!finished && !end.doneMarker) {
+        console.error('Chat stream ended before the answer was complete', { chatbotId: this.chatbotId() });
+        this.failAssistantMessage(assistantId, 'chat.errorInterrupted');
+        return;
+      }
       this.isLoading.set(false);
     } catch (error) {
       console.error('Error streaming chat response:', error);
@@ -910,38 +776,6 @@ export class ChatInterfaceComponent {
 
   dismissPiiWarning(): void {
     this.piiWarningDismissed.set(true);
-  }
-
-  // Touch devices never hover, so the message footer is permanently visible
-  // there. The full date would then eat a third of a phone-width row, so those
-  // devices show the time alone.
-  private hoverless = signal(window.matchMedia('(hover: none)').matches);
-
-  timestampFormat = computed(() => (this.hoverless() ? 'shortTime' : 'short'));
-
-  // Id of the message whose copy button currently shows the "copied" state.
-  copiedMessageId = signal<string | null>(null);
-  private copiedResetTimeout: ReturnType<typeof setTimeout> | null = null;
-
-  copyLabel(messageId: string): string {
-    return this.copiedMessageId() === messageId
-      ? 'chat.copied'
-      : 'chat.copyResponse';
-  }
-
-  // Copies the raw markdown, so lists, tables and code blocks survive the paste.
-  async copyMessage(message: ChatMessage): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(message.content);
-      this.copiedMessageId.set(message.id);
-      if (this.copiedResetTimeout) clearTimeout(this.copiedResetTimeout);
-      this.copiedResetTimeout = setTimeout(
-        () => this.copiedMessageId.set(null),
-        ChatInterfaceComponent.COPIED_FEEDBACK_MS
-      );
-    } catch (err) {
-      console.error('Failed to copy message:', err);
-    }
   }
 
   handleKeyPress(event: KeyboardEvent): void {

@@ -12,7 +12,6 @@ from app.api_v2.deps import OptionalUserDep, SessionDep
 from app.core.rate_limit import limiter
 from app.models.enums import ChatEndpoint, PiiChoice
 from app.repositories.chatbot import ChatbotRepository
-from app.repositories.knowledge_base import KnowledgeBaseRepository
 from app.repositories.user import UserRepository
 from app.services.access_service import AccessService
 from app.services.citation_service import fetch_chat_trailer_events
@@ -40,15 +39,6 @@ from .schemas import ChatRequest
 logger = logging.getLogger(__name__)
 
 
-def _content_event(content: str) -> str:
-    """Build a minimal OpenAI-style SSE data line carrying a content delta.
-
-    Used to emit any text the unredactor was still holding when the stream
-    ends, so the final placeholder doesn't get dropped."""
-    payload = {"choices": [{"index": 0, "delta": {"content": content}}]}
-    return "data: " + json.dumps(payload, ensure_ascii=False)
-
-
 @router.post("/chatbots/{chatbot_id}/chat/stream")
 @limiter.limit("30/minute")
 async def chat_with_chatbot_stream(
@@ -60,7 +50,6 @@ async def chat_with_chatbot_stream(
 ) -> StreamingResponse:
     """Stream chat with a chatbot."""
     chatbot_repo = ChatbotRepository(session)
-    kb_repo = KnowledgeBaseRepository(session)
 
     chatbot = chatbot_repo.get(chatbot_id)
     if not chatbot:
@@ -149,44 +138,17 @@ async def chat_with_chatbot_stream(
                     continue
 
                 # PII path: rewrite each content delta through the unredactor.
-                out = ""
-                for raw_line in text.split("\n"):
-                    line = raw_line.strip()
-                    if not line:
-                        continue
-                    if not line.startswith("data:"):
-                        out += raw_line + "\n"
-                        continue
-                    payload = line[len("data:") :].strip()
-                    if payload == "[DONE]":
-                        tail = unredactor.flush()
-                        if tail:
-                            collected_text.append(tail)
-                            out += _content_event(tail) + "\n"
-                        out += "data: [DONE]\n"
-                        continue
-                    try:
-                        parsed = json.loads(payload)
-                        delta = parsed.get("choices", [{}])[0].get("delta", {})
-                        content = delta.get("content", "")
-                    except (json.JSONDecodeError, IndexError):
-                        out += raw_line + "\n"
-                        continue
-                    if content:
-                        emitted = unredactor.feed(content)
-                        delta["content"] = emitted
-                        collected_text.append(emitted)
-                        out += "data: " + json.dumps(parsed, ensure_ascii=False) + "\n"
-                    else:
-                        out += raw_line + "\n"
-                if out:
-                    yield out.encode("utf-8")
+                rewrite = rewrite_openai_sse_chunk(text, unredactor)
+                if rewrite.emitted:
+                    collected_text.append(rewrite.emitted)
+                if rewrite.out:
+                    yield rewrite.out.encode("utf-8")
 
             # If the upstream ended without a [DONE], flush any held placeholder.
             tail = unredactor.flush()
             if tail:
                 collected_text.append(tail)
-                yield (_content_event(tail) + "\n").encode("utf-8")
+                yield (content_event(tail) + "\n").encode("utf-8")
 
             if pii_enabled and unredactor.restored:
                 # Log placeholder keys only

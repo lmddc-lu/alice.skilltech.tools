@@ -22,6 +22,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     withCredentials: true,
   });
 
+  // Student room endpoints authenticate with a room cookie, not the teacher
+  // login. Their refusals are 403/404/409/410 and must never trigger the
+  // refresh-then-logout path below, which would bounce a student (or a
+  // teacher testing a room in the same browser) to the OAuth logout page.
+  if (req.url.startsWith(`${environment.apiBaseUrl}/rooms/`)) {
+    return next(authReq);
+  }
+
   return next(authReq).pipe(
     catchError((err) => {
       if (err.status !== 401) {

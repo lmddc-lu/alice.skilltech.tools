@@ -264,3 +264,192 @@ class SyncErrorCode(StrEnum):
 JOB_FILE_DONE_STATES = frozenset(
     {JobFileState.INGESTED.value, JobFileState.SKIPPED.value, JobFileState.FAILED.value}
 )
+
+
+class SessionIdentificationMode(StrEnum):
+    """How students in a supervised session are identified.
+
+    NAMED: the teacher pre-names every room (one per student or group) and
+    each room has its own access code, which leads straight to it.
+    OPEN: the session has one access code; a student types it with a
+    pseudonym and is given a free room.
+    """
+
+    NAMED = "named"
+    OPEN = "open"
+
+
+class InterfaceLanguage(StrEnum):
+    """A frontend locale.
+
+    Keys the per-language prompt suggestions and opening questions, and is
+    the language a supervised session's room summaries are written in
+    (stored per session because the API has no locale plumbing of its own).
+    """
+
+    FR = "fr"
+    DE = "de"
+    EN = "en"
+    LB = "lb"
+
+
+class OpeningQuestionSource(StrEnum):
+    """Where a supervised session's opening question comes from.
+
+    CHATBOT: the chatbot's own opening question, if it has one.
+    SESSION: a question written for this session.
+    NONE: no opening question; the student writes first.
+    """
+
+    CHATBOT = "chatbot"
+    SESSION = "session"
+    NONE = "none"
+
+
+class SupervisedSessionStatus(StrEnum):
+    ACTIVE = "active"
+    ENDED = "ended"
+
+
+class SessionRoomStatus(StrEnum):
+    """Lifecycle of one room. CLOSED is terminal and triggers the summary."""
+
+    OPEN = "open"
+    PAUSED = "paused"
+    CLOSED = "closed"
+
+
+class RoomMessageRole(StrEnum):
+    STUDENT = "student"
+    ASSISTANT = "assistant"
+    TEACHER = "teacher"
+
+
+class FlagCategory(StrEnum):
+    """What kind of content a room flag reports.
+
+    Only personal data is detected today (pii-filter service). Behavioural
+    categories are added here when a detector for them exists.
+    """
+
+    PERSONAL_DATA = "personal_data"
+
+
+class PiiChoice(StrEnum):
+    """What the user chose after being told their message contains personal data.
+
+    ``mask``: every detection is replaced by a placeholder. ``keep``: only the
+    always-masked types (IBAN, card, matricule) are, the rest reaches the LLM.
+    """
+
+    MASK = "mask"
+    KEEP = "keep"
+
+
+class FlagSeverity(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+# ascending order, used to pick the most severe flag of a room
+FLAG_SEVERITY_ORDER: tuple[FlagSeverity, ...] = (
+    FlagSeverity.LOW,
+    FlagSeverity.MEDIUM,
+    FlagSeverity.HIGH,
+)
+
+
+class RoomSummaryStatus(StrEnum):
+    """Progress of the end-of-room summary that replaces the transcript."""
+
+    NONE = "none"
+    PENDING = "pending"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class RoomSummaryErrorCode(StrEnum):
+    """Why a room summary could not be generated. The transcript is deleted
+    regardless, so the teacher sees this code in place of the summary."""
+
+    LLM_UNAVAILABLE = "llm_unavailable"
+    LLM_TIMEOUT = "llm_timeout"
+    LLM_EMPTY = "llm_empty"
+    ATTEMPTS_EXHAUSTED = "attempts_exhausted"
+
+
+class RoomAccessErrorCode(StrEnum):
+    """Machine-readable reason a student request on a room was refused.
+
+    Returned as ``detail={"code": ...}`` so the student page can show a
+    translated, non-technical message. Never 401: the frontend interceptor
+    treats 401 as an expired teacher login and redirects to logout.
+    """
+
+    ROOM_NOT_FOUND = "room_not_found"
+    SESSION_ENDED = "session_ended"
+    ROOM_CLOSED = "room_closed"
+    ROOM_PAUSED = "room_paused"
+    ROOM_FULL = "room_full"
+    SESSION_FULL = "session_full"
+    PSEUDONYM_REQUIRED = "pseudonym_required"
+    ROOM_ACCESS_REVOKED = "room_access_revoked"
+    PII_FILTER_UNAVAILABLE = "pii_filter_unavailable"
+    TRANSCRIPT_DELETED = "transcript_deleted"
+    CHATBOT_UNAVAILABLE = "chatbot_unavailable"
+
+
+class SupervisedEventKind(StrEnum):
+    """SSE event names shared by the teacher and student event streams."""
+
+    SNAPSHOT = "snapshot"
+    SESSION = "session"
+    ROOM = "room"
+    MESSAGE = "message"
+    FLAG = "flag"
+    ACCESS_REVOKED = "access_revoked"
+    HEARTBEAT = "heartbeat"
+
+
+class ChatEndpoint(StrEnum):
+    """Which chat route a completion was requested through."""
+
+    CHAT = "chat"
+    OPENAI_COMPAT = "openai_compat"
+    ROOM = "room"
+
+
+class ChatErrorKind(StrEnum):
+    """Coarse class of a failed chat completion, for grouping in the admin panel."""
+
+    TIMEOUT = "timeout"
+    UNAVAILABLE = "unavailable"
+    UPSTREAM_ERROR = "upstream_error"
+    INTERNAL = "internal"
+
+
+class IndexState(StrEnum):
+    """How a KB's vector collection compares with the desired index config.
+
+    ``stale``: dense model, dim, distance or schema changed, queries return
+    wrong results. ``outdated``: still correct, but a forced reindex would
+    build it differently (sparse model, BM25 parameters, chunker).
+    ``unknown``: no manifest recorded.
+    """
+
+    CURRENT = "current"
+    OUTDATED = "outdated"
+    STALE = "stale"
+    UNKNOWN = "unknown"
+
+
+class IndexMigrationOutcome(StrEnum):
+    """Result of an admin request to migrate one KB to the desired config."""
+
+    STARTED = "started"
+    NOT_FOUND = "not_found"
+    ALREADY_CURRENT = "already_current"
+    JOB_ACTIVE = "job_active"
+    OWNER_NOT_FOUND = "owner_not_found"
+    FAILED = "failed"

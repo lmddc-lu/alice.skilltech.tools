@@ -28,19 +28,12 @@ export type AccessDialogType =
     <div class="access-dialog-container">
       <div class="access-dialog">
         <div class="dialog-icon" [class]="dialogType()">
-          @switch (dialogType()) { @case ('loading') {
+          @if (dialogType() === 'loading') {
           <div class="loading-spinner"></div>
-          } @case ('processing') {
-          <div class="loading-spinner"></div>
-          } @case ('disabled') {
-          <img src="/icons/icon_cross2.svg" alt="" width="48" height="48" />
-          } @case ('password') {
-          <img src="/icons/icon_lock.svg" alt="" width="48" height="48" />
-          } @case ('private') {
-          <img src="/icons/icon_lock.svg" alt="" width="48" height="48" />
-          } @case ('error') {
-          <img src="/icons/icon_alert.svg" alt="" width="48" height="48" />
-          } }
+          } @else {
+          <!-- the glyph is a CSS mask chosen per dialog type -->
+          <span class="dialog-icon-glyph" aria-hidden="true"></span>
+          }
         </div>
 
         <h2 class="dialog-title">
@@ -79,14 +72,18 @@ export type AccessDialogType =
         @if (dialogType() === 'password') {
         <div class="password-form">
           @if (passwordError()) {
-          <div class="password-error">
-            <img src="/icons/x-circle.svg" alt="" width="16" height="16" />
+          <div class="password-error" role="alert">
+            <span class="password-error-icon" aria-hidden="true"></span>
             <span>{{ passwordError() | translate }}</span>
           </div>
           }
           <div class="form-group">
+            <label class="form-label required" for="chat-access-password">
+              {{ 'chatAccess.password.label' | translate }}
+            </label>
             <input
               #passwordInput
+              id="chat-access-password"
               type="password"
               class="form-input"
               [(ngModel)]="passwordValue"
@@ -98,13 +95,10 @@ export type AccessDialogType =
         </div>
         }
 
+        <!-- only the states with a button render the actions row, so the
+             others do not keep its spacing -->
+        @switch (dialogType()) { @case ('password') {
         <div class="dialog-actions">
-          @switch (dialogType()) { @case ('loading') {
-          } @case ('processing') {
-          } @case ('disabled') {
-         
-          } @case ('password') {
-         
           <button
             class="btn btn-primary"
             (click)="onSubmitPassword()"
@@ -117,13 +111,20 @@ export type AccessDialogType =
             {{ 'chatAccess.actions.submit' | translate }}
             }
           </button>
-          } @case ('private') {
+        </div>
+        } @case ('private') {
+        <div class="dialog-actions">
           <button class="btn btn-primary" (click)="onLogin()">
             {{ 'chatAccess.actions.login' | translate }}
           </button>
-          } @case ('error') {
-          } }
         </div>
+        } @case ('empty') { @if (canEdit()) {
+        <div class="dialog-actions">
+          <button class="btn btn-primary" (click)="addSources.emit()">
+            {{ 'chatAccess.actions.addSources' | translate }}
+          </button>
+        </div>
+        } } }
       </div>
     </div>
   `,

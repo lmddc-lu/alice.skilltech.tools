@@ -1,7 +1,4 @@
-<div class="create_chatbot">
-  <h1>{{ "overview.overview-title1" | translate }} <br /><span>{{
-      user_name()
-    }}!</span></h1>
+<app-dashboard-hero [active]="activeTab()">
   @if (showEmptyState()) {
     <p>
       <span>{{ "overview.noChatbotsYet" | translate }}</span

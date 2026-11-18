@@ -11,6 +11,7 @@ _TEST_ENV_DEFAULTS = {
     "HAYSTACK_INFERENCE_URL": "http://localhost:1416",
     "HAYSTACK_INGESTION_URL": "http://localhost:1416",
     "PII_FILTER_URL": "http://localhost:1417",
+    "EVENT_BUS_URL": "memory://",
     "RABBITMQ_URL": "amqp://guest:guest@localhost:5672/",
     "MINIO_URL": "http://localhost:9000",
     "MINIO_ACCESS_KEY": "minioadmin",

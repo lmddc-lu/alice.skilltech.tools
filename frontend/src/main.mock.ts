@@ -22,6 +22,8 @@ async function bootstrap() {
   });
   const { loadScenarioFromUrl } = await import('./mocks/store/scenario-loader');
   loadScenarioFromUrl();
+  const { startSupervisedSweep } = await import('./mocks/store/supervised-sweep');
+  startSupervisedSweep();
   return bootstrapApplication(AppComponent, {
     ...appConfig,
     providers: [...(appConfig.providers ?? []), ...MOCK_PROVIDERS],

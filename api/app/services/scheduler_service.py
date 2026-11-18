@@ -14,6 +14,7 @@ from sqlmodel import Session, col, select
 
 from app.core.config import settings
 from app.core.db import engine
+from app.core.event_bus import build_event_bus
 from app.core.metrics import (
     SCHEDULER_STALLED_JOBS_SWEPT,
     SCHEDULER_TASK_CHATBOT_REINDEX,
@@ -21,7 +22,9 @@ from app.core.metrics import (
     SCHEDULER_TASK_JOB_RETENTION,
     SCHEDULER_TASK_JOBS_IN_STATE_REFRESH,
     SCHEDULER_TASK_RECONCILE_CHATBOTS,
+    SCHEDULER_TASK_ROOM_SUMMARY_SWEEP,
     SCHEDULER_TASK_STALLED_SWEEP,
+    SCHEDULER_TASK_SUPERVISED_END_SWEEP,
     track_scheduler_run,
 )
 from app.core.storage import StorageManager
@@ -32,6 +35,11 @@ from app.services.chatbot_export_service import sweep_expired_export_archives
 from app.services.indexing_service import IndexingService
 from app.services.messaging_service import broadcast_job_cancellations
 from app.services.monitoring_service import MonitoringService
+from app.services.room_sweeps import (
+    end_expired_sessions,
+    process_pending_summaries,
+    utc_now,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +52,13 @@ _INT63_MASK = (1 << 63) - 1
 _STALLED_JOB_LOCK_KEY = 0x5C4E_D11E_5_7A11_5B & _INT63_MASK
 # arbitrary distinct constant for the singleton job-retention sweep
 _JOB_RETENTION_LOCK_KEY = 0x4E7_8E72_10_4E7E_77 & _INT63_MASK
+# arbitrary distinct constants for the supervised-session sweeps
+_SUPERVISED_END_LOCK_KEY = 0x5E55_10E_E4D_5E7 & _INT63_MASK
+_ROOM_SUMMARY_LOCK_KEY = 0x50044_A12E_5044 & _INT63_MASK
+# arbitrary distinct constant for the singleton export retention sweep
+_EXPORT_RETENTION_LOCK_KEY = 0xE4_9017_AC41_7E5 & _INT63_MASK
+# rooms summarised per sweep firing; bounds LLM concurrency from this process
+_ROOM_SUMMARY_BATCH_SIZE = 10
 
 
 def _chatbot_reindex_job_id(chatbot_id: UUID) -> str:
@@ -147,6 +162,33 @@ class SchedulerService:
             IntervalTrigger(hours=24),
             id="cleanup_old_jobs",
             name="Prune jobs past retention window",
+            replace_existing=True,
+        )
+
+        # Delete exported chatbot archives past EXPORT_RETENTION_HOURS.
+        self.scheduler.add_job(
+            self._sweep_export_archives,
+            IntervalTrigger(hours=1),
+            id="sweep_export_archives",
+            name="Delete exported chatbot archives past retention",
+            replace_existing=True,
+        )
+
+        # Supervised sessions: end sessions past their end time, then turn
+        # closed rooms into summaries and delete their transcripts. Both under
+        # advisory locks so the 8 workers produce one effective run.
+        self.scheduler.add_job(
+            self._end_supervised_sessions,
+            IntervalTrigger(seconds=30),
+            id="end_supervised_sessions",
+            name="End supervised sessions past ends_at",
+            replace_existing=True,
+        )
+        self.scheduler.add_job(
+            self._summarize_closed_rooms,
+            IntervalTrigger(seconds=30),
+            id="summarize_closed_rooms",
+            name="Summarise closed rooms and delete transcripts",
             replace_existing=True,
         )
 
@@ -459,6 +501,99 @@ class SchedulerService:
                         )
             except Exception as e:
                 logger.error(f"Error pruning old jobs: {e}", exc_info=True)
+
+    def _sweep_export_archives(self) -> None:
+        """Delete exported chatbot archives past the retention window.
+
+        Runs in a background thread with its own session. The advisory lock
+        collapses multi-worker firings to one effective run.
+        """
+        if settings.EXPORT_RETENTION_HOURS <= 0:
+            return
+
+        with _try_pg_advisory_lock(_EXPORT_RETENTION_LOCK_KEY) as got:
+            if not got:
+                return
+            try:
+                with track_scheduler_run(SCHEDULER_TASK_EXPORT_RETENTION):
+                    with Session(engine) as session:
+                        deleted = sweep_expired_export_archives(
+                            session, StorageManager(), datetime.now(UTC)
+                        )
+                    if deleted:
+                        logger.info(
+                            "Export retention sweep deleted archives",
+                            extra={
+                                "deleted": deleted,
+                                "retention_hours": settings.EXPORT_RETENTION_HOURS,
+                            },
+                        )
+            except Exception as e:
+                logger.error(
+                    "Export retention sweep failed",
+                    extra={"error": str(e)},
+                    exc_info=True,
+                )
+
+    def _end_supervised_sessions(self) -> None:
+        """End supervised sessions whose ``ends_at`` has passed.
+
+        Runs in a scheduler thread with its own event loop, session and
+        event-bus connection; the advisory lock collapses multi-worker
+        firings to one run.
+        """
+        with _try_pg_advisory_lock(_SUPERVISED_END_LOCK_KEY) as got:
+            if not got:
+                return
+            try:
+                with track_scheduler_run(SCHEDULER_TASK_SUPERVISED_END_SWEEP):
+                    asyncio.run(self._run_end_supervised_sessions())
+            except Exception as e:
+                logger.error(f"Error ending supervised sessions: {e}", exc_info=True)
+
+    async def _run_end_supervised_sessions(self) -> None:
+        bus = build_event_bus(settings.EVENT_BUS_URL)
+        try:
+            with Session(engine) as session:
+                ended = await end_expired_sessions(session, utc_now(), bus)
+            if ended:
+                logger.info(f"Supervised session sweep ended {ended} session(s)")
+        finally:
+            await bus.aclose()
+
+    def _summarize_closed_rooms(self) -> None:
+        """Summarise closed rooms and delete their transcripts.
+
+        Same threading and locking as the end sweep. Each firing handles a
+        bounded batch so LLM calls from this process stay limited.
+        """
+        with _try_pg_advisory_lock(_ROOM_SUMMARY_LOCK_KEY) as got:
+            if not got:
+                return
+            try:
+                with track_scheduler_run(SCHEDULER_TASK_ROOM_SUMMARY_SWEEP):
+                    asyncio.run(self._run_summarize_closed_rooms())
+            except Exception as e:
+                logger.error(f"Error summarising closed rooms: {e}", exc_info=True)
+
+    async def _run_summarize_closed_rooms(self) -> None:
+        bus = build_event_bus(settings.EVENT_BUS_URL)
+        try:
+            with Session(engine) as session:
+                result = await process_pending_summaries(
+                    session,
+                    utc_now(),
+                    bus,
+                    settings.SUPERVISED_SUMMARY_MAX_ATTEMPTS,
+                    _ROOM_SUMMARY_BATCH_SIZE,
+                )
+            if result.done or result.failed or result.retried:
+                logger.info(
+                    f"Room summary sweep: {result.done} done, "
+                    f"{result.failed} failed, {result.retried} to retry"
+                )
+        finally:
+            await bus.aclose()
 
 
 scheduler_service = SchedulerService()

@@ -58,9 +58,9 @@ services:
       restart: unless-stopped
       build:
         context: api
-        dockerfile: Dockerfile.dev 
+        dockerfile: Dockerfile.dev
       volumes:
-        - ./api/app:/app/app 
+        - ./api/app:/app/app
         - ./api/data:/app/data
       depends_on:
         db:
@@ -76,6 +76,7 @@ services:
       environment:
       # Shared rate limit counters across all uvicorn workers.
       - RATELIMIT_STORAGE_URI=valkey://valkey:6379/0
+      - EVENT_BUS_URL=valkey://valkey:6379/1
       - SECRET_KEY=${SECRET_KEY?Variable not set}
       - POSTGRES_SERVER=db
       - POSTGRES_USER=${POSTGRES_USER?Variable not set}
@@ -120,12 +121,15 @@ services:
     environment:
       # Shared rate limit counters across all uvicorn workers.
       - RATELIMIT_STORAGE_URI=valkey://valkey:6379/0
-      # Peers (IPs or CIDRs) uvicorn trusts X-Forwarded-For from, so the rate
-      # limiter keys on the real visitor instead of pooling everyone into the
-      # nginx container's address. Set it in .env to the frontend nginx's
-      # address range (e.g. the docker pool 172.16.0.0/12); the 127.0.0.1
-      # default ignores forwarded headers.
-      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      - EVENT_BUS_URL=valkey://valkey:6379/1
+      # Peers uvicorn trusts X-Forwarded-For from, so the rate limiter keys
+      # on the real visitor instead of pooling everyone into the frontend
+      # nginx's address. These are Docker's default network pools: the nginx
+      # address changes whenever the network is recreated, so a single subnet
+      # drifts. Fixed here on purpose so a stale .env value cannot override
+      # it. Visitors reaching the published API port from outside keep their
+      # own address (Docker's NAT), so they cannot spoof the header.
+      - FORWARDED_ALLOW_IPS=172.16.0.0/12,192.168.0.0/16
       - POSTGRES_SERVER=db
       - POSTGRES_USER=${POSTGRES_USER?Variable not set}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD?Variable not set}

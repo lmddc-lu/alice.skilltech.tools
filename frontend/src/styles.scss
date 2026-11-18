@@ -221,7 +221,7 @@ BUTTON SYSTEM
 
 .btn-primary {
   background-color: var(--primary-color);
-  color: var(--white);
+  color: var(--on-primary);
   border-color: var(--primary-color);
   font-weight: 600;
   &:hover:not(:disabled) {
@@ -318,8 +318,21 @@ BUTTON SYSTEM
   border-color: var(--error-color);
   
   &:hover:not(:disabled) {
-    background-color: #dc2626;
-    border-color: #dc2626;
+    background-color: #b91c1c;
+    border-color: #b91c1c;
+  }
+}
+
+// Destructive action that is not the main one on its screen; the confirm
+// step that follows uses the solid .btn-error.
+.btn-error-outline {
+  background-color: var(--white);
+  color: #b42318;
+  border-color: #f5c2c0;
+  
+  &:hover:not(:disabled) {
+    background-color: #fff5f5;
+    border-color: var(--error-color);
   }
 }
 
@@ -3387,14 +3400,7 @@ MOODLE COURSES MODAL
     }
     
     h1 {
-      margin: 0;
-      font-size: 1.5rem;
-      color: var(--gray-900);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      overflow: hidden;
-      flex: 1;
-      min-width: 0;
+      @include topbar-h1;
     }
     
     .status-badge {
@@ -4224,10 +4230,6 @@ MOODLE COURSES MODAL
               font-size: 0.9rem;
               color: var(--gray-700);
               border-bottom: 1px solid var(--gray-200, #e5e7eb);
-              
-              &:last-child {
-                border-bottom: none;
-              }
             }
           }
           
@@ -5711,25 +5713,6 @@ WIZARD STEPS
   margin-top: 1rem;
   margin-bottom: 1rem;
   .btn-pagination {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--gray-700);
-    background-color: var(--white);
-    border: 1px solid var(--gray-300);
-    border-radius: var(--border-radius);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    
-    &:hover:not(:disabled) {
-      background-color: var(--gray-50);
-      border-color: var(--primary-color);
-      color: var(--primary-color);
-    }
-    
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
@@ -7517,7 +7500,9 @@ RESPONSIVE - COURSE SELECTION
   }
 }
 
-app-chat-access-dialog {
+// Shared by the chatbot access dialog and the supervised-room gate.
+app-chat-access-dialog,
+.room-page {
   .access-dialog-container {
     display: flex;
     align-items: center;
@@ -7546,46 +7531,32 @@ app-chat-access-dialog {
     animation: slideUp 0.3s ease;
   }
   
+  // Soft tint and a coloured line glyph, like the status badges: neutral
+  // grey for the states that ask something of the visitor, the badge
+  // colours for processing (blue) and error (red).
   .dialog-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 60px;
-    height: 60px;
+    width: 56px;
+    height: 56px;
     border-radius: 50%;
     margin-bottom: 1.5rem;
+    background-color: var(--gray-100);
+    color: var(--gray-700);
     
     &.loading {
-      background-color: #eff6ff;
+      background-color: transparent;
     }
     
-    &.disabled {
-      background: linear-gradient(135deg, #ff9816 0%, #ff4016 100%);
-      img {
-        width: 32px;
-      }
-    }
-    
-    &.password {
-      background: linear-gradient(135deg, #77abff 0%, #2563eb 100%);
-      img {
-        width: 28px;
-      }
-    }
-    
-    &.private {
-     background: linear-gradient(135deg, #77abff 0%, #2563eb 100%);
-      img {
-        width: 28px;
-      }
+    &.processing {
+      background-color: #eef4ff;
+      color: #1d4ed8;
     }
     
     &.error {
-      background: linear-gradient(135deg, #ffbc16 0%, #ff8d16 100%);
-      img {
-        width: 32px;
-        margin-top: -4px;
-      }
+      background-color: #fdeeed;
+      color: #b42318;
     }
     
     .loading-spinner {
@@ -7597,6 +7568,47 @@ app-chat-access-dialog {
       animation: spin 1s linear infinite;
       margin: 0;
     }
+    
+    &.password,
+    &.private {
+      .dialog-icon-glyph {
+        mask-image: url('/icons/lock.svg');
+        -webkit-mask-image: url('/icons/lock.svg');
+      }
+    }
+    
+    &.disabled .dialog-icon-glyph {
+      mask-image: url('/icons/x-circle.svg');
+      -webkit-mask-image: url('/icons/x-circle.svg');
+    }
+    
+    &.error .dialog-icon-glyph {
+      mask-image: url('/icons/alert-triangle.svg');
+      -webkit-mask-image: url('/icons/alert-triangle.svg');
+    }
+    
+    &.empty .dialog-icon-glyph {
+      mask-image: url('/icons/icon_file.svg');
+      -webkit-mask-image: url('/icons/icon_file.svg');
+    }
+    
+    &.processing .dialog-icon-glyph {
+      mask-image: url('/icons/clock.svg');
+      -webkit-mask-image: url('/icons/clock.svg');
+    }
+  }
+  
+  // Mask-rendered so the glyph takes the circle's `color`.
+  .dialog-icon-glyph {
+    width: 26px;
+    height: 26px;
+    background-color: currentColor;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    -webkit-mask-size: contain;
   }
   
   .dialog-title {
@@ -7618,48 +7630,53 @@ app-chat-access-dialog {
     font-size: 0.9375rem;
     color: var(--gray-600);
     line-height: 1.6;
+    
+    // states without a form or button end on the text
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+  
+  .password-error {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    background-color: #fef2f2;
+    border: 1px solid #fca5a5;
+    border-radius: var(--border-radius);
+    color: #dc2626;
+    font-size: 0.875rem;
+    text-align: left;
+  }
+  
+  .password-error-icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    background-color: currentColor;
+    mask: url('/icons/x-circle.svg') no-repeat center / contain;
+    -webkit-mask: url('/icons/x-circle.svg') no-repeat center / contain;
   }
   
   .password-form {
     width: 100%;
-    margin-bottom: 1rem;
+    margin-bottom: 1.25rem;
     
     .password-error {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      padding: 0.75rem 1rem;
-      background-color: #fef2f2;
-      border: 1px solid #fca5a5;
-      border-radius: var(--border-radius);
-      color: #dc2626;
-      font-size: 0.875rem;
       margin-bottom: 1rem;
     }
     
     .form-group {
       margin: 0;
+      text-align: left;
     }
     
+    // 16px or more: iOS Safari zooms the page into smaller inputs on focus
     .form-input {
       width: 100%;
       padding: 0.875rem 1rem;
-      border: 1px solid var(--gray-300);
-      border-radius: var(--border-radius);
       font-size: 1rem;
-      text-align: left;
-      transition: border-color 0.2s, box-shadow 0.2s;
-      
-      &:focus {
-        outline: none;
-        border-color: #ffbc15;
-        box-shadow: 0 0 0 3px rgba(255, 188, 21, 0.15);
-      }
-      
-      &::placeholder {
-        color: var(--gray-400);
-      }
     }
   }
   
@@ -7667,10 +7684,11 @@ app-chat-access-dialog {
     display: flex;
     gap: 0.75rem;
     width: 100%;
-    justify-content: center;
     
     .btn {
-      min-width: 120px;
+      width: 100%;
+      min-height: 48px;
+      font-size: 1rem;
     }
   }
   
@@ -7696,14 +7714,6 @@ app-chat-access-dialog {
       padding: 2rem 1.5rem;
       margin: 1rem;
     }
-    
-    .dialog-actions {
-      flex-direction: column;
-      
-      .btn {
-        width: 100%;
-      }
-    }
   }
 }
 /* ========================================
@@ -7716,8 +7726,9 @@ CHAT PAGE
   height: 100dvh;
   background-color: var(--gray-50);
   padding-bottom: env(safe-area-inset-bottom);
-
-  app-chat-interface {
+  
+  app-chat-interface,
+  app-room-chat {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -8372,7 +8383,33 @@ CHAT PAGE
           text-align: right;
         }
       }
-
+      
+      // Teacher message styles (supervised rooms). Dark ground with the brand
+      // rail and an author label, so a steer from the teacher never reads as
+      // the chatbot's own answer.
+      &.message-teacher {
+        .message-content {
+          align-items: flex-start;
+        }
+        
+        .message-author {
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: #8a6500;
+        }
+        
+        .message-text {
+          background-color: #232323;
+          color: var(--white);
+          border-left: 4px solid var(--primary-color);
+          border-radius: 6px 20px 20px 6px;
+          max-width: 80%;
+          font-size: 0.95rem;
+        }
+      }
+      
       // Assistant message styles
       &.message-assistant {
         .message-avatar {
@@ -8595,6 +8632,14 @@ p.disclaimer{
       opacity: 1;
     }
   }
+}
+
+// Mermaid appends a hidden tooltip to the end of <body>. Left in the flow
+// position it sits below the full-height layouts and makes the page scroll;
+// mermaid sets left/top inline when it shows the tooltip.
+.mermaidTooltip {
+  top: 0;
+  left: 0;
 }
 
 // Full-screen view of a clicked mermaid diagram. Holds a clone of the SVG, so
@@ -9239,12 +9284,4101 @@ RESPONSIVE DESIGN
   align-items: center;
   gap: 0.375rem;
   margin-top: 0.5rem;
-  font-size: 0.8rem;
-  color: var(--primary-color);
-  text-decoration: none;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--gray-500);
+  text-decoration: underline;
+  text-decoration-color: var(--gray-300);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
   width: fit-content;
+  transition: color 0.2s, text-decoration-color 0.2s;
+  
+  // the icon is an <img> drawn in black: dimmed to match the gray text
+  img {
+    opacity: 0.55;
+    transition: opacity 0.2s;
+  }
+  
+  &:hover,
+  &:focus-visible {
+    color: var(--gray-900);
+    text-decoration-color: currentColor;
+    
+    img {
+      opacity: 1;
+    }
+  }
+}
+.copy-anchor {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.copy-tooltip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  background-color: #232323;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: copy-tooltip 2s ease-out forwards;
+
+  // arrow pointing up at the button
+  &::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: #232323;
+  }
+
+  .copy-check {
+    width: 12px;
+    height: 12px;
+    background-color: currentColor;
+    mask: url('/icons/check.svg') no-repeat center / contain;
+    -webkit-mask: url('/icons/check.svg') no-repeat center / contain;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes copy-tooltip {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+  12%, 80% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ========================================
+SUPERVISED SESSIONS
+======================================== */
+// Teacher views live under .dashboard-content; the student page reuses the
+// chat page classes. Alerts always combine a stripe, an icon and text.
+
+// Side rail entries of the dashboard tabs (My library, Sessions): filled
+// yellow when active, with a counter on the right.
+.rail-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--border-radius);
+  border: 1px solid transparent;
+  background: none;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--gray-700);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(.active):not(:disabled) {
+    background: var(--gray-50);
+  }
+
+  // a clearer yellow than --primary-light, which read as almost white
+  &.active {
+    background: #fff1cc;
+    color: var(--gray-900);
+    font-weight: 600;
+  }
+
+  .rail-label {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.rail-count {
+  margin-left: auto;
+  min-width: 1.75rem;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--gray-500);
+  background: var(--gray-100);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.rail-item.active .rail-count {
+  background: var(--white);
+}
+
+// Empty states of the sessions pages (list, wizard): an icon in a grey disc,
+// a title, a line of help, the way forward.
+.sessions-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  background: var(--white);
+  border: 1px dashed var(--gray-300);
+  border-radius: var(--border-radius-lg);
+
+  p {
+    margin: 0;
+    max-width: 26rem;
+  }
+
+  .btn {
+    margin-top: 0.75rem;
+    gap: 0.4rem;
+  }
+}
+
+.sessions-empty-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 0.25rem;
+  border-radius: 50%;
+  background: var(--gray-100);
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 11px;
+    background-color: var(--gray-500);
+    mask: url('/icons/radio.svg') no-repeat center / contain;
+    -webkit-mask: url('/icons/radio.svg') no-repeat center / contain;
+  }
+
+  &.past::after {
+    mask-image: url('/icons/history.svg');
+    -webkit-mask-image: url('/icons/history.svg');
+  }
+
+  &.bot::after {
+    mask-image: url('/icons/bot.svg');
+    -webkit-mask-image: url('/icons/bot.svg');
+  }
+}
+
+.sessions-empty-title {
+  font-weight: 600;
+  color: var(--gray-900);
+}
+
+.sessions-empty-text {
+  font-size: 0.875rem;
+  color: var(--gray-500);
+}
+
+.sessions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+
+  // Wide screens: rail on the left, one section shown at a time.
+  // Narrower: no rail, both sections stacked under their headings.
+  .sessions-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+
+    @media (min-width: 900px) {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      align-items: start;
+      column-gap: 24px;
+
+      > .sessions-section:not(.is-active) {
+        display: none;
+      }
+
+      // the active rail entry already names the section: the heading stays
+      // for screen readers only
+      .sessions-section h3 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
+  }
+
+  // built like the edit page's table of contents: a grey line, the active
+  // entry in bold with a yellow mark, no background
+  .sessions-nav {
+    display: none;
+    flex-direction: column;
+    align-self: start;
+    position: sticky;
+    top: 1rem;
+    border-left: 2px solid var(--gray-200);
+
+    @media (min-width: 900px) {
+      display: flex;
+    }
+
+    .rail-item {
+      margin-left: -2px;
+      padding: 0.8rem 0.75rem;
+      border: 0;
+      border-left: 2px solid transparent;
+      border-radius: 0;
+      font-weight: 400;
+      color: var(--gray-600);
+      transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+
+      // light grey row and a grey mark on the line; the active one keeps yellow
+      &:hover:not(.active):not(:disabled) {
+        background: var(--gray-50);
+        color: var(--gray-900);
+        border-left-color: var(--gray-300);
+      }
+
+      &.active {
+        background: none;
+        color: var(--gray-900);
+        font-weight: 600;
+        border-left-color: var(--primary-color);
+      }
+    }
+
+    .rail-icon {
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+      background-color: currentColor;
+      mask: var(--rail-icon) no-repeat center / contain;
+      -webkit-mask: var(--rail-icon) no-repeat center / contain;
+    }
+
+    // a session is running: same green as the "Live" pill
+    .rail-live-dot {
+      flex-shrink: 0;
+      margin-left: auto;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success-color);
+
+      + .rail-count {
+        margin-left: 0;
+      }
+    }
+  }
+
+  .sessions-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .sessions-list-titles {
+    flex: 1 1 20rem;
+    min-width: 0;
+
+    h2 {
+      margin: 0 0 0.25rem;
+      font-size: 1.75rem;
+      color: var(--gray-900);
+    }
+  }
+
+  .sessions-intro {
+    margin: 0;
+    color: var(--gray-600);
+  }
+  
+  .sessions-list-header .btn {
+    flex-shrink: 0;
+  }
+
+  .sessions-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .sessions-section h3 {
+    font-size: 1rem;
+    margin: 0;
+    color: var(--gray-800);
+  }
+
+  .sessions-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    flex-wrap: wrap;
+  }
+  
+  .sessions-empty {
+    margin: 0;
+    color: var(--gray-500);
+    font-size: 0.9rem;
+  }
+
+  // nothing live / nothing ended yet: what the view is for, and the way in
+
+}
+
+// Search box and chatbot select above the past sessions table.
+.sessions-filters {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+
+  .sessions-chatbot-filter {
+    width: auto;
+    height: 38px;
+    padding: 0 0.75rem;
+    background-color: var(--white);
+  }
+}
+
+// Same look as the chatbot and library search boxes.
+.sessions-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 15rem;
+  max-width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--border-radius);
+  background: var(--white);
+
+  &:focus-within {
+    border-color: var(--primary-color);
+  }
+
+  // the icon draws in black as an <img>, so dim it to a placeholder gray
+  img {
+    opacity: 0.45;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 0.85rem;
+    color: var(--gray-900);
+    background: transparent;
+  }
+}
+
+.sessions-live-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+// One live session: titles and the "Follow live" button, then the time bar
+// (start, time left, end), then joined rooms and alerts under a rule.
+.session-live-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: 20px;
+  box-shadow: var(--shadow-md);
+
+  .session-live-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .session-avatar {
+    align-self: center;
+  }
+
+  .session-live-titles {
+    flex: 1 1 14rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  h4 {
+    margin: 0;
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+  }
+
+  .session-card-meta {
+    margin: 0;
+  }
+
+  .btn {
+    flex-shrink: 0;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+
+  .session-live-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .session-live-times {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    font-size: 0.8rem;
+    color: var(--gray-500);
+
+    strong {
+      color: var(--gray-900);
+    }
+  }
+
+  // last minutes before the end
+  &.ending-soon {
+    .session-live-times strong {
+      color: #c2410c;
+    }
+
+    .session-progress-bar span {
+      background: #ea580c;
+    }
+  }
+
+  .session-live-stats {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    flex-wrap: wrap;
+    padding-top: 1rem;
+    border-top: 1px solid var(--gray-100);
+
+    p {
+      margin-block: 0;
+      font-size: 0.875rem;
+    }
+  }
+
+  .session-live-joined {
+    color: var(--gray-600);
+
+    strong {
+      color: var(--gray-900);
+    }
+  }
+
+  // same red as the flags column of the past sessions table; opens the
+  // session dashboard on its "to check" list
+  .session-live-alerts {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.875rem;
+    color: #b42318;
+    font-weight: 500;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .warning-mask-icon {
+      width: 14px;
+      height: 14px;
+    }
+  }
+}
+
+// The session's chatbot, smaller than on the chatbot cards: the card or row
+// is about the session.
+.session-avatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--gray-200);
+
+  &.small {
+    width: 32px;
+    height: 32px;
+  }
+
+  &.large {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+.session-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gray-200);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--gray-900);
+  }
+}
+
+.sessions-table-wrap {
+  overflow-x: auto;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: 20px;
+  box-shadow: var(--shadow-md);
+}
+
+.sessions-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  color: var(--gray-600);
+
+  th,
+  td {
+    padding: 0.9rem 1rem;
+    text-align: left;
+    // single-line cells line up with the first line of the two-line ones
+    vertical-align: top;
+    border-bottom: 1px solid var(--gray-100);
+    white-space: nowrap;
+  }
+
+  th {
+    padding-block: 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--gray-500);
+    border-bottom-color: var(--gray-200);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  // the whole row opens the session summary
+  .sessions-table-row {
+    cursor: pointer;
+    transition: background-color 0.15s;
+
+    &:hover {
+      background: var(--gray-50);
+    }
+  }
+
+  // two-line cells: main value, then a smaller grey line
+  .sessions-table-title a,
+  .sessions-table-day {
+    display: block;
+    font-weight: 600;
+    color: var(--gray-900);
+    text-decoration: none;
+  }
+
+  // takes the room the other columns leave; a longer title or chatbot name
+  // ends in "…" (full text in the tooltip)
+  .sessions-table-title {
+    width: 100%;
+    max-width: 0;
+
+    // phones: the other columns would squeeze the title to one letter; the
+    // table scrolls sideways instead
+    @media (max-width: 640px) {
+      min-width: 11rem;
+    }
+
+    a,
+    .sessions-table-sub {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .sessions-table-title-inner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .sessions-table-title-text {
+    min-width: 0;
+  }
+
+  .sessions-table-sub {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.8125rem;
+    color: var(--gray-500);
+  }
+
+  .sessions-table-count {
+    font-weight: 600;
+    color: var(--gray-900);
+  }
+
+  .has-flags {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: #b42318;
+    font-weight: 600;
+
+    .warning-mask-icon {
+      width: 13px;
+      height: 13px;
+    }
+  }
+
+  .sessions-table-none {
+    color: var(--gray-400);
+  }
+
+  .sessions-table-actions {
+    text-align: right;
+
+    .btn {
+      gap: 0.4rem;
+    }
+  }
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+
+.session-card-meta {
+  margin: 0;
+  color: var(--gray-500);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.session-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--gray-100);
+  color: var(--gray-700);
+  white-space: nowrap;
+  
+  &.live {
+    background: #e6f4ea;
+    color: var(--success-color);
+  }
+  
+  &.ended {
+    background: var(--gray-100);
+    color: var(--gray-600);
+  }
+  
+  &.time {
+    background: var(--primary-light);
+    color: #8a6500;
+  }
+  
+  &[data-connection="reconnecting"],
+  &[data-connection="connecting"] {
+    background: #fff4e5;
+    color: #9a5b00;
+  }
+  
+  &[data-connection="closed"] {
+    background: #fde8e8;
+    color: #b42318;
+  }
+}
+
+// Look shared by the two creation wizards (session, chatbot): closer
+// stepper, black active step, modest step title, 20px card, one black.
+@mixin wizard-refresh {
+  // closer to the top bar and to the card below
+  gap: 1rem;
+
+  // same rounding as the other session pages' cards
+  .step-card {
+    border-radius: 20px;
+  }
+
+  // one black for text in the wizard, as on the other pages
+  .form-label,
+  legend,
+  h3,
+  h4 {
+    color: #232323;
+  }
+
+  // the step title steps back a little: the content leads
+  .step-card .step-header .step-info .step-title {
+    color: var(--gray-700);
+  }
+
+  .wizard-progress .progress-steps {
+    height: auto;
+
+    // the line runs from the first circle to the last, not past them (the
+    // steps are at most 80px wide, their circle in the middle)
+    &::before {
+      left: 40px;
+      right: 40px;
+      width: auto;
+    }
+
+    // the current step reads in black; the yellow stays on its circle
+    .progress-step.active .step-label {
+      color: #232323;
+      font-weight: 700;
+    }
+  }
+
+  // a modest title next to the step badge
+  .step-card .step-header .step-info .step-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  // white arrow on yellow: black like the text
+  .btn-primary img {
+    filter: brightness(0);
+  }
+}
+
+.chatbot-wizard {
+  @include wizard-refresh;
+
+  // Fields built like the chatbot page's "Basic information": a bold 1rem
+  // label, its content indented under it, 2rem between fields.
+  .step-container.personality {
+    padding: 0 4rem;
+
+    @media (max-width: 640px) {
+      padding: 0;
+    }
+  }
+
+  // the old wizard rule pushed these titles 4rem in; they line up with the
+  // other labels now
+  &.wizard-container .step-card .step-content .step-container.personality {
+    h3.section-title,
+    p.section-description {
+      padding-left: 0;
+    }
+  }
+
+  .step-container.personality {
+
+    @media (max-width: 640px) {
+      padding: 0;
+    }
+  }
+
+  .wizard-form,
+  .config-form {
+    gap: 2rem;
+  }
+
+  .form-group {
+    gap: 0.6rem;
+  }
+
+  .form-label,
+  .section-title,
+  .toggle-label,
+  .custom-persona-section .field-label {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--gray-800);
+  }
+
+  .section-title-row {
+    margin-bottom: 0;
+  }
+
+  .section-description {
+    margin: -0.4rem 0 0;
+    font-size: 0.85rem;
+    color: var(--gray-500);
+  }
+
+  .config-section {
+    gap: 0.6rem;
+  }
+
+  // the content sits 2rem in from its label
+  .form-group > .form-control,
+  .form-group > .form-error,
+  .form-group > .field-foot,
+  .config-section > .persona-cards,
+  .config-section > .custom-persona-section,
+  .config-section > .form-textarea,
+  .config-section > .suggestions-edit-list,
+  .config-section > .add-suggestion,
+  .config-section > .field-hint {
+    margin-left: 2rem;
+    // fields are width: 100% by default: auto keeps them inside once indented
+    width: auto;
+  }
+
+  .custom-persona-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+  }
+
+  .form-control,
+  .form-input,
+  .form-textarea {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.9rem;
+  }
+
+  .add-suggestion {
+    align-self: flex-start;
+    gap: 0.375rem;
+  }
+
+  // the checkbox and its label, as on the chatbot page
+  .toggle-row {
+    gap: 0.6rem;
+  }
+
+  // review: a pencil next to each block's title
+  .review-section .review-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--gray-200);
+
+    .section-title {
+      margin: 0;
+      padding: 0;
+      border: none;
+    }
+  }
+
+  .review-section .review-item {
+    .item-value.is-empty {
+      color: var(--gray-500);
+    }
+
+    .review-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      margin: 0;
+      padding-left: 1.1rem;
+    }
+
+    // the language a welcome text is written in
+    .review-language {
+      font-weight: 600;
+      color: var(--gray-700);
+    }
+
+    .review-persona {
+      margin-top: 0.35rem;
+      color: var(--gray-600);
+      white-space: pre-line;
+    }
+  }
+
+  // phones: the 4rem side padding left the fields and the review values a
+  // few letters wide; review labels go above their values
+  @media (max-width: 640px) {
+    &.wizard-container .step-card .step-content .step-container .wizard-form,
+    .review-content {
+      padding: 0;
+    }
+
+    .review-section .review-item {
+      .item-label {
+        min-width: 0;
+      }
+
+      &:not(:has(> .avatar)) {
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+    }
+
+    // the persona row stays side by side, without the wide-screen overlap
+    .review-section .review-items .avatar {
+      width: 4rem;
+      margin-right: 0;
+
+      img {
+        margin: 0;
+      }
+    }
+  }
+
+  // under a field: what is missing (small, red) on the left, the count on
+  // the right; the field itself outlined in black
+  .field-foot {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-top: -0.25rem;
+  }
+
+  .form-error {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #b42318;
+  }
+
+  .field-count {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--gray-500);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .form-control.is-invalid {
+    border-color: #232323;
+  }
+
+  // buttons of the session pages: 34px, 0.8125rem, 16px icons
+  .step-actions .btn {
+    padding: 0.375rem 0.875rem;
+    min-height: 2.125rem;
+    font-size: 0.8125rem;
+    gap: 0.375rem;
+
+    > img {
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
+
+.session-wizard {
+  @include wizard-refresh;
+
+  // same inner padding as the chatbot wizard's form
+  .step-card .step-content .step-container {
+    padding: 0 4rem;
+
+    @media (max-width: 640px) {
+      padding: 0;
+    }
+  }
+
+
+  // chatbot picker: cards in two columns, the chosen one with a yellow edge
+  .session-chatbot-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .session-chatbot-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--border-radius);
+    background: var(--white);
+    transition: border-color 0.15s;
+
+    &:hover,
+    &:focus-within {
+      border-color: var(--gray-400);
+    }
+
+    img {
+      opacity: 0.55;
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 2.5rem;
+      border: none;
+      background: transparent;
+      font: inherit;
+      font-size: 0.9rem;
+      outline: none;
+    }
+  }
+
+  .session-chatbot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 0.6rem;
+  }
+
+  // a choice as a card (chatbot, identification mode): grey edge, cream and
+  // yellow once chosen, the radio hidden behind it
+  .session-choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--gray-200);
+    border-radius: 14px;
+    background: var(--white);
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+
+    // the radio stays for keyboard and screen readers, the card shows it
+    input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    &:hover {
+      background: var(--gray-50);
+      border-color: var(--gray-300);
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid #232323;
+      outline-offset: 2px;
+    }
+
+    // same as the persona cards of the chatbot editor
+    &.is-selected {
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 1px var(--primary-color);
+      background-color: var(--primary-light);
+    }
+  }
+
+  .session-chatbot-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .session-chatbot-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #232323;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .session-chatbot-desc {
+    font-size: 0.8rem;
+    color: var(--gray-500);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // round tick on the right: empty ring, yellow with a black check once chosen
+  .session-chatbot-check {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid var(--gray-300);
+    border-radius: 50%;
+  }
+
+  .is-selected .session-chatbot-check {
+    border-color: $mainColour;
+    background: $mainColour url('/icons/check.svg') no-repeat center / 11px;
+  }
+
+  .session-chatbot-more {
+    align-self: flex-start;
+  }
+
+  // identification mode: two cards side by side
+  .session-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.75rem;
+  }
+
+  .session-mode-option {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 1rem 1.1rem 1.1rem;
+  }
+
+  // the tick sits in the top right corner, the text keeps clear of it
+  .session-mode-option .session-chatbot-check {
+    position: absolute;
+    top: 1rem;
+    right: 1.1rem;
+  }
+
+  .session-mode-label {
+    padding-right: 1.75rem;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #232323;
+  }
+
+  .session-mode-desc {
+    margin-bottom: 0.75rem;
+    font-size: 0.825rem;
+    line-height: 1.45;
+    color: var(--gray-600);
+  }
+
+  // one numbered field per room, a cross to remove it
+  .session-room-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .session-room-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+
+    .form-input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &.is-duplicate .form-input {
+      border-color: #b42318;
+    }
+  }
+
+  .session-room-index {
+    flex-shrink: 0;
+    width: 1.5rem;
+    text-align: right;
+    font-size: 0.8rem;
+    color: var(--gray-500);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .session-room-duplicate {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #b42318;
+  }
+
+  .session-room-remove {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--gray-500);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--gray-100);
+      color: #232323;
+    }
+
+    &:disabled {
+      visibility: hidden;
+    }
+  }
+
+  // "Add a room" on the left, the count on the right, under the last field
+  .session-room-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-left: 2.1rem;
+    padding-right: 2.6rem;
+  }
+
+  // what each mode means for the teacher next, in black under the hint
+  // set apart at the bottom, over a thin rule; pushed down so both cards'
+  // arrows line up
+  .session-mode-next {
+    display: flex;
+    // the arrow stays on the first line when the sentence wraps
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--gray-200);
+    font-size: 0.825rem;
+    font-weight: 400;
+    color: var(--gray-700);
+
+    // an arrow: what follows from this choice
+    &::before {
+      content: '';
+      flex-shrink: 0;
+      width: 15px;
+      height: 15px;
+      margin-top: 0.1rem;
+      background-color: currentColor;
+      mask: url('/icons/arrow-right.svg') no-repeat center / contain;
+      -webkit-mask: url('/icons/arrow-right.svg') no-repeat center / contain;
+    }
+  }
+
+  // missing after a click on Next: the field outlined in black, a small red
+  // line saying what to do
+  .form-input.is-invalid,
+  .session-room-rows.is-invalid .session-room-row:first-child .form-input {
+    border-color: #232323;
+  }
+
+  .form-error {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #b42318;
+  }
+
+  // the step message sits right under the last field, not a whole gap away
+  .session-step-error {
+    margin-top: -1rem;
+
+    // under the room fields: starts where the inputs start, past the numbers
+    &.is-under-rooms {
+      padding-left: 2.1rem;
+    }
+  }
+
+  // duration: five small cards in a row, the end time under each
+  .session-duration-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.6rem;
+  }
+
+  .session-duration-option {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .session-duration-label {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #232323;
+  }
+
+  .session-duration-end {
+    font-size: 0.78rem;
+    color: var(--gray-500);
+  }
+
+  .session-end-time {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    max-width: 14rem;
+    margin-top: 0.5rem;
+  }
+
+  // options folded away: a quiet summary line with the current value
+  .session-options {
+    border-top: 1px solid var(--gray-200);
+    padding-top: 1rem;
+
+    summary {
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #232323;
+    }
+
+    .session-options-summary {
+      font-weight: 400;
+      color: var(--gray-500);
+    }
+
+    .form-group {
+      margin-top: 1rem;
+    }
+
+    // own chevron, with room on its right (the native one hugs the edge)
+    select.form-input {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 2.75rem;
+      background: var(--white) url('/icons/chevron-down.svg') no-repeat right 1rem center / 16px;
+    }
+  }
+
+  // review: the essentials first, then one calm block per step with its pencil
+  .session-review {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .session-review-hero {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    padding: 0.25rem 0 1rem;
+
+    .session-review-hero-text {
+      flex: 1;
+      min-width: 12rem;
+    }
+
+    .session-review-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #232323;
+    }
+
+    .session-review-chatbot {
+      margin: 0.1rem 0 0;
+      font-size: 0.85rem;
+      color: var(--gray-500);
+    }
+  }
+
+  // "1 salle", "1 h · fin vers 17:39": grey pills with an icon, on the right
+  .session-review-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      background: var(--gray-100);
+      font-size: 0.8rem;
+      color: #232323;
+      white-space: nowrap;
+
+      &::before {
+        content: '';
+        width: 16px;
+        height: 16px;
+        background-color: currentColor;
+        // same drawing as the stepper's icons, stroke set for this size
+        mask: url('/icons/steps/fact-rooms.svg') no-repeat center / contain;
+        -webkit-mask: url('/icons/steps/fact-rooms.svg') no-repeat center / contain;
+      }
+
+      &[data-fact='time']::before {
+        mask-image: url('/icons/steps/fact-time.svg');
+        -webkit-mask-image: url('/icons/steps/fact-time.svg');
+      }
+    }
+  }
+
+  .session-review-block {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--gray-200);
+    border-radius: 14px;
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.25rem;
+    }
+
+    h4 {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #232323;
+    }
+
+    dl {
+      margin: 0;
+
+      > div {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+        gap: 1rem;
+        padding: 0.6rem 0;
+
+        & + div {
+          border-top: 1px solid var(--gray-100);
+        }
+
+        @media (max-width: 640px) {
+          grid-template-columns: 1fr;
+          gap: 0.25rem;
+        }
+      }
+    }
+
+    dt {
+      font-size: 0.8rem;
+      color: var(--gray-500);
+    }
+
+    dd {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 0.4rem 0.6rem;
+      margin: 0;
+      font-size: 0.9rem;
+      color: #232323;
+      word-break: break-word;
+
+      q {
+        quotes: '« ' ' »';
+      }
+
+      .is-empty {
+        color: var(--gray-500);
+      }
+    }
+  }
+
+  .session-review-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      padding: 0.15rem 0.6rem;
+      border-radius: 999px;
+      background: var(--gray-100);
+      font-size: 0.8rem;
+    }
+
+    .is-more {
+      background: transparent;
+      color: var(--gray-500);
+    }
+  }
+
+  .session-review-list {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+
+  // the language a welcome text is written in
+  .review-language {
+    margin-right: 0.35rem;
+    font-weight: 600;
+    color: var(--gray-700);
+  }
+
+  .session-review-launch-hint {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    color: var(--gray-600);
+  }
+
+  // "12 / 60" on the right; red past the limit
+  .session-room-counter {
+    align-self: flex-end;
+    font-variant-numeric: tabular-nums;
+
+    &.is-over {
+      color: #b42318;
+      font-weight: 600;
+    }
+  }
+
+  // processing its documents: visible, not choosable
+  .session-chatbot-option.is-preparing {
+    cursor: default;
+    background: var(--gray-50);
+
+    .session-avatar {
+      filter: grayscale(1);
+      opacity: 0.6;
+    }
+
+    .session-chatbot-name {
+      color: var(--gray-500);
+    }
+
+    &:hover {
+      border-color: var(--gray-200);
+    }
+  }
+
+  // loading placeholders: a disc and a bar, softly pulsing
+  .session-chatbot-option.is-skeleton {
+    height: 66px;
+    cursor: default;
+    pointer-events: none;
+
+    span {
+      background: var(--gray-100);
+      animation: session-skeleton 1.2s ease-in-out infinite alternate;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    span:first-child {
+      flex-shrink: 0;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+    }
+
+    span:last-child {
+      width: 55%;
+      height: 12px;
+      border-radius: 6px;
+    }
+  }
+
+  fieldset {
+    border: none;
+    padding: 0;
+    margin: 0;
+  }
+  
+  legend {
+    padding: 0;
+    margin-bottom: 0.5rem;
+  }
+  
+  .form-hint {
+    font-size: 0.8rem;
+    color: var(--gray-500);
+  }
+  
+  .quick-chips {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+}
+
+// Welcome form (wizard step and dashboard settings), built like the chatbot
+// page: a title with an info tip, what the students will see as underlined
+// lines with a pencil, the fields once editing.
+.welcome-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  // same size as the other steps' field labels
+  h3 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #232323;
+  }
+}
+
+.welcome-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  // same tip as on the chatbot page
+  .info-tooltip {
+    position: relative;
+    display: inline-flex;
+    cursor: help;
+
+    img {
+      opacity: 0.5;
+      transition: opacity 0.2s;
+    }
+
+    &:hover img,
+    &:focus-visible img {
+      opacity: 0.8;
+    }
+
+    .tooltip-text {
+      display: none;
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 6px);
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 260px;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.5rem;
+      background-color: #232323;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 400;
+      line-height: 1.4;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    &:hover .tooltip-text,
+    &:focus-visible .tooltip-text {
+      display: block;
+    }
+  }
+}
+
+// "Changed for this session", next to the title
+.welcome-modified {
+  margin-left: 0.35rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--primary-light);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #232323;
+}
+
+// what the students will see, underlined, the pencil on the right
+.welcome-display-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  min-width: 0;
+  padding-left: 1rem;
+
+  .btn-icon {
+    flex-shrink: 0;
+  }
+}
+
+.welcome-display-text {
+  flex: 1;
+  min-width: 0;
+  max-width: 36rem;
+  margin: 0;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--gray-200);
+  font-size: 0.9rem;
+  color: var(--gray-700);
+  word-break: break-word;
+
+  &.is-empty {
+    border-bottom-style: dashed;
+    color: var(--gray-500);
+  }
+}
+
+.welcome-display-list {
+  flex: 1;
+  min-width: 0;
+  max-width: 36rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--gray-200);
+    font-size: 0.825rem;
+    line-height: 1.45;
+    color: var(--gray-700);
+  }
+}
+
+// "Show none" / "Restore the chatbot's": quiet links under the lines
+.welcome-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding-left: 1rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.welcome-reset {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--gray-600);
+  text-decoration: underline;
+  cursor: pointer;
 
   &:hover {
-    text-decoration: underline;
+    color: #232323;
+  }
+}
+
+.welcome-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-left: 1rem;
+}
+
+.welcome-edit-hint {
+  margin: -0.25rem 0 0;
+  font-size: 0.8rem;
+  color: var(--gray-500);
+}
+
+.welcome-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.welcome-suggestion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-suggestion-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+
+  .form-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.6rem 0.75rem;
+  }
+}
+
+.welcome-suggestion-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+
+  .btn {
+    gap: 0.375rem;
+  }
+
+  .welcome-count {
+    margin-left: auto;
+    margin-right: 2.6rem;
+    font-size: 0.8rem;
+    color: var(--gray-500);
+  }
+}
+
+.session-settings-modal {
+  max-width: 760px;
+
+  .session-settings-intro {
+    margin: 0 0 1.25rem;
+    font-size: 0.85rem;
+    color: var(--gray-600);
+  }
+}
+
+// Back to the sessions list, above the title.
+// Session pages use the chatbot cards' button build: 34px, 0.8125rem text,
+// 16px icon. The room tiles' hover menu keeps its own small trigger.
+.session-dashboard,
+app-session-list,
+app-session-create {
+  .btn:not(.room-card-menu-trigger, .btn-back) {
+    padding: 0.375rem 0.875rem;
+    min-height: 2.125rem;
+    font-size: 0.8125rem;
+    gap: 0.375rem;
+
+    > img,
+    > svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
+
+.session-back {
+  gap: 0.4rem;
+  margin: 1.5rem 0 1rem;
+  text-decoration: none;
+}
+
+// Opening a room summary can make the page tall enough to scroll; keeping the
+// scrollbar track always there stops the layout from shifting sideways.
+html:has(.session-dashboard) {
+  overflow-y: scroll;
+}
+
+// Title and meta on the left, actions on the right.
+.session-dashboard-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+
+  // avatar, then title and meta
+  .session-dashboard-identity {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .session-dashboard-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  // chatbot name, then the connection pill on its own line
+  .session-dashboard-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    margin-bottom: 0;
+  }
+
+  .session-dashboard-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+}
+
+.session-dashboard-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+
+  .btn {
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+
+  // "more" menu (pause all / resume all), last in the row
+  .session-more-menu {
+    position: relative;
+  }
+
+  .session-more-trigger {
+    font-size: 1.1rem;
+    line-height: 1;
+    padding-inline: 0.7rem;
+  }
+
+  // outlined like its neighbours, red text
+  .session-end-trigger {
+    color: #b42318;
+
+    &:hover:not(:disabled) {
+      background: #fff5f5;
+      border-color: #b42318;
+      color: #b42318;
+    }
+  }
+}
+
+// Chatbot and start time, then how far the session has run.
+.session-dashboard-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  font-size: 0.85rem;
+  color: var(--gray-500);
+
+  .session-progress-bar {
+    flex: 0 1 12rem;
+    min-width: 6rem;
+  }
+
+  strong {
+    color: var(--gray-900);
+  }
+}
+
+// Live: green dot before the title, same green as the list's rail.
+.session-live-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--success-color);
+}
+// Stream state under the chatbot name: small, lowercase, only while not connected.
+.session-connection {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 500;
+  white-space: nowrap;
+  background: #fff4e5;
+  color: #9a5b00;
+
+  &[data-connection="closed"] {
+    background: #fde8e8;
+    color: #b42318;
+  }
+}
+
+// Live: start, time left and end above a full-width bar, as on the list card.
+.session-dashboard-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1.5rem;
+
+  .session-dashboard-times {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    font-size: 0.8rem;
+    color: var(--gray-500);
+
+    strong {
+      color: var(--gray-900);
+    }
+  }
+
+  &.ending-soon {
+    .session-dashboard-times strong {
+      color: #c2410c;
+    }
+
+    .session-progress-bar span {
+      background: #ea580c;
+    }
+  }
+}
+
+
+// The last-messages switch, on the right above the grid.
+.session-room-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+
+  .session-room-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    flex-wrap: wrap;
+  }
+}
+
+.session-room-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  background: var(--gray-100);
+  border-radius: var(--border-radius);
+
+  .session-room-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.7rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    font-family: inherit;
+    font-size: 0.8rem;
+    color: var(--gray-700);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--gray-900);
+    }
+
+    &.active {
+      background: var(--white);
+      color: var(--gray-900);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+  }
+
+  .session-room-filter-count {
+    color: var(--gray-500);
+    font-weight: 400;
+  }
+}
+
+// A checkbox drawn as a switch; the input stays focusable and announced.
+.session-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--gray-700);
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 2rem;
+    height: 1.1rem;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .session-toggle-track {
+    position: relative;
+    width: 2rem;
+    height: 1.1rem;
+    border-radius: 999px;
+    background: var(--gray-300);
+    transition: background-color 0.15s;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0.15rem;
+      left: 0.15rem;
+      width: 0.8rem;
+      height: 0.8rem;
+      border-radius: 50%;
+      background: var(--white);
+      transition: transform 0.15s;
+    }
+  }
+
+  input:checked + .session-toggle-track {
+    background: var(--gray-900);
+
+    &::after {
+      transform: translateX(0.9rem);
+    }
+  }
+
+  input:focus-visible + .session-toggle-track {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
+// One room as a compact tile. The whole tile is a link to the room; the
+// menu trigger shows on hover or keyboard focus.
+.room-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:hover {
+    border-color: var(--gray-300);
+    box-shadow: var(--shadow-sm);
+  }
+
+  &.state-waiting {
+    background: var(--gray-50);
+    border-style: dashed;
+    border-color: var(--gray-300);
+  }
+  
+  &.state-closed {
+    opacity: 0.7;
+  }
+  
+  &.flagged {
+    background: #fff7ed;
+    border-color: #fdba74;
+  }
+
+  .room-card-link {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.7rem 0.8rem;
+    color: inherit;
+    text-decoration: none;
+    border-radius: inherit;
+
+    &:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
+  }
+
+  .room-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  
+  .room-card-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--gray-900);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .room-card-flag {
+    width: 14px;
+    height: 14px;
+    margin-top: 0.1rem;
+    color: #c2410c;
+  }
+
+  // Here the state is a quiet status line, not the pill used elsewhere.
+  .room-state {
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--gray-600);
+
+    &[data-state] {
+      background: none;
+      color: var(--gray-600);
+    }
+
+    code {
+      font-family: inherit;
+      letter-spacing: 0.05em;
+    }
+
+    .room-state-dot {
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 50%;
+      background: var(--gray-400);
+    }
+
+    &[data-state="active"] .room-state-dot {
+      background: var(--success-color);
+    }
+
+    &[data-state="waiting"] .room-state-dot {
+      background: transparent;
+      border: 2px solid #c2410c;
+    }
+
+    &[data-state="paused"] .room-state-dot {
+      border-radius: 1px;
+      background: #1d4ed8;
+    }
+
+    &[data-state="closed"] .room-state-dot {
+      background: var(--gray-300);
+    }
+  }
+
+  .room-card-preview {
+    font-size: 0.75rem;
+    color: var(--gray-700);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .room-card-note {
+    font-size: 0.72rem;
+    color: var(--gray-500);
+  }
+
+  .room-card-menu {
+    position: absolute;
+    right: 0.3rem;
+    bottom: 0.3rem;
+  }
+  
+  .room-card-menu-trigger {
+    min-height: 1.75rem;
+    padding: 0 0.5rem;
+    font-size: 1rem;
+    line-height: 1;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  &:hover .room-card-menu-trigger,
+  &:focus-within .room-card-menu-trigger,
+  .room-card-menu-trigger[aria-expanded='true'] {
+    opacity: 1;
+  }
+  
+  .room-card-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0 0.5rem 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #f5c2c0;
+    background: #fff5f5;
+    border-radius: var(--border-radius);
+    font-size: 0.8rem;
+    color: #b42318;
+  }
+  
+  .room-card-confirm-actions {
+    display: flex;
+    gap: 0.35rem;
+  }
+}
+
+// An Angular Aria menu stays in the page while closed and says so in
+// data-visible. Important: the menus' own classes set a display of their own.
+[ngMenu][data-visible='false'] {
+  display: none !important;
+}
+
+// Dropdown shared by the room tiles and the dashboard "more" button.
+.room-card-menu-separator {
+  margin: 0.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--gray-200);
+}
+
+.room-card-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 10;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-md);
+
+  [ngMenuItem] {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--border-radius);
+    font-size: 0.8rem;
+    color: var(--gray-700);
+    cursor: pointer;
+    user-select: none;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--gray-100);
+    }
+
+    // inside the dark chat header, which sets a white ring
+    &:focus-visible {
+      outline-color: var(--gray-700);
+    }
+
+    // a small leading icon (pause, play)
+    &.has-icon {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    &.danger {
+      color: #b42318;
+
+      &:hover,
+      &:focus-visible {
+        background: #fff5f5;
+      }
+    }
+
+    &[aria-disabled='true'],
+    &[aria-disabled='true']:hover {
+      opacity: 0.45;
+      background: transparent;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.room-card-position {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.room-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  white-space: nowrap;
+  
+  &[data-state="active"],
+  &[data-state="open"] {
+    background: #e6f4ea;
+    color: var(--success-color);
+  }
+  
+  &[data-state="idle"] {
+    background: var(--gray-100);
+    color: var(--gray-600);
+  }
+  
+  &[data-state="waiting"] {
+    background: var(--primary-light);
+    color: #8a6500;
+  }
+  
+  &[data-state="paused"] {
+    background: #fff4e5;
+    color: #9a5b00;
+  }
+  
+  .room-state-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--success-color);
+  }
+}
+
+// The live page uses the screen, up to a readable limit.
+.page-container.session-dashboard.is-live {
+  max-width: 1440px;
+  padding-inline: 1.5rem;
+}
+
+// Live session: rooms on the left, the overview or one room's chat on the right.
+.session-live-pane {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 1rem;
+  height: clamp(480px, calc(100dvh - 12rem), 760px);
+
+  @media (max-width: 800px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: auto;
+
+    .room-rail {
+      max-height: 16rem;
+    }
+
+    .session-live-main {
+      min-height: 480px;
+    }
+  }
+}
+
+// the only framed part of the pane
+.session-live-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 1rem 1.25rem;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: 20px;
+  overflow-y: auto;
+
+  // the room chat scrolls its own messages
+  &:has(> .room-chat) {
+    overflow: hidden;
+  }
+}
+
+// Left column, built like the edit page's table of contents: a grey line,
+// the active entry in bold with a yellow mark, no background.
+.room-rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.75rem 0 0.75rem;
+  overflow-y: auto;
+
+  .room-rail-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0.75rem 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--border-radius);
+
+    img {
+      opacity: 0.5;
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: none;
+      font: inherit;
+      font-size: 0.85rem;
+    }
+
+    transition: border-color 0.15s, background-color 0.15s;
+
+    &:hover {
+      border-color: var(--gray-300);
+      background: var(--gray-50);
+    }
+
+    &:focus-within {
+      border-color: var(--gray-400);
+      background: var(--white);
+    }
+  }
+
+  nav {
+    display: flex;
+    flex-direction: column;
+    padding: 0 0.75rem;
+  }
+
+  // the overview stands apart, above a hairline; not on a line, so no mark
+  .room-rail-item.room-rail-overview {
+    width: 100%;
+    margin: 0 0 0.5rem;
+    border-left: 0;
+    border-radius: var(--border-radius);
+    color: #232323;
+
+    &.is-selected {
+      background: var(--gray-100);
+    }
+
+    + .room-rail-block,
+    ~ .room-rail-empty {
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--gray-100);
+    }
+  }
+
+  .room-rail-overview-icon {
+    flex-shrink: 0;
+    width: 15px;
+    height: 15px;
+    background-color: currentColor;
+    mask: url('/icons/layout-grid.svg') no-repeat center / contain;
+    -webkit-mask: url('/icons/layout-grid.svg') no-repeat center / contain;
+    opacity: 0.7;
+  }
+
+  // a group: real title outside the line, its rooms indented on their own line
+  .room-rail-block + .room-rail-block {
+    margin-top: 1.1rem;
+  }
+
+  .room-rail-group {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--gray-800);
+
+    &[data-group="alerts"] {
+      color: #b42318;
+
+      .room-rail-group-count {
+        background: #fdecea;
+        color: #b42318;
+      }
+    }
+  }
+
+  .room-rail-group-count {
+    min-width: 1.25rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--gray-100);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    text-align: center;
+    color: var(--gray-600);
+  }
+
+  .room-rail-items {
+    display: flex;
+    flex-direction: column;
+    margin-left: 0.25rem;
+    border-left: 2px solid var(--gray-200);
+  }
+
+  .room-rail-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: calc(100% + 2px);
+    margin-left: -2px;
+    padding: 0.55rem 0.75rem;
+    border: 0;
+    border-left: 2px solid transparent;
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: #232323;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+
+    // light grey row and a grey mark on the line; the selected one keeps yellow
+    &:hover {
+      color: var(--gray-900);
+      background: var(--gray-50);
+      border-left-color: var(--gray-300);
+    }
+
+    &.is-selected,
+    &.is-selected:hover {
+      color: var(--gray-900);
+      border-left-color: var(--primary-color);
+
+      .room-rail-name {
+        font-weight: 600;
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+    }
+  }
+
+
+  .room-rail-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .room-rail-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.875rem;
+  }
+
+  // new student messages since the teacher last opened the room; dark grey,
+  // since yellow already marks the selected row
+  .room-rail-item.is-unread .room-rail-name {
+    font-weight: 700;
+  }
+
+  .room-rail-unread {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 0.3rem;
+    border-radius: 50%;
+    background: var(--gray-800);
+    vertical-align: middle;
+  }
+
+  .room-rail-sub {
+    font-size: 0.75rem;
+    color: var(--gray-500);
+  }
+
+  .room-rail-count {
+    font-size: 0.85rem;
+    color: var(--gray-500);
+  }
+
+  .room-rail-flag {
+    width: 15px;
+    height: 15px;
+    color: #b42318;
+  }
+
+  .room-rail-dot {
+    flex-shrink: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+
+    &.is-active {
+      background: var(--success-color);
+    }
+  }
+
+  .room-rail-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: var(--gray-500);
+    white-space: nowrap;
+
+    .room-rail-status-icon {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    // the dot alone at rest; the words show on hover or keyboard focus,
+    // and stay readable by screen readers the rest of the time
+    .room-rail-status-label {
+      display: inline-block;
+      max-width: 0;
+      overflow: hidden;
+      opacity: 0;
+      white-space: nowrap;
+      vertical-align: bottom;
+      transition: max-width 0.25s ease, opacity 0.2s ease;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    &[data-state="idle"] .room-rail-status-icon {
+      background: var(--gray-400);
+    }
+
+    &[data-state="waiting"] {
+      color: #b45309;
+
+      .room-rail-status-icon {
+        border: 1.5px solid currentColor;
+      }
+    }
+
+    &[data-state="paused"] .room-rail-status-icon {
+      border-radius: 0;
+      background-color: currentColor;
+      mask: url('/icons/pause.svg') no-repeat center / contain;
+      -webkit-mask: url('/icons/pause.svg') no-repeat center / contain;
+      width: 11px;
+      height: 11px;
+    }
+  }
+
+  // slides open from the icon
+  .room-rail-item:hover .room-rail-status-label,
+  .room-rail-item:focus-visible .room-rail-status-label {
+    max-width: 9rem;
+    opacity: 1;
+  }
+
+  // Every right-hand marker sits centred in the same 15px column at the
+  // row's end (the alert icon is 15px wide, dots 9px, pause 11px), and the
+  // state words open to the left of the icon.
+  .room-rail-status {
+    flex-direction: row-reverse;
+  }
+
+  .room-rail-dot,
+  .room-rail-status-icon {
+    box-sizing: border-box;
+    margin-right: 3px;
+  }
+
+  .room-rail-status[data-state="paused"] .room-rail-status-icon {
+    margin-right: 2px;
+  }
+
+  .room-rail-empty {
+    padding: 0.5rem 1rem;
+    font-size: 0.85rem;
+    color: var(--gray-500);
+  }
+}
+
+// Overview grid inside the pane: tiles share the height of their row.
+.session-live-main .room-grid {
+  flex-shrink: 0;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  // each row as tall as its tallest tile; rows differ from one another
+  grid-auto-rows: auto;
+  gap: 0.75rem;
+
+  // the grid item is the component host: the tile must fill it
+  > app-room-card {
+    display: flex;
+    min-width: 0;
+
+    > .room-card {
+      flex: 1;
+    }
+  }
+}
+
+// Overview tiles: flat grey, no border; name on one line, status under it,
+// the student's last message as a small bubble at the bottom.
+.session-live-main .room-card {
+  background: var(--gray-50);
+  border-color: transparent;
+  border-radius: var(--border-radius-lg);
+
+  &:hover {
+    background: var(--gray-100);
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  // not joined yet: an empty outline instead of a filled tile
+  &.state-waiting {
+    background: transparent;
+    border-color: var(--gray-300);
+  }
+
+  &.flagged {
+    background: #fdf1ef;
+    border-color: transparent;
+  }
+
+  .room-card-link {
+    flex: 1;
+    gap: 0.35rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .room-card-head {
+    align-items: center;
+  }
+
+  .room-card-title {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.9rem;
+  }
+
+  .room-card-flag {
+    margin-top: 0;
+    color: #b42318;
+  }
+
+  .room-state[data-state="paused"] .room-state-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 0;
+    background-color: var(--gray-500);
+    mask: url('/icons/pause.svg') no-repeat center / contain;
+    -webkit-mask: url('/icons/pause.svg') no-repeat center / contain;
+  }
+
+  .room-card-preview {
+    margin-top: auto;
+    padding: 0.45rem 0.65rem;
+    background: var(--white);
+    border-radius: 12px 12px 12px 4px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+}
+
+// Right pane: one room's conversation
+.room-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0.75rem;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  .room-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+
+    h3 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .room-chat-meta {
+      font-size: 0.85rem;
+      font-weight: 400;
+      color: var(--gray-500);
+    }
+  }
+
+  .room-chat-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    .btn {
+      gap: 0.4rem;
+      white-space: nowrap;
+    }
+
+  }
+
+  .room-card-menu-list .danger {
+    color: #b42318;
+  }
+
+  // a flag: one line, with its own "seen" action
+  .room-chat-flag {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: var(--border-radius);
+    background: #fdecea;
+    color: #b42318;
+    font-size: 0.85rem;
+
+    .warning-mask-icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .room-chat-flag-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .room-chat-flag-dismiss {
+      flex-shrink: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+  }
+
+  .room-chat-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+
+    // on a wide pane the exchange stays grouped in the middle
+    > * {
+      max-width: 800px;
+      margin-inline: auto;
+    }
+  }
+
+  .teacher-composer {
+    max-width: 800px;
+    margin-inline: auto;
+  }
+}
+
+.teacher-composer {
+  position: static;
+  width: 100%;
+}
+
+.room-links-modal {
+  max-width: 680px;
+
+  .modal-header h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .room-links-intro {
+    margin: 0 0 0.5rem;
+    color: var(--gray-600);
+  }
+
+  // the join link, read-only, with its copy button inside the field
+  .room-links-url {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    padding: 0.25rem 0.25rem 0.25rem 0.85rem;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--border-radius);
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #232323;
+      outline: none;
+    }
+
+    &:focus-within {
+      border-color: var(--gray-400);
+    }
+
+    .btn {
+      flex-shrink: 0;
+      gap: 0.4rem;
+    }
+  }
+
+  .room-links-session {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: center;
+  }
+
+  .room-links-session-code {
+    margin: 0;
+  }
+
+  // a code is a button: one click copies it
+  .room-links-code {
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #232323;
+    padding: 0.2rem 0.45rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    cursor: copy;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    transition: background-color 0.15s, border-color 0.15s;
+
+    img {
+      opacity: 0.55;
+      transition: opacity 0.15s;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: var(--gray-50);
+      border-color: var(--gray-200);
+
+      img {
+        opacity: 1;
+      }
+    }
+
+    &.is-copied {
+      background: var(--gray-100);
+      border-color: var(--gray-300);
+
+      img {
+        opacity: 1;
+      }
+    }
+  }
+
+  .room-links-copied {
+    margin-left: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #232323;
+  }
+
+  .room-links-copy.is-copied {
+    color: #232323;
+    background: var(--gray-100);
+  }
+
+  .room-links-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+
+    th,
+    td {
+      text-align: left;
+      padding: 0.5rem 0.6rem;
+      border-bottom: 1px solid var(--gray-100);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--gray-600);
+      border-bottom-color: var(--gray-200);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+  }
+
+  .room-links-name {
+    color: #232323;
+  }
+
+  .room-links-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--gray-600);
+    white-space: nowrap;
+
+    &::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gray-300);
+    }
+
+    &[data-state='joined'] {
+      color: #067647;
+
+      &::before {
+        background: #17b26a;
+      }
+    }
+  }
+
+  .room-links-qr-cell {
+    width: 1%;
+    text-align: right;
+  }
+
+  // thumbnail; a click shows it full screen
+  .room-links-qr {
+    display: inline-flex;
+    padding: 0.3rem;
+    border: 1px solid var(--gray-100);
+    border-radius: 8px;
+    background: var(--white, #fff);
+    cursor: zoom-in;
+    transition: border-color 0.15s, box-shadow 0.15s;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--gray-300);
+      box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.06));
+    }
+
+    qrcode,
+    canvas,
+    img {
+      display: block;
+    }
+  }
+}
+
+// full screen, to project the codes in class
+// A modal <dialog> (appModalDialog) that fills the viewport. `[open]` lifts
+// it over the generic dialog.app-modal box rules (padding, width) without
+// overriding their hiding of a dialog that is not open yet.
+dialog.room-links-stage[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+  padding: 3rem 2rem;
+  overflow-y: auto;
+  background: var(--white, #fff);
+  color: #232323;
+
+  .room-links-stage-close {
+    position: absolute;
+    top: 1.25rem;
+    right: 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--gray-600);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--gray-100);
+      color: var(--gray-900);
+    }
+  }
+
+  .room-links-stage-url {
+    margin: 0;
+    font-size: clamp(1.5rem, 3vw, 2.5rem);
+    font-weight: 700;
+    text-align: center;
+    word-break: break-all;
+  }
+
+  .room-links-stage-single {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    margin: auto 0;
+
+    .room-links-stage-name {
+      margin: 1rem 0 0;
+      font-size: 1.75rem;
+      font-weight: 600;
+    }
+
+    .room-links-stage-code {
+      margin: 0;
+      font-size: clamp(3rem, 8vw, 5rem);
+    }
+  }
+
+  .room-links-stage-code {
+    font-weight: 700;
+    letter-spacing: 0.15em;
+  }
+
+  .room-links-stage-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+    width: 100%;
+    max-width: 1400px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 1.25rem 1.5rem;
+      border: 1px solid var(--gray-200);
+      border-radius: 20px;
+
+      &.is-joined {
+        opacity: 0.45;
+      }
+    }
+
+    .room-links-stage-name {
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .room-links-stage-code {
+      font-size: 2.25rem;
+    }
+  }
+}
+
+.session-print {
+  padding: 1rem;
+  
+  .session-print-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    
+    h1 {
+      flex: 1;
+      margin: 0;
+      font-size: 1.4rem;
+    }
+  }
+  
+  .print-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+  
+  .print-tile {
+    border: 1px solid var(--gray-300);
+    border-radius: var(--border-radius-lg);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    text-align: center;
+    break-inside: avoid;
+    background: var(--white);
+    
+    h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+    
+    .print-tile-session,
+    .print-tile-hint {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--gray-600);
+    }
+    
+    .print-tile-url {
+      font-size: 0.72rem;
+      word-break: break-all;
+    }
+    
+    .print-tile-code {
+      margin: 0.25rem 0 0;
+      font-size: 0.95rem;
+      
+      strong {
+        letter-spacing: 0.2em;
+        font-size: 1.3rem;
+      }
+    }
+  }
+}
+
+.session-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  
+  .session-summary-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: -0.25rem;
+
+    .session-summary-heading {
+      margin: 0;
+    }
+  }
+
+  // a text link: lighter than the heading it sits next to
+  .session-summary-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--gray-700);
+    cursor: pointer;
+
+    img {
+      width: 14px;
+      height: 14px;
+    }
+
+    &:hover {
+      color: #232323;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  .session-summary-heading {
+    margin: 0 0 -0.25rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--gray-600);
+
+    strong {
+      color: #232323;
+      font-weight: 700;
+    }
+  }
+
+  .session-summary-notice {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--gray-500);
+
+    img {
+      opacity: 0.6;
+    }
+  }
+  
+  .room-summary {
+    background: var(--white);
+    border: 1px solid var(--gray-100);
+    border-radius: 20px;
+    box-shadow: var(--shadow-md);
+    padding: 0.85rem 1.25rem;
+
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      cursor: pointer;
+      font-weight: 600;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      .room-summary-chevron {
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
+        background-color: var(--gray-500);
+        mask: url('/icons/chevron-down.svg') no-repeat center / contain;
+        -webkit-mask: url('/icons/chevron-down.svg') no-repeat center / contain;
+        transform: rotate(-90deg);
+        transition: transform 0.15s ease;
+      }
+
+      .room-summary-heading {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      // hidden once open: the full summary is right below
+      .room-summary-preview {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-width: 0;
+        font-size: 0.8rem;
+        font-weight: 400;
+        color: var(--gray-500);
+      }
+
+      // marks the line as a point of difficulty
+      .room-summary-preview-icon {
+        flex-shrink: 0;
+        width: 13px;
+        height: 13px;
+        background-color: currentColor;
+        mask: url('/icons/trending-down.svg') no-repeat center / contain;
+        -webkit-mask: url('/icons/trending-down.svg') no-repeat center / contain;
+      }
+
+      // no difficulty reported: a check instead of the falling curve
+      .room-summary-preview.is-clear .room-summary-preview-icon {
+        mask-image: url('/icons/circle-check.svg');
+        -webkit-mask-image: url('/icons/circle-check.svg');
+      }
+
+      .room-summary-preview-text {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      .room-summary-title {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: 1rem;
+        font-weight: 700;
+        color: #232323;
+      }
+
+      .room-summary-meta {
+        margin-left: auto;
+        flex-shrink: 0;
+        font-weight: 400;
+        font-size: 0.85rem;
+        color: var(--gray-500);
+      }
+
+      .room-summary-alerts {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        color: #b42318;
+        font-weight: 500;
+
+        .warning-mask-icon {
+          width: 13px;
+          height: 13px;
+        }
+      }
+    }
+
+    transition: background-color 0.15s ease;
+
+    &[open] .room-summary-preview {
+      display: none;
+    }
+
+    // closed rows show they can be opened
+    &:not([open]):hover {
+      background: var(--gray-50);
+    }
+
+    summary:hover .room-summary-chevron {
+      background-color: #232323;
+    }
+
+    &[open] .room-summary-chevron {
+      transform: none;
+    }
+    
+    .room-summary-body {
+      padding: 1rem 0 0.25rem;
+      font-size: 0.9rem;
+      
+      // the summary markdown uses headings for its five sections
+      h1,
+      h2,
+      h3 {
+        font-size: 0.95rem;
+        margin: 0.9rem 0 0.3rem;
+        color: var(--gray-800);
+      }
+      
+      ul {
+        margin: 0;
+        padding-left: 1.25rem;
+      }
+    }
+    
+    // flagged content, under the columns: a round icon and two lines, no box
+    .room-summary-flag {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 1.1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--gray-200);
+
+      .room-summary-flag-icon {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #fdecea;
+        color: #b42318;
+
+        .warning-mask-icon {
+          width: 13px;
+          height: 13px;
+        }
+      }
+
+      .room-summary-flag-text {
+        min-width: 0;
+      }
+
+      .room-summary-flag-title {
+        margin: 0;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #b42318;
+      }
+
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 0.8rem;
+        color: var(--gray-500);
+      }
+    }
+
+    .room-summary-columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.1rem 1.5rem;
+
+      @media (max-width: 600px) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .room-summary-column {
+      font-size: 0.85rem;
+      line-height: 1.45;
+      color: #232323;
+
+      // a quiet label, not a heading
+      h4 {
+        margin: 0 0 0.35rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--gray-900);
+      }
+
+      ul {
+        margin: 0;
+        padding-left: 1.1rem;
+      }
+
+      li {
+        font-size: inherit;
+        line-height: inherit;
+      }
+
+      li + li {
+        margin-top: 0.2rem;
+      }
+
+      .room-summary-column-empty {
+        margin: 0;
+        color: var(--gray-500);
+      }
+    }
+
+  }
+}
+
+// One card per room, stacked.
+.session-summary .room-summary-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+// Students who sent nothing: listed, no summary to open.
+.room-summary-inactive {
+  background: var(--gray-50);
+  border-radius: 20px;
+  padding: 0.85rem 1.25rem 1rem;
+
+  .room-summary-inactive-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+
+    h3 {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+  }
+
+  .room-summary-inactive-icon {
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+    mask: url('/icons/user-x.svg') no-repeat center / contain;
+    -webkit-mask: url('/icons/user-x.svg') no-repeat center / contain;
+  }
+
+  .room-summary-inactive-hint {
+    font-size: 0.85rem;
+    color: var(--gray-500);
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding: 0.3rem 0.85rem;
+    background: var(--white);
+    border: 1px solid var(--gray-200);
+    border-radius: 999px;
+    font-size: 0.9rem;
+  }
+
+  .room-summary-never {
+    font-size: 0.8rem;
+    color: var(--gray-500);
+  }
+}
+
+.room-summary-empty {
+  color: var(--gray-500);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+// Student page
+.room-page {
+  // The card header stays centred; fields, notice and button span the card.
+  .room-gate {
+    align-items: stretch;
+    gap: 1.25rem;
+    
+    .room-gate-kicker {
+      margin: 0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gray-500);
+    }
+    
+    .dialog-title,
+    .dialog-description {
+      margin: 0;
+    }
+    
+    .dialog-title {
+      margin-top: -0.75rem;
+      overflow-wrap: anywhere;
+    }
+    
+    .dialog-description {
+      margin-top: -0.75rem;
+      font-size: 0.875rem;
+    }
+    
+    .form-group {
+      margin: 0;
+      text-align: left;
+    }
+    
+    // 16px or more: iOS Safari zooms the page into smaller inputs on focus
+    .form-input {
+      padding: 0.875rem 1rem;
+      font-size: 1rem;
+    }
+    
+    .room-code-input {
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      font-weight: 700;
+      
+      &::placeholder {
+        text-transform: none;
+        letter-spacing: normal;
+        font-weight: 400;
+      }
+    }
+  }
+  
+  .room-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 12px;
+    text-align: left;
+    
+    .room-notice-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 1px solid var(--gray-200);
+      
+      img {
+        opacity: 0.6;
+      }
+    }
+    
+    h3 {
+      margin: 0 0 0.15rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--gray-900);
+    }
+    
+    p {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      color: var(--gray-600);
+    }
+  }
+  
+  // Phones: the card fills the width and sits near the top, so the keyboard
+  // does not cover the button.
+  @media (max-width: 480px) {
+    .access-dialog-container {
+      align-items: flex-start;
+      padding: 1.5rem 1rem;
+    }
+    
+    .access-dialog.room-gate {
+      margin: 0;
+      padding: 1.75rem 1.25rem;
+      border-radius: 20px;
+    }
+  }
+}
+
+.room-chat {
+  .room-chat-subtitle {
+    margin: 0;
+    font-size: 0.78rem;
+    color: color-mix(in srgb, var(--on-header) 70%, transparent);
+  }
+  
+  // Same column as the composer below.
+  .room-banners {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    box-sizing: border-box;
+    width: calc(100% - 2rem);
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+  
+  .room-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--border-radius);
+    font-size: 0.82rem;
+    border: 1px solid var(--gray-300);
+    background: var(--gray-50);
+    color: var(--gray-800);
+    
+    &.closing {
+      border-color: rgba(180, 130, 0, 0.35);
+      background: rgba(255, 196, 0, 0.12);
+      color: rgba(90, 65, 0, 0.95);
+    }
+    
+    &.paused {
+      border-color: #f0c78a;
+      background: #fff4e5;
+      color: #7a4a00;
+    }
+    
+    &.ended {
+      border-color: var(--gray-300);
+      background: var(--gray-100);
+      color: var(--gray-700);
+    }
+    
+    &.flagged {
+      border-color: #f5c2c0;
+      background: #fff5f5;
+      color: #7a1f1f;
+    }
+    
+    &.error {
+      border-color: #f5c2c0;
+      background: #fff5f5;
+      color: #b42318;
+    }
+    
+    .banner-dismiss {
+      flex-shrink: 0;
+      min-width: 32px;
+      min-height: 32px;
+      margin: -0.375rem -0.5rem -0.375rem auto;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: inherit;
+      opacity: 0.6;
+      
+      &:hover {
+        opacity: 1;
+      }
+    }
+  }
+  
+  .room-banners:has(.room-banner) {
+    padding-bottom: 0.5rem;
+  }
+  
+  .prompt-suggestions .suggestion-chip:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  @media (max-width: 768px) {
+    .room-banners:has(.room-banner) {
+      padding-bottom: 0.375rem;
+    }
+  }
+  
+  @media (max-width: 480px) {
+    .room-banners {
+      width: calc(100% - 1rem);
+    }
+  }
+}
+
+// Public chat and supervised room alike.
+.chat-interface {
+  .chat-header-info {
+    min-width: 0;
+  }
+  
+  // Phones: every pixel above the keyboard goes to the conversation. The
+  // header holds one line of title and one of subtitle, the hero shrinks so
+  // the suggestions show without scrolling, and the disclaimer steps aside
+  // while the user types.
+  @media (max-width: 768px) {
+    .chat-header {
+      gap: 0.625rem;
+      
+      .chat-header-logo {
+        height: 22px;
+        width: auto;
+        flex-shrink: 0;
+      }
+      
+      .chat-title,
+      .room-chat-subtitle {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      
+      // A select is as wide as its longest option; size it to the chosen one
+      .language-selector {
+        flex-shrink: 0;
+        
+        .language-select {
+          field-sizing: content;
+          max-width: 7.5rem;
+        }
+      }
+    }
+    
+    .chat-messages .messages-list .message.message-assistant .message-text {
+      max-width: 100%;
+    }
+    
+    // Pinned to the bottom, near the thumb. An auto margin rather than
+    // flex-end, so a hero taller than the screen still scrolls from its top.
+    .chat-messages .chat-empty-state {
+      justify-content: flex-start;
+      padding-bottom: 0.5rem;
+      
+      > :first-child {
+        margin-top: auto;
+      }
+      
+      img {
+        max-height: 18vh;
+        max-width: min(40vw, 160px);
+      }
+      
+      @media (max-height: 640px) {
+        img {
+          display: none;
+        }
+      }
+      
+      .prompt-suggestions {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        max-width: 420px;
+        
+        .suggestion-chip {
+          min-height: 44px;
+          padding: 0.625rem 1rem;
+          border-radius: 14px;
+          font-size: 0.9rem;
+          text-align: left;
+          color: var(--gray-800);
+          background-color: var(--white);
+        }
+      }
+    }
+    
+    .pii-warning {
+      margin: 0 0.5rem 0.375rem;
+      
+      .pii-warning-dismiss {
+        min-width: 32px;
+        min-height: 32px;
+        margin: -0.375rem -0.5rem -0.375rem 0;
+      }
+    }
+    
+    .chat-input-container.focus + p.disclaimer {
+      display: none;
+    }
+  }
+}
+
+@media print {
+  app-header,
+  .dashboard-tabs,
+  .create_chatbot,
+  .breadcrumb-nav,
+  .session-print-toolbar,
+  .session-back,
+  .session-dashboard-actions {
+    display: none !important;
+  }
+  
+  body,
+  .dashboard-layout,
+  .dashboard-content {
+    background: #fff !important;
+  }
+  
+  .room-summary {
+    break-inside: avoid;
+  }
+  
+  .room-summary[open] .room-summary-body {
+    display: block;
+  }
+}
+
+@keyframes session-skeleton {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
   }
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#232323" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <!-- drawn a touch smaller than the other steps (it reads heavier); the stroke is raised so it renders at 1.75 -->
+  <g transform="translate(12 12) scale(0.92) translate(-12 -12)">
+    <path d="M12 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5"></path>
+    <path d="M18.4 3.6a1.9 1.9 0 0 1 2.7 2.7L13 14.4l-3.5.9.9-3.5z"></path>
+  </g>
+</svg>

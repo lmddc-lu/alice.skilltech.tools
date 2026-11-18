@@ -8,8 +8,10 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChatbotListComponent } from '../../shared/components/chatbot-list/chatbot-list.component';
-import { RouterLink } from '@angular/router';
-import { AuthService } from '../../../services/core/auth.service';
+import { LibraryBrowserComponent } from '../../shared/components/library-browser/library-browser.component';
+import { SessionListComponent } from '../sessions/session-list/session-list.component';
+import { DashboardTab } from '../../shared/components/dashboard-tabs/dashboard-tabs.component';
+import { DashboardHeroComponent } from '../../shared/components/dashboard-hero/dashboard-hero.component';
 import { ChatbotService } from '../../../services/chatbot/chatbot.service';
 
 // Dashboard tabs; the active one comes from the route's `tab` data.
@@ -17,13 +19,18 @@ export type { DashboardTab };
 
 @Component({
   selector: 'app-overview',
-  imports: [TranslatePipe, ChatbotListComponent, RouterLink],
+  imports: [
+    TranslatePipe,
+    RouterLink,
+    ChatbotListComponent,
+    LibraryBrowserComponent,
+    SessionListComponent,
+    DashboardHeroComponent,
+  ],
   templateUrl: './overview.component.html',
-  styleUrl: './overview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OverviewComponent {
-  private authService = inject(AuthService);
   private chatbotService = inject(ChatbotService);
   private route = inject(ActivatedRoute);
 
@@ -45,8 +52,6 @@ export class OverviewComponent {
   );
 
   constructor() {
-    this.authService.getUserInfo().pipe(takeUntilDestroyed()).subscribe();
-
     this.chatbotService
       .getChatbots()
       .pipe(takeUntilDestroyed())

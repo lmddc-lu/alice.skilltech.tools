@@ -362,6 +362,22 @@ class TestReconcileChatbotSchedules:
 
         assert service.scheduler.get_job(_chatbot_reindex_job_id(broken_id)) is None
 
+    def test_supervised_sweeps_are_registered_on_start(
+        self, service: SchedulerService, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # start() registers the periodic jobs then runs two first passes that
+        # hit the database; neutralise those so only registration is tested.
+        monkeypatch.setattr(service, "_reconcile_chatbot_schedules", lambda: None)
+        monkeypatch.setattr(service, "_refresh_jobs_in_state_gauge", lambda: None)
+        service.scheduler.start(paused=True)
+        monkeypatch.setattr(service.scheduler, "start", lambda: None)
+        try:
+            service.start()
+            assert service.scheduler.get_job("end_supervised_sessions") is not None
+            assert service.scheduler.get_job("summarize_closed_rooms") is not None
+        finally:
+            service.scheduler.shutdown(wait=False)
+
     def test_leaves_unrelated_jobs_alone(
         self, service: SchedulerService, monkeypatch: pytest.MonkeyPatch
     ) -> None:
