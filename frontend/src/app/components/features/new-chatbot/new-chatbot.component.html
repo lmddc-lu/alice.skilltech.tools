@@ -235,9 +235,9 @@
             @else {
               <img
               [src]="'/icons/steps/' + step.icon"
-              [alt]="step.number"
-              width="24"
-              height="24"
+              alt=""
+              width="22"
+              height="22"
               />
             }
           </div>
@@ -271,19 +271,7 @@
         @switch (getCurrentStepId()) { @case ('basicInfo') {
           <app-basic-info-step
           [data]="wizardData()"
-          (dataChange)="updateWizardData($event)"
-          />
-        } @case ('fileUpload') {
-          <div class="source">
-            <app-file-upload-step
-            [data]="wizardData()"
-            (dataChange)="updateWizardData($event)"
-            />
-          </div>
-          
-        } @case ('courseSelection') {
-          <app-course-selection-step
-          [data]="wizardData()"
+          [showErrors]="attempted()"
           (dataChange)="updateWizardData($event)"
           />
         } @case ('configuration') {
@@ -303,7 +291,11 @@
       
       <div class="step-actions">
         <div class="actions-left">
-          @if (currentStep() > 1 && !isProcessing()) {
+          @if (currentStep() === 1) {
+            <button type="button" class="btn btn-secondary" (click)="goToDashboard()">
+              {{ 'newChatbot.cancel' | translate }}
+            </button>
+          } @else if (!isProcessing()) {
             <button class="btn btn-secondary" (click)="previousStep()">
               <img
               src="/icons/chevron-left.svg"
@@ -321,9 +313,12 @@
             <button
             class="btn btn-primary"
             (click)="nextStep()"
-            [disabled]="!canProceed()"
             >
+            @if (returnToReview()) {
+            {{ 'newChatbot.backToReview' | translate }}
+            } @else {
             {{ 'newChatbot.next' | translate }}
+            }
             <img
             src="/icons/arrow-right.svg"
             alt="Next"
@@ -343,8 +338,8 @@
           } @else {
             {{ 'newChatbot.create' | translate }}
           <img
-            src="/icons/icon_check.svg"
-            alt="Create"
+            src="/icons/sparkles.svg"
+            alt=""
             width="16"
             height="16"
             />

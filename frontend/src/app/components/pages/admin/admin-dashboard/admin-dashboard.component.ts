@@ -406,6 +406,8 @@ import {
 
     .job-item {
       display: flex;
+      // phones: progress and status go under the job id
+      flex-wrap: wrap;
       align-items: center;
       gap: 1rem;
       padding: 1rem;
@@ -429,7 +431,9 @@ import {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
-        flex: 1;
+        // a 12rem basis (not 0) is what makes the row wrap when narrow
+        flex: 1 1 12rem;
+        min-width: 0;
 
         .job-type {
           font-weight: 600;
@@ -438,6 +442,7 @@ import {
         .job-id {
           font-size: 0.875rem;
           color: #64748b;
+          overflow-wrap: anywhere;
         }
       }
 

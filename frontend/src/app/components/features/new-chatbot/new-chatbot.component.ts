@@ -131,6 +131,9 @@ export class NewChatbotComponent {
     return step?.description || '';
   });
 
+  // Next was clicked with something missing on this step: errors show
+  attempted = signal(false);
+
   canProceed = computed(() => {
     const stepId = this.getCurrentStepId();
     const data = this.wizardData();
@@ -145,27 +148,45 @@ export class NewChatbotComponent {
       case 'review':
         return true;
 
-      case 'review':
-        return this.reviewConfirmed();
-
       default:
         return false;
     }
   });
 
+  // Next is always clickable: with something missing, the step says what
+  // instead of moving on.
   nextStep(): void {
-    if (this.canProceed() && this.currentStep() < this.visibleSteps().length) {
-      this.currentStep.update((step) => step + 1);
+    if (this.currentStep() >= this.visibleSteps().length) return;
+    if (!this.canProceed()) {
+      this.attempted.set(true);
+      return;
     }
+    this.attempted.set(false);
+    if (this.returnToReview()) {
+      // a fix made from the review: straight back to it
+      this.returnToReview.set(false);
+      this.currentStep.set(this.visibleSteps().length);
+      return;
+    }
+    this.currentStep.update((step) => step + 1);
+  }
+
+  // The pencil of a review block: that step, then back to the review.
+  editStep(step: number): void {
+    this.attempted.set(false);
+    this.returnToReview.set(true);
+    this.currentStep.set(step);
   }
 
   previousStep(): void {
+    this.attempted.set(false);
     if (this.currentStep() > 1) {
       this.currentStep.update((step) => step - 1);
     }
   }
 
   goToStep(step: number): void {
+    this.attempted.set(false);
     if (
       step <= this.currentStep() &&
       step >= 1 &&
@@ -211,49 +232,11 @@ export class NewChatbotComponent {
         })
       );
 
-      if (data.sourceType === 'files') {
-        const completedFiles = data.uploadedFiles
-          .filter((f) => f.status === 'completed')
-          .map((f) => f.file);
-
-        await firstValueFrom(
-          this.chatbotService.createChatbotFromFiles({
-            name: data.name,
-            description: data.description,
-            chatbotType: data.chatbotType,
-            customPersona: data.chatbotType === 'custom' ? data.customPersona : undefined,
-            promptSuggestions: data.promptSuggestions.filter(s => s.trim().length > 0),
-            citeSources: data.citeSources,
-            files: completedFiles,
-            textEntries,
-            forceOcr: data.forceOcr,
-          })
-        );
-      } else {
-        const additionalFiles = data.uploadedFiles
-          .filter((f) => f.status === 'completed')
-          .map((f) => f.file);
-
-        await firstValueFrom(
-          this.chatbotService.createChatbotFromMoodle({
-            name: data.name,
-            description: data.description,
-            chatbotType: data.chatbotType,
-            customPersona: data.chatbotType === 'custom' ? data.customPersona : undefined,
-            promptSuggestions: data.promptSuggestions.filter(s => s.trim().length > 0),
-            citeSources: data.citeSources,
-            moodleUrl: data.moodleUrl,
-            moodleToken: data.moodleToken,
-            courseIds: data.selectedCourses,
-            files: additionalFiles.length > 0 ? additionalFiles : undefined,
-            textEntries: textEntries.length > 0 ? textEntries : undefined,
-            forceOcr: data.forceOcr,
-          })
-        );
-      }
-
-      this.router.navigate(['/dashboard'], {
+      // land on the edit panel's content sources, flashed, with a "created"
+      // message: the chatbot starts empty and that is the next thing to do
+      this.router.navigate(['/chatbots', created.id], {
         queryParams: { created: true },
+        fragment: 'sources',
       });
     } catch (error) {
       console.error('Error creating chatbot:', error);

@@ -3,9 +3,24 @@ import { RedirectFunction, Router, Routes } from '@angular/router';
 import { authGuard } from './guard/auth.guard';
 import { adminGuard } from './guard/admin.guard';
 
+type RedirectSource = Parameters<RedirectFunction>[0];
+
+// Redirect that keeps the query params and the fragment, which a string
+// redirectTo drops.
+function redirectKeepingQuery(
+  commands: (source: RedirectSource) => string[]
+): RedirectFunction {
+  return (source) =>
+    inject(Router).createUrlTree(commands(source), {
+      queryParams: source.queryParams,
+      fragment: source.fragment ?? undefined,
+    });
+}
+
 export const routes: Routes = [
   {
     path: '',
+    pathMatch: 'full',
     loadComponent: () =>
       import('./components/pages/welcome/welcome.component').then(
         (m) => m.WelcomeComponent
@@ -16,6 +31,31 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./components/pages/chat/chat.component').then(
         (m) => m.ChatComponent
+      ),
+  },
+  {
+    // Student entry to every supervised session: type an access code, no
+    // login. /join/:code is the QR target and fills the code in.
+    path: 'join',
+    loadComponent: () =>
+      import('./components/pages/join/join-page.component').then(
+        (m) => m.JoinPageComponent
+      ),
+  },
+  {
+    path: 'join/:code',
+    loadComponent: () =>
+      import('./components/pages/join/join-page.component').then(
+        (m) => m.JoinPageComponent
+      ),
+  },
+  {
+    // A supervised room, reached from the join page: the room cookie is the
+    // credential and the API checks it.
+    path: 'room/:code',
+    loadComponent: () =>
+      import('./components/pages/room/room-page.component').then(
+        (m) => m.RoomPageComponent
       ),
   },
   {
@@ -42,6 +82,27 @@ export const routes: Routes = [
           import(
             './components/pages/admin/admin-job-detail/admin-job-detail.component'
           ).then((m) => m.AdminJobDetailComponent),
+      },
+      {
+        path: 'errors',
+        loadComponent: () =>
+          import(
+            './components/pages/admin/admin-errors/admin-errors.component'
+          ).then((m) => m.AdminErrorsComponent),
+      },
+      {
+        path: 'index-migration',
+        loadComponent: () =>
+          import(
+            './components/pages/admin/admin-index/admin-index.component'
+          ).then((m) => m.AdminIndexComponent),
+      },
+      {
+        path: 'schedules',
+        loadComponent: () =>
+          import(
+            './components/pages/admin/admin-schedules/admin-schedules.component'
+          ).then((m) => m.AdminSchedulesComponent),
       },
     ],
   },

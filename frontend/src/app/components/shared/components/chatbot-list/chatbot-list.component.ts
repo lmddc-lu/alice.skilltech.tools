@@ -11,6 +11,14 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  CdkDropListGroup,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChatbotI, ChatbotStatus } from '../../../../interfaces/chatbot-i';
 import { RouterLink } from '@angular/router';
@@ -121,6 +129,18 @@ export class ChatbotListComponent implements OnInit {
     () => !this.loading() && this.chatbots().length === 0
   );
 
+  // Dragging reorders the whole list, so it is off while a search filters it.
+  canReorder = computed(
+    () => !this.normalizedQuery() && this.chatbots().length > 1
+  );
+
+  // True from the start of a drag until its order is saved; polling leaves
+  // the list alone meanwhile, so a refresh cannot undo the move.
+  reordering = signal(false);
+  // True while a card is held; shows the previous/next page drop zones.
+  dragging = signal(false);
+  reorderFailed = signal(false);
+
   hasProcessing = computed(() =>
     this.chatbots().some((cb) => cb.status === ChatbotStatus.PROCESSING)
   );
@@ -149,13 +169,6 @@ export class ChatbotListComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadChatbots();
-
-    this.http
-      .get<ChatbotItem[]>('chatbots.json')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((data) => {
-        this.fakeChatbots = data;
-      });
   }
 
   private loadChatbots(): void {
@@ -177,8 +190,66 @@ export class ChatbotListComponent implements OnInit {
 
   private refreshChatbots(): void {
     this.chatbotService.getChatbots().subscribe({
-      next: (chatbots: ChatbotI[]) => this.chatbots.set(chatbots),
+      next: (chatbots: ChatbotI[]) => {
+        if (!this.reordering()) this.chatbots.set(chatbots);
+      },
       error: (err) => console.error('Error polling chatbot status:', err),
     });
+  }
+
+  private pageStart(): number {
+    return (this.currentPage() - 1) * this.pageSize();
+  }
+
+  // Drop within the grid. The drop indexes count from the top of the page.
+  onDrop(event: CdkDragDrop<ChatbotI[]>): void {
+    if (event.previousIndex === event.currentIndex) {
+      this.reordering.set(false);
+      return;
+    }
+    this.moveAndSave(
+      this.pageStart() + event.previousIndex,
+      this.pageStart() + event.currentIndex
+    );
+  }
+
+  // Drop on the previous page zone: the card becomes the last one of the
+  // previous page, and that page is shown.
+  onDropOnPreviousPage(event: CdkDragDrop<ChatbotI[]>): void {
+    const pageStart = this.pageStart();
+    this.moveAndSave(pageStart + event.previousIndex, pageStart - 1);
+    this.currentPage.update((page) => page - 1);
+  }
+
+  // Drop on the next page zone: the card becomes the first one of the next
+  // page, and that page is shown.
+  onDropOnNextPage(event: CdkDragDrop<ChatbotI[]>): void {
+    const pageStart = this.pageStart();
+    this.moveAndSave(
+      pageStart + event.previousIndex,
+      pageStart + this.pageSize()
+    );
+    this.currentPage.update((page) => page + 1);
+  }
+
+  // Moves a card between two indexes of the whole list, then saves the new
+  // order. On failure the saved order is loaded back.
+  private moveAndSave(fromIndex: number, toIndex: number): void {
+    const reordered = [...this.chatbots()];
+    moveItemInArray(reordered, fromIndex, toIndex);
+    this.chatbots.set(reordered);
+    this.reorderFailed.set(false);
+    this.chatbotService
+      .setChatbotOrder(reordered.map((cb) => cb.id))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reordering.set(false),
+        error: (err) => {
+          console.error('Error saving chatbot order:', err);
+          this.reorderFailed.set(true);
+          this.reordering.set(false);
+          this.refreshChatbots();
+        },
+      });
   }
 }

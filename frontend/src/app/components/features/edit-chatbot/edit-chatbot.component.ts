@@ -371,7 +371,21 @@ export class EditChatbotComponent implements OnInit {
     this.chatbot.set(updatedChatbot);
   }
 
+  // Just created by the wizard: a message says what to do next. The flag
+  // leaves the URL at once so a reload does not show it again.
+  justCreated = signal(false);
+
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('created')) {
+      this.justCreated.set(true);
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { created: null },
+        queryParamsHandling: 'merge',
+        fragment: this.route.snapshot.fragment ?? undefined,
+        replaceUrl: true,
+      });
+    }
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.loadChatbot(id);
@@ -809,7 +823,7 @@ export class EditChatbotComponent implements OnInit {
     this.chatbotService.deleteChatbot(chatbot.id).subscribe({
       next: () => {
         this.isDeleting.set(false);
-        this.router.navigate(['/dashboard']);
+        this.router.navigate(['/chatbots']);
       },
       error: (err) => {
         console.error('Error deleting chatbot:', err);
@@ -820,6 +834,6 @@ export class EditChatbotComponent implements OnInit {
   }
 
   goBack(): void {
-    this.router.navigate(['/dashboard']);
+    this.router.navigate(['/chatbots']);
   }
 }

@@ -186,6 +186,14 @@ export class ChatbotService {
     return this.http.get<ChatbotI[]>(this.baseUrl);
   }
 
+  // Saves the dashboard order. chatbotIds must list every chatbot of the
+  // user once, or the API answers 409.
+  setChatbotOrder(chatbotIds: string[]): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/order`, {
+      chatbot_ids: chatbotIds,
+    });
+  }
+
   getChatbotById(id: string): Observable<ChatbotItem> {
     return this.http.get<ChatbotItem>(`${this.baseUrl}/${id}/details`);
   }

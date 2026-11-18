@@ -213,6 +213,7 @@ import {
 
     .filters-section {
       display: flex;
+      flex-wrap: wrap;
       gap: 1rem;
       margin-bottom: 2rem;
       padding: 1.5rem;
@@ -250,7 +251,8 @@ import {
       background: white;
       border-radius: 12px;
       border: 1px solid #e2e8f0;
-      overflow: hidden;
+      // phones: the table scrolls sideways instead of being cut off
+      overflow-x: auto;
 
       table {
         width: 100%;

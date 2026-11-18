@@ -70,7 +70,7 @@ interface ChatMessage {
     <div
       class="chat-interface"
       [class.compact]="compact()"
-      [style.--primary-color]="accentColor() || null"
+      [style]="brandingStyle()"
     >
       <!-- also in the editor preview (compact), so the owner sees the logo -->
       <div class="chat-header">
@@ -400,6 +400,10 @@ export class ChatInterfaceComponent {
   avatarUrl = input<string | null>(null);
   // Owner-set branding. Null values fall back to the default look.
   accentColor = input<string | null>(null);
+  headerColor = input<string | null>(null);
+  brandingStyle = computed(() =>
+    brandingColorStyle(this.accentColor(), this.headerColor())
+  );
   headerLogoUrl = input<string | null>(null);
   // When false, conversation is in-memory only and wiped on reload.
   persistSession = input<boolean>(false);
@@ -414,9 +418,10 @@ export class ChatInterfaceComponent {
     () => this.avatarUrl() ?? personaAvatarUrl(this.personaType()),
   );
 
-  // Falls back to the default product logo when no custom header logo is set.
+  // Falls back to the default product logo for the header colour when no
+  // custom header logo is set.
   effectiveHeaderLogoUrl = computed(
-    () => this.headerLogoUrl() ?? '/icons/alice_logo.svg',
+    () => this.headerLogoUrl() ?? defaultHeaderLogoUrl(this.headerColor()),
   );
 
   // Custom uploads are square photos (cover-cropped); persona PNGs are

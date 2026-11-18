@@ -21,6 +21,7 @@
                 "editChatbot.publicDescription" | translate
               }}</span>
             </div>
+            <span class="choice-check" aria-hidden="true"></span>
           </label>
         </div>
 
@@ -41,6 +42,7 @@
                 "editChatbot.passwordDescription" | translate
               }}</span>
             </div>
+            <span class="choice-check" aria-hidden="true"></span>
           </label>
         </div>
 
@@ -59,6 +61,7 @@
                 "editChatbot.privateDescription" | translate
               }}</span>
             </div>
+            <span class="choice-check" aria-hidden="true"></span>
           </label>
         </div>
       </div>
@@ -71,49 +74,59 @@
           <label class="field-label" for="chatbot-password">
             {{ "editChatbot.setPassword" | translate }}
           </label>
+          <!-- shown in clear by default: a code to share with a class, typed
+               once and never shown again -->
           <div class="password-input-group">
             <input
               id="chatbot-password"
-              type="password"
+              [type]="passwordVisible() ? 'text' : 'password'"
               class="form-input"
               [(ngModel)]="editPasswordValue"
-              placeholder="{{
-                'editChatbot.enterPassword' | translate
-              }}"
-              minlength="6"
+              placeholder="{{ 'editChatbot.enterPassword' | translate }}"
+              aria-describedby="chatbot-password-rules"
+              autocomplete="off"
+              [minlength]="passwordMin"
               maxlength="50"
               (keyup.enter)="savePassword()"
               (keyup.escape)="cancelPasswordEdit()"
             />
-          </div>
-          <p class="password-hint">
-            {{ "editChatbot.passwordHint" | translate }}
-          </p>
-          <div class="edit-actions">
             <button
-              class="btn btn-primary btn-md"
-              (click)="savePassword()"
-              [disabled]="!editPasswordValue().trim()"
+              type="button"
+              class="password-toggle"
+              [attr.aria-label]="(passwordVisible() ? 'editChatbot.hidePassword' : 'editChatbot.showPassword') | translate"
+              [attr.aria-pressed]="passwordVisible()"
+              (click)="passwordVisible.set(!passwordVisible())"
             >
-              {{ "editChatbot.save" | translate }}
+              <img [src]="passwordVisible() ? '/icons/eye-off.svg' : '/icons/eye.svg'" alt="" width="16" height="16" />
             </button>
+          </div>
+          <!-- the warning on the left, the count on the right -->
+          <div class="password-rules" id="chatbot-password-rules">
+            <p class="password-note">{{ "editChatbot.passwordNote" | translate }}</p>
+            <span class="password-length" [class.is-ok]="passwordLongEnough()" aria-live="polite">
+              {{ 'editChatbot.passwordMin' | translate : { count: editPasswordValue().trim().length, min: passwordMin } }}
+            </span>
+          </div>
+          <div class="edit-actions">
             <button
               class="btn btn-ghost btn-md"
               (click)="cancelPasswordEdit()"
             >
               {{ "editChatbot.cancel" | translate }}
             </button>
+            <button
+              class="btn btn-primary btn-md"
+              (click)="savePassword()"
+              [disabled]="!passwordLongEnough()"
+            >
+              {{ "editChatbot.save" | translate }}
+            </button>
           </div>
         </div>
         } @else {
         <div class="password-display">
           <div class="password-status">
-            <img
-              src="/icons/check-circle.svg"
-              alt="Set"
-              width="16"
-              height="16"
-            />
+            <span class="password-status-icon" aria-hidden="true"></span>
             <span>{{ "editChatbot.passwordSet" | translate }}</span>
           </div>
           <button
@@ -164,8 +177,9 @@
             class="btn btn-secondary"
             (click)="showQRModal.emit()"
             type="button"
-          ><img src="/icons/qr.svg" alt="QR" width="20px" height="20px"/>
+          >
             {{ "editChatbot.viewQRCode" | translate }}
+            <img src="/icons/qr.svg" alt="" width="16" height="16" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -280,7 +294,7 @@
     </div>
 
     <div class="settings-group">
-      <h4>{{ "editChatbot.apiAccess" | translate }} <span class="beta-badge">Beta</span></h4>
+      <h4>{{ "editChatbot.apiAccess" | translate }}</h4>
       <div class="status-control">
         <div class="status-info">
           <strong>{{

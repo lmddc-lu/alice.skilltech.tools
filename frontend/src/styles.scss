@@ -7,7 +7,13 @@ VARIABLES & MIXINS
 /* Color Variables */
 :root {
   --primary-color: #ffbc15;
-  --primary-hover: #eba902;
+  --primary-hover: #ffce54;
+  // text on --primary-color; a chatbot's accent sets its own (branding-colors.ts)
+  --on-primary: #232323;
+  // chat header background and the text on it; a chatbot's header colour sets
+  // its own (branding-colors.ts)
+  --header-bg: #232323;
+  --on-header: #ffffff;
   --primary-light: #fffaf0;
   --secondary-color: #64748b;
   --success-color: #1f7640;
@@ -621,7 +627,7 @@ body{
             background: rgb(42 43 42 / 84%) url("../public/icons/icon_add_hover.svg");
             background-repeat: no-repeat;
             background-size: 22px;
-            background-position: 36px;
+            background-position: right 36px center;
           }
         }
       }
@@ -873,22 +879,34 @@ DASHBOARD LAYOUT
             -moz-appearance: none;
             -webkit-appearance: none;
             position: relative;
-            background: url("../public/icons/icon_right_arrow.svg") no-repeat;
-            background-size: 5px;
-            background-position: 93%;
-            
-            &::before {
-              @include before_svg(icon_right_arrow, 10px, 10px);
-              right: 9px;
-              top: 8px;
-              opacity: 1;
+            background: url("../public/icons/chevron-down_white.svg") no-repeat;
+            background-size: 14px;
+            background-position: right 0.6rem center;
+          }
+
+          // tighter on tablets and phones; the email is hidden there
+          @media (max-width: 768px) {
+            gap: 0.5rem;
+            padding: 0 0.5rem;
+
+            .user-email {
+              display: none;
+            }
+          }
+
+          // a select is as wide as its longest option ("Luxembourgeois"):
+          // capped so the logout button stays on screen
+          @media (max-width: 480px) {
+            .language-select {
+              min-width: 0;
+              max-width: 7.5rem;
             }
           }
         }
       }
     }
   }
-  
+
   .dashboard-content {
     flex: 1;
     background-color: white;
@@ -903,7 +921,11 @@ CREATE CHATBOT SECTION
   padding-bottom: 1rem;
   background-color: #232323;
   position: relative;
-  min-height: 200px;
+  // only the greeting left in it (the create button moved to the chatbot list)
+  min-height: 110px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   
   &::before {
     @include before_svg(alice_perso_cut, 800px, 540px);
@@ -935,7 +957,7 @@ CREATE CHATBOT SECTION
     background: $mainColour url("../public/icons/icon_add.svg");
     background-repeat: no-repeat;
     background-size: 22px;
-    background-position: 36px;
+    background-position: right 36px center;
     border: 0;
     margin: 1rem auto;
     border-radius: var(--border-radius-lg);
@@ -946,8 +968,8 @@ CREATE CHATBOT SECTION
     height: 54px;
     min-width: 280px;
     word-spacing: 2px;
-    padding: 0 45px 0 70px;
-    color: white;
+    padding: 0 70px 0 45px;
+    color: #232323;
     box-shadow: rgb(0 0 0) 0px 13px 27px -5px,
     rgba(255, 219, 161, 0.3) 0px 8px 16px -8px;
     transition: 0.2s all ease-in-out;
@@ -987,7 +1009,7 @@ CREATE CHATBOT SECTION
       background: #2323 url("../public/icons/icon_add_hover.svg");
       background-repeat: no-repeat;
       background-size: 22px;
-      background-position: 36px;
+      background-position: right 36px center;
       transform: scale(1.05);
       border: 1px solid $mainColour;
       color: white;
@@ -1066,8 +1088,17 @@ OVERVIEW & CHATBOT LIST
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
       gap: 1.5rem;
-      padding-bottom: 3rem;
-      
+
+      // a single chatbot: in the middle, as wide as one of two cards side by
+      // side (the usual layout at this page width)
+      &.is-single {
+        grid-template-columns: minmax(0, calc((100% - 1.5rem) / 2));
+        justify-content: center;
+
+        @media (max-width: 768px) {
+          grid-template-columns: 1fr;
+        }
+      }
       .chatbot-card {
         background-color: white;
         border-radius: 20px;
@@ -1103,7 +1134,7 @@ OVERVIEW & CHATBOT LIST
             font-size: 1.05rem;
             font-weight: 600;
             color: var(--gray-900);
-            line-height: 1.3;
+            line-height: 1.25;
           }
           
           .status-badge {
@@ -2469,18 +2500,21 @@ EDIT CHATBOT
   
   // Responsive
   @media (max-width: 480px) {
-    .qr-modal {
-      margin: 1rem;
+    // .modal-container.qr-modal: outranks the shared 1000px max-width
+    .modal-container.qr-modal {
+      margin: auto;
       max-width: calc(100vw - 2rem);
-      
+
       .qr-content {
         padding: 1.5rem 1rem;
       }
-      
+
       .qr-code-container {
         padding: 1rem;
-        
-        qrcode {
+
+        // angularx-qrcode sets the canvas size inline (256px): shrink the
+        // canvas itself, not its wrapper, so the code stays inside the frame
+        canvas {
           width: 200px !important;
           height: 200px !important;
         }
@@ -3088,8 +3122,255 @@ MOODLE COURSES MODAL
   overflow: hidden;
   transition: grid-template-columns 0.3s ease;
   
-  &:has(.preview-panel) {
-    grid-template-columns: 1fr 1fr;
+  // .preview-leave: the panel is still in the DOM while it slides out, but
+  // the editor already widens back
+  &:has(.preview-panel:not(.preview-leave)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+// Persona cards in two rows of two: title, description, picture; cream and
+// yellow once chosen. Shared by the chatbot page and the creation wizard.
+@mixin persona-cards {
+  display: grid;
+  // two rows of two
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 0.5rem;
+  
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+  .persona-card {
+    padding: 1rem;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--border-radius);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background-color: var(--white);
+    align-items: center;
+    .infos {
+      h4 {
+        text-align: center;
+        margin: 0 0 0.5rem;
+        font-size: .87rem;
+        font-weight: 600;
+        color: var(--gray-900);
+        min-height: auto;
+      }
+      
+      p {
+        margin: 0;
+        font-size: 0.75rem;
+        color: var(--gray-600);
+        line-height: 1.4;
+        text-align: center;
+        margin-bottom: 1rem;
+      }
+    }
+    
+    img {
+      width: 100%;
+      max-width: 180px;
+      height: auto;
+    }
+    &:hover {
+      border-color: var(--primary-color);
+      background-color: var(--primary-light);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-sm);
+    }
+    
+    &.selected {
+      border-color: var(--primary-color);
+      background-color: var(--primary-light);
+      box-shadow: 0 0 0 1px var(--primary-color);
+      
+      h4 {
+        color: var(--gray-900);
+      }
+    }
+  }
+}
+
+// Right after the wizard: "Chatbot created", what to do next, a cross.
+.created-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: var(--primary-light);
+  border: 1px solid var(--primary-color);
+  font-size: 0.875rem;
+  color: var(--gray-700);
+
+  .created-banner-icon {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--primary-color) url('/icons/check.svg') no-repeat center / 12px;
+  }
+
+  .created-banner-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .created-banner-title {
+    font-weight: 700;
+    color: #232323;
+  }
+
+  .created-banner-close {
+    flex-shrink: 0;
+    display: inline-flex;
+    padding: 0.25rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--gray-600);
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(35, 35, 35, 0.06);
+      color: #232323;
+    }
+  }
+}
+
+// Settings section of the chatbot page: every button like the header's
+// "Test the chat" (34px, 0.8125rem, 16px icon on the right).
+#section-settings .btn {
+  gap: 0.375rem;
+  padding: 0.375rem 0.875rem;
+  min-height: 2.125rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+
+  > img {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+// Top bar pieces shared by the chatbot edit page and the session wizard:
+// yellow back square, grey parent link above a bold title.
+@mixin topbar-back {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background-color: $mainColour;
+  color: #232323;
+  // the arrow SVG is white (admin pages use it as is): black on yellow here
+  img {
+    filter: brightness(0);
+  }
+  &:hover {
+    background-color: var(--primary-hover);
+  }
+}
+
+@mixin topbar-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@mixin topbar-parent {
+  width: fit-content;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--gray-500);
+  text-decoration: none;
+  
+  &:hover {
+    color: var(--gray-900);
+    text-decoration: underline;
+  }
+}
+
+@mixin topbar-h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  color: var(--gray-900);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+// Full-width white bar above a centred page (session wizard).
+.page-topbar {
+  position: sticky;
+  top: 0;
+  // above the wizards' stepper and cards, under the modals (1000)
+  z-index: 100;
+  margin-bottom: 2rem;
+  background-color: var(--white);
+  border-bottom: 1px solid var(--gray-200);
+  box-shadow: var(--shadow-sm);
+
+  .page-topbar-inner {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0.75rem 1rem;
+  }
+
+  .btn-back {
+    @include topbar-back;
+  }
+
+  .page-topbar-title {
+    @include topbar-title;
+  }
+
+  .page-topbar-parent {
+    @include topbar-parent;
+    // a button where leaving needs a confirmation (chatbot wizard)
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  // the chatbot title carries a <strong>: the whole title is bold already
+  h1 strong {
+    font-weight: inherit;
+  }
+
+  h1 {
+    @include topbar-h1;
+  }
+
+  // an action on the right, built like the chatbot page's "Test the chat"
+  .page-topbar-action {
+    flex-shrink: 0;
+    gap: 0.375rem;
+    padding: 0.375rem 0.875rem;
+    min-height: 2.125rem;
+    font-size: 0.8125rem;
   }
 }
 
@@ -3796,8 +4077,11 @@ MOODLE COURSES MODAL
         gap: 1rem;
         padding: 1.5rem 1.5rem 1.5rem 3rem;
         border-bottom: 1px solid var(--gray-200);
-        background-color: var(--gray-50);
-        
+
+        @media (max-width: 768px) {
+          padding: 0.75rem;
+        }
+
         h2 {
           // auto basis: the title's own width decides when the button wraps
           flex: 1 1 auto;
@@ -4041,6 +4325,14 @@ MOODLE COURSES MODAL
             flex-direction: column;
             gap: 0.75rem;
             width: 100%;
+            // length against the limit, small on the right under the field
+            > .field-count {
+              align-self: flex-end;
+              margin-top: -0.5rem;
+              font-size: 0.75rem;
+              color: var(--gray-500);
+              font-variant-numeric: tabular-nums;
+            }
             .edit-actions {
               position: relative;
               display: flex;
@@ -4066,87 +4358,8 @@ MOODLE COURSES MODAL
               gap: 1rem;
             }
             
-            .persona-learn-more {
-              display: inline-flex;
-              align-items: center;
-              gap: 0.375rem;
-              margin-top: 0.5rem;
-              font-size: 0.8rem;
-              color: var(--primary-color);
-              text-decoration: none;
-              width: fit-content;
-
-              &:hover {
-                text-decoration: underline;
-              }
-            }
-
             .persona-cards {
-              display: grid;
-              grid-template-columns: repeat(4, minmax(0, 1fr));
-              gap: 1rem;
-              margin-top: 0.5rem;
-
-              @media (max-width: 1200px) {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-              }
-
-              @media (max-width: 480px) {
-                grid-template-columns: 1fr;
-              }
-              .persona-card {
-                padding: 1rem;
-                border: 1px solid var(--gray-200);
-                border-radius: var(--border-radius);
-                cursor: pointer;
-                transition: all 0.2s ease;
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                background-color: var(--white);
-                align-items: center;
-                .infos {
-                  h4 {
-                    text-align: center;
-                    margin: 0 0 0.5rem;
-                    font-size: 1rem;
-                    font-weight: 600;
-                    color: var(--gray-900);
-                    min-height: 2.4em;
-                  }
-                  
-                  p {
-                    margin: 0;
-                    font-size: 0.75rem;
-                    color: var(--gray-600);
-                    line-height: 1.4;
-                    text-align: center;
-                    margin-bottom: 1rem;
-                  }
-                }
-                
-                img {
-                  width: 100%;
-                  max-width: 180px;
-                  height: auto;
-                }
-                &:hover {
-                  border-color: var(--primary-color);
-                  background-color: var(--primary-light);
-                  transform: translateY(-2px);
-                  box-shadow: var(--shadow-sm);
-                }
-                
-                &.selected {
-                  border-color: var(--primary-color);
-                  background-color: var(--primary-light);
-                  box-shadow: 0 0 0 1px var(--primary-color);
-                  
-                  h4 {
-                    color: var(--primary-color);
-                  }
-                }
-              }
+              @include persona-cards;
             }
           }
           
@@ -4429,6 +4642,8 @@ MOODLE COURSES MODAL
             .setting-item {
               display: flex;
               .setting-label {
+                position: relative;
+                flex: 1;
                 display: flex;
                 align-items: flex-start;
                 gap: 0.75rem;
@@ -4439,18 +4654,41 @@ MOODLE COURSES MODAL
                 border: 1px solid var(--gray-200);
                 transition: all 0.2s ease;
                 
+                // same as the wizards' choice cards: grey hover, cream and
+                // yellow once chosen, a round tick on the right
                 &:hover {
-                  border-color: var(--primary-color);
+                  border-color: var(--gray-300);
                   background-color: var(--gray-50);
                 }
+                &:has(input:checked) {
+                  border-color: var(--primary-color);
+                  box-shadow: 0 0 0 1px var(--primary-color);
+                  background-color: var(--primary-light);
+                }
+                &:has(input:focus-visible) {
+                  outline: 2px solid #232323;
+                  outline-offset: 2px;
+                }
                 
+                // the radio stays for keyboard and screen readers
                 input[type="radio"] {
-                  margin-top: 0.125rem;
-                  width: 1.25rem;
-                  height: 1.25rem;
-                  cursor: pointer;
-                  accent-color: #323232;
+                  position: absolute;
+                  opacity: 0;
+                  pointer-events: none;
+                }
+
+                .choice-check {
                   flex-shrink: 0;
+                  width: 18px;
+                  height: 18px;
+                  margin-top: 0.05rem;
+                  border: 1.5px solid var(--gray-300);
+                  border-radius: 50%;
+                }
+
+                &:has(input:checked) .choice-check {
+                  border-color: var(--primary-color);
+                  background: var(--primary-color) url('/icons/check.svg') no-repeat center / 11px;
                 }
                 
                 .radio-content {
@@ -4485,11 +4723,12 @@ MOODLE COURSES MODAL
               flex-direction: column;
               gap: 0.5rem;
               
+              // dark like the other field labels, a step under the group title
               label,
               .field-label {
                 font-size: 0.875rem;
                 font-weight: 600;
-                color: var(--gray-700);
+                color: var(--gray-800);
               }
               
               .url-display,
@@ -4585,12 +4824,9 @@ MOODLE COURSES MODAL
       }
     }
     
+    // no frame: the field sits under its label like the rest of the page
     .password-section {
-      margin-top: 1rem;
-      padding: 1.5rem;
-      background-color: var(--primary-light);
-      border: 1px solid var(--primary-color);
-      border-radius: var(--border-radius);
+      margin-top: 0.25rem;
       animation: slideDown 0.3s ease;
     }
     
@@ -4602,16 +4838,84 @@ MOODLE COURSES MODAL
       .field-label {
         font-size: 0.875rem;
         font-weight: 600;
-        color: var(--gray-700);
+        color: var(--gray-800);
       }
       
+      // the eye sits inside the field, on the right
       .password-input-group {
+        position: relative;
         display: flex;
         gap: 0.5rem;
         
         .form-input {
           flex: 1;
+          padding-right: 2.75rem;
         }
+
+        .password-toggle {
+          position: absolute;
+          top: 50%;
+          right: 0.4rem;
+          transform: translateY(-50%);
+          display: inline-flex;
+          padding: 0.4rem;
+          border: none;
+          border-radius: 6px;
+          background: transparent;
+          cursor: pointer;
+
+          img {
+            opacity: 0.6;
+          }
+
+          &:hover img,
+          &:focus-visible img {
+            opacity: 1;
+          }
+
+          &:hover {
+            background: var(--gray-100);
+          }
+        }
+      }
+
+      .password-rules {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        margin-top: -0.25rem;
+      }
+
+      // the minimum, counted while typing; a check once reached
+      .password-length {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        font-size: 0.75rem;
+        color: var(--gray-500);
+        font-variant-numeric: tabular-nums;
+
+        &.is-ok {
+          color: #067647;
+
+          &::before {
+            content: '';
+            width: 12px;
+            height: 12px;
+            background-color: currentColor;
+            mask: url('/icons/check.svg') no-repeat center / contain;
+            -webkit-mask: url('/icons/check.svg') no-repeat center / contain;
+          }
+        }
+      }
+
+      .password-note {
+        margin: 0;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #232323;
       }
       
       .password-hint {
@@ -4644,15 +4948,20 @@ MOODLE COURSES MODAL
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        color: var(--success-color);
+        // in green, text and shield alike
+        color: #067647;
         font-size: 0.875rem;
-        font-weight: 500;
-        span{
-          color: $mainColour;
+        font-weight: 600;
+        span {
           line-height: 1rem;
         }
-        img {
+        .password-status-icon {
           flex-shrink: 0;
+          width: 18px;
+          height: 18px;
+          background-color: currentColor;
+          mask: url('/icons/shield-check.svg') no-repeat center / contain;
+          -webkit-mask: url('/icons/shield-check.svg') no-repeat center / contain;
         }
       }
     }
@@ -5744,6 +6053,12 @@ WIZARD STEPS
   }
 }
 
+// In the source picker the panel padding and gap already space the controls
+app-library-browser.picker .pagination-controls {
+  margin: 0;
+  padding: 0;
+}
+
 @media (max-width: 480px) {
   .pagination-controls {
     gap: 0.5rem;
@@ -6130,167 +6445,9 @@ RESPONSIVE - COURSE SELECTION
   }
 }
 
-.type-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.5rem;
-  margin-top: 1rem;
-
-  @media (max-width: 768px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-.type-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1rem;
-  background-color: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--border-radius-lg);
-  cursor: pointer;
-  transition: all 0.3s ease;
-  
-  &:hover {
-    border-color: var(--primary-color);
-    box-shadow: var(--shadow-md);
-    transform: translateY(-4px);
-  }
-  
-  &.selected {
-    background-color: var(--primary-light);
-    border-color: var(--primary-color);
-    box-shadow: var(--shadow-lg);
-    
-    /*     &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, var(--primary-color), var(--primary-hover));
-    border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0;
-    } */
-  }
-  
-  .type-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 64px;
-    height: 64px;
-    background-color: var(--gray-100);
-    border-radius: 50%;
-    margin: 0 auto;
-    transition: all 0.3s ease;
-    
-    img {
-      width: 32px;
-      height: 32px;
-      color: var(--gray-600);
-      opacity: 0.7;
-      transition: all 0.3s ease;
-    }
-  }
-  
-  &.selected .type-icon {
-    background-color: var(--primary-color);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
-    transform: scale(1.1);
-    
-    /*     img {
-    filter: brightness(0) invert(1);
-    opacity: 1;
-    } */
-  }
-  img.avatar {
-    margin-top: -50px;
-    width: 110%;
-    margin-left: -5%;
-    margin-bottom: 0px;
-  }
-  .type-name {
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: var(--gray-900);
-    text-align: center;
-    margin: 0;
-    line-height: 1.3;
-  }
-  
-  .type-description {
-    font-size: 0.75rem;
-    color: var(--gray-600);
-    text-align: center;
-    line-height: 1.6;
-    margin: 0;
-  }
-  
-  .type-features {
-    list-style: none;
-    padding: 0;
-    margin: 0.5rem 0 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.625rem;
-    li {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.625rem;
-      font-size: 0.75rem;
-      color: var(--gray-700);
-      line-height: 1.5;
-      position: relative;
-      padding-left: 1.8rem;
-      &::before {
-        @include before_svg(icon_check_blue, 14px, 17px);
-        left: 0;
-        top: 2px;
-        /* content: '✓';
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 18px;
-        height: 18px;
-        background-color: var(--success-color);
-        background: url();
-        color: var(--white);
-        border-radius: 50%;
-        font-size: 0.625rem;
-        font-weight: 700;
-        flex-shrink: 0;
-        margin-top: 0.125rem; */
-      }
-    }
-  }
-  
-  .type-badge {
-    position: absolute;
-    top: 0.4rem;
-    right: 0.4rem;
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.375rem;
-    background-color: var(--primary-color);
-    color: var(--white);
-    border-radius: 9999px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    box-shadow: var(--shadow-sm);
-    img {
-      width: 14px;
-      height: 14px;
-      filter: brightness(0) invert(1);
-    }
-  }
-  
-  &:hover .type-badge {
-    transform: scale(1.05);
-  }
+// the creation wizard's personality step: the chatbot page's cards
+.step-container.personality .persona-cards {
+  @include persona-cards;
 }
 
 /* Content selection step*/
@@ -7222,47 +7379,6 @@ RESPONSIVE - COURSE SELECTION
   }
 }
 
-.confirmation-section {
-  padding: 1.5rem;
-  background-color: var(--gray-50);
-  border-radius: var(--border-radius);
-  border: 1px solid var(--gray-200);
-  animation: fadeIn 0.5s ease;
-  transition: all 0.2s ease;
-  
-  &:hover {
-    border-color: var(--primary-color);
-    background-color: var(--primary-light);
-  }
-  
-  .confirmation-checkbox {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    cursor: pointer;
-    
-    input[type="checkbox"] {
-      margin-top: 0.125rem;
-      width: 1.25rem;
-      height: 1.25rem;
-      cursor: pointer;
-      accent-color: var(--primary-color);
-      flex-shrink: 0;
-    }
-    
-    span {
-      font-size: 0.875rem;
-      color: var(--gray-700);
-      line-height: 1.6;
-      user-select: none;
-    }
-    
-    &:hover span {
-      color: var(--gray-900);
-    }
-  }
-}
-
 /* File Upload Step */
 .upload-zone {
   display: flex;
@@ -7674,7 +7790,6 @@ app-chat-access-dialog,
     
     // 16px or more: iOS Safari zooms the page into smaller inputs on focus
     .form-input {
-      width: 100%;
       padding: 0.875rem 1rem;
       font-size: 1rem;
     }
@@ -7841,7 +7956,8 @@ CHAT PAGE
   align-items: center;
   gap: 1rem;
   padding: 1rem 1.5rem;
-  background-color: #232323;
+  background-color: var(--header-bg);
+  color: var(--on-header);
   border-bottom: 1px solid var(--gray-200);
   box-shadow: var(--shadow-sm);
   
@@ -7853,35 +7969,12 @@ CHAT PAGE
     margin: 0;
     font-size: 1.25rem;
     font-weight: 600;
-    color: white;
+    color: var(--on-header);
   }
   
   app-conversation-menu {
     margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.35rem;
-    background: transparent;
-    border: 1px solid rgba(252, 233, 179, 0.3);
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background-color 0.15s ease, opacity 0.15s ease;
-
-    img {
-      display: block;
-      filter: invert(1);
-      opacity: 0.85;
-    }
-
-    &:hover:not(:disabled) {
-      background-color: rgba(255, 255, 255, 0.08);
-    }
-
-    &:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
+    color: var(--on-header);
   }
 
   .clear-chat-btn + .language-selector {
@@ -7889,33 +7982,44 @@ CHAT PAGE
   }
   
   .language-selector {
+    position: relative;
     margin-left: auto;
     
     .language-select {
       background-color: #2323;
-      color: white;
+      color: var(--on-header);
       padding: 0.35rem 0.75rem;
-      border: 1px solid rgba(252, 233, 179, 0.3);
+      border: 1px solid color-mix(in srgb, var(--on-header) 30%, transparent);
       border-radius: 10px;
       font-size: 0.875rem;
       cursor: pointer;
       min-width: 120px;
       -moz-appearance: none;
       -webkit-appearance: none;
-      background-image: url("../public/icons/icon_right_arrow.svg");
-      background-repeat: no-repeat;
-      background-size: 5px;
-      background-position: 93%;
       
       &:hover {
-        border: 1px solid rgba(252, 233, 179, 1);
+        border: 1px solid var(--on-header);
       }
       
       &:focus {
-        outline: none;
-        border-color: rgba(252, 233, 179, 0.6);
-        box-shadow: 0 0 0 3px rgba(252, 233, 179, 0.1);
+        border-color: color-mix(in srgb, var(--on-header) 60%, transparent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--on-header) 10%, transparent);
       }
+    }
+    
+    // the select's arrow, drawn in the header's text colour
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: 0.6rem;
+      width: 5px;
+      height: 9px;
+      transform: translateY(-50%);
+      background-color: var(--on-header);
+      mask: url("/icons/icon_right_arrow.svg") no-repeat center / contain;
+      -webkit-mask: url("/icons/icon_right_arrow.svg") no-repeat center / contain;
+      pointer-events: none;
     }
   }
   
@@ -8115,7 +8219,7 @@ CHAT PAGE
           padding: 0 0.2rem;
           border-radius: 4px;
           background-color: var(--primary-color);
-          color: var(--white);
+          color: var(--on-primary);
           font-size: 0.65rem;
           font-weight: 700;
           vertical-align: super;
@@ -8165,7 +8269,7 @@ CHAT PAGE
             height: 1.2rem;
             border-radius: 50%;
             background-color: var(--primary-color);
-            color: white;
+            color: var(--on-primary);
             font-weight: 600;
             font-size: 0.75rem;
             flex-shrink: 0;
@@ -8512,7 +8616,7 @@ CHAT PAGE
     border: 1px solid rgba(0,0,0,.2);
   }
   @media (max-width: 480px){
-    width: calc(100% - 1rem);
+    width: calc(100% - 2rem);
     border-radius: 16px;
   }
   .chat-input-wrapper {
@@ -8806,10 +8910,12 @@ p.disclaimer{
   }
 }
 
+// Phones: one 1rem side gutter for the header, messages, composer and
+// disclaimer, and 1rem under the disclaimer.
 @media (max-width: 480px) {
   .chat-header {
-    padding: 0.5rem 0.75rem;
-
+    padding: 0.5rem 1rem;
+    
     .chat-header-logo {
       height: 26px;
     }
@@ -8820,8 +8926,8 @@ p.disclaimer{
   }
   
   .chat-messages {
-    padding: 0.5rem 0.25rem;
-
+    padding: 0.5rem 1rem;
+    
     .chat-empty-state {
       h3 {
         font-size: 1.1rem;
@@ -8864,8 +8970,8 @@ p.disclaimer{
   
   p.disclaimer {
     font-size: 0.65rem;
-    padding: 0 0.75rem;
-    margin: 0.25rem 0;
+    padding: 0 1rem;
+    margin: 0.25rem 0 1rem;
   }
 }
 
@@ -8981,23 +9087,14 @@ RESPONSIVE DESIGN
   
   /* Dashboard Header */
   .dashboard-layout .dashboard-header {
-    .header-user {
-      gap: 0.5rem;
-      padding: 0 0.5rem;
-      
-      .user-email {
-        display: none;
-      }
-    }
-    
     .logo {
       padding: 0 0.5rem !important;
     }
   }
-  
+
   /* Overview */
   .overview {
-    padding: 0 0.5rem;
+    padding: 1.5rem 1rem 0;
   }
   
   .chatbot-grid {
@@ -9035,22 +9132,25 @@ RESPONSIVE DESIGN
         font-size: 1.125rem;
       }
       
+      // the title keeps room for the chatbot name: a long badge moves to
+      // the next row instead of squeezing it
+      .edit-title {
+        flex-basis: 12rem;
+      }
+
+      // a long waiting message wraps instead of running off the screen
       .status-badge {
         font-size: 0.75rem;
         padding: 0.25rem 0.5rem;
+        flex-shrink: 1;
+        max-width: 100%;
+        white-space: normal;
+        border-radius: 0.75rem;
       }
     }
   }
   
   .edit-section {
-    .section-header {
-      padding: 0.75rem;
-      
-      h2 {
-        font-size: 1rem;
-      }
-    }
-    
     .section-content {
       padding: 0.75rem !important;
     }

@@ -1,0 +1,195 @@
+// Same look as the library search box.
+.chatbot-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 360px;
+  height: 38px;
+  flex: 1;
+  padding: 0 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--border-radius);
+  background: var(--white);
+
+  &:focus-within {
+    border-color: var(--primary-color);
+  }
+
+  // the icon draws in black as an <img>, so dim it to a placeholder gray
+  img {
+    opacity: 0.45;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 0.85rem;
+    color: var(--gray-900);
+    background: transparent;
+  }
+}
+
+.chatbot-no-results {
+  margin: 0 0 1.5rem;
+  font-size: 0.875rem;
+  color: var(--gray-600);
+}
+
+// search on the left, the create button on the right
+.chatbot-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+
+  // no search box (few chatbots): the button alone, in the middle
+  &.is-centered {
+    justify-content: center;
+
+    .chatbot-create {
+      margin-left: 0;
+    }
+  }
+}
+
+// Same look as the old button of the dark band: yellow, the "+" icon (on
+// the right here, as on the other buttons); the hover yellow on hover.
+.chatbot-create {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  height: 48px;
+  min-width: 260px;
+  padding: 0 62px 0 40px;
+  border: 1px solid var(--primary-color);
+  border-radius: var(--border-radius-lg);
+  background: var(--primary-color) url('/icons/icon_add.svg') no-repeat right 32px center / 20px;
+  color: #232323;
+  font-size: 16px;
+  font-weight: 600;
+  word-spacing: 2px;
+  text-decoration: none;
+  transition: 0.2s all ease-in-out;
+
+  // the buttons' hover yellow, same size
+  &:hover {
+    background-color: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #232323;
+    outline-offset: 3px;
+  }
+
+}
+
+// in the empty state, centred under the text
+.empty-state-content .chatbot-create {
+  margin: 1.25rem auto 0;
+}
+
+.chatbot-reorder-error {
+  margin-bottom: 1.5rem;
+}
+
+// grip before the avatar; the card is dragged only by it, so the links and
+// buttons of the card keep their clicks
+.chatbot-drag-handle {
+  flex-shrink: 0;
+  width: 16px;
+  height: 24px;
+  margin-left: -0.75rem;
+  background-color: var(--gray-400);
+  mask: url('/icons/grip-vertical.svg') no-repeat center / contain;
+  -webkit-mask: url('/icons/grip-vertical.svg') no-repeat center / contain;
+  cursor: grab;
+  touch-action: none;
+
+  &:hover {
+    background-color: var(--gray-700);
+  }
+}
+
+// .chatbot-grid in front, to outweigh the global card rule: its
+// "transition: all" would make the preview lag behind the pointer
+.chatbot-grid .chatbot-card.cdk-drag-preview {
+  transition: none;
+  box-shadow: var(--shadow-lg);
+  cursor: grabbing;
+}
+
+// the preview settling into its new place
+.chatbot-grid .chatbot-card.cdk-drag-animating {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+// the gap the card will drop into
+.chatbot-grid .chatbot-card.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+// Previous/next page drop zones over the pagination. Hidden, not removed,
+// when no card is held: the drop targets are measured when a drag starts.
+.chatbot-pagination {
+  position: relative;
+}
+
+.chatbot-page-drop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50%;
+  border: 2px dashed var(--primary-color);
+  border-radius: var(--border-radius);
+  background-color: var(--primary-light);
+  visibility: hidden;
+
+  &.is-previous {
+    left: 0;
+  }
+
+  &.is-next {
+    right: 0;
+  }
+
+  // the card is held over this zone
+  &.cdk-drop-list-dragging {
+    border-style: solid;
+    background-color: var(--primary-color);
+  }
+
+  // the gap the card leaves in the zone: invisible, and as big as the zone
+  // so the drop animation ends on it
+  .cdk-drag-placeholder {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+
+.chatbot-pagination.is-dragging .chatbot-page-drop {
+  visibility: visible;
+}
+
+.chatbot-page-drop-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #232323;
+  text-align: center;
+}

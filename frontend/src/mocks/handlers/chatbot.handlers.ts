@@ -167,6 +167,27 @@ export const chatbotHandlers = [
     return HttpResponse.json(items);
   }),
 
+  // the API refuses an order that does not list every chatbot exactly once
+  http.put(`${base}/order`, async ({ request }) => {
+    const body = (await request.json()) as { chatbot_ids: string[] };
+    const known = new Set(mockStore.listChatbots().map((item) => item.id));
+    const ids = body.chatbot_ids;
+    if (new Set(ids).size !== ids.length) {
+      return HttpResponse.json(
+        { detail: 'chatbot_ids lists the same chatbot more than once' },
+        { status: 400 }
+      );
+    }
+    if (ids.length !== known.size || ids.some((id) => !known.has(id))) {
+      return HttpResponse.json(
+        { detail: `chatbot_ids must list each of your ${known.size} chatbots once` },
+        { status: 409 }
+      );
+    }
+    mockStore.reorderChatbots(ids);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.get(`${base}/:id/details`, ({ params }) => {
     const chatbot = mockStore.getChatbot(params['id'] as string);
     if (!chatbot) return new HttpResponse(null, { status: 404 });
@@ -293,8 +314,20 @@ export const chatbotHandlers = [
   }),
 
   http.patch(`${base}/:id`, async ({ params, request }) => {
-    const patch = (await request.json()) as Record<string, unknown>;
-    const updated = mockStore.updateChatbot(params['id'] as string, patch as Partial<ChatbotItem>);
+    const id = params['id'] as string;
+    // the API takes the branding colours flat and returns them under branding
+    const { accent_color, header_color, ...patch } = (await request.json()) as ChatbotUpdate;
+    // read after the body, so a concurrent patch's branding is not overwritten
+    const chatbot = mockStore.getChatbot(id);
+    if (!chatbot) return new HttpResponse(null, { status: 404 });
+    const updated = mockStore.updateChatbot(id, {
+      ...(patch as Partial<ChatbotItem>),
+      branding: {
+        ...chatbot.branding,
+        ...(accent_color !== undefined && { accent_color }),
+        ...(header_color !== undefined && { header_color }),
+      },
+    });
     if (!updated) return new HttpResponse(null, { status: 404 });
     return HttpResponse.json(updated);
   }),

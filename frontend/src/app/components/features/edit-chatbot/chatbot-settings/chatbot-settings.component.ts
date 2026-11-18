@@ -57,6 +57,10 @@ export class ChatbotSettingsComponent {
 
   isEditingPassword = signal(false);
   editPasswordValue = signal('');
+  readonly passwordMin = 6;
+  // in clear unless the teacher hides it: typed once, never shown again
+  passwordVisible = signal(true);
+  passwordLongEnough = computed(() => this.editPasswordValue().trim().length >= this.passwordMin);
   showPasswordInput = signal(false);
 
   // Access level to restore when the password form is cancelled before a
@@ -104,6 +108,7 @@ export class ChatbotSettingsComponent {
       this.showPasswordInput.set(true);
       this.isEditingPassword.set(true);
       this.editPasswordValue.set('');
+      this.passwordVisible.set(true);
       this.chatbotChange.emit({ ...chatbot, access_level: accessLevel });
       return;
     }

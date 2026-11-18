@@ -115,8 +115,9 @@
         "basicInfo": {
             "name": "Nom du chatbot",
             "namePlaceholder": "Entrez un nom pour votre chatbot",
-            "nameRequired": "Le nom est requis",
+            "nameRequired": "Donnez un nom à votre chatbot pour continuer.",
             "description": "Description",
+            "descriptionOptional": "Description (optionnel)",
             "descriptionPlaceholder": "Décrivez ce que fera votre chatbot",
             "moodleUrl": "URL Moodle",
             "moodleUrlPlaceholder": "https://moodle.exemple.com",
@@ -150,25 +151,6 @@
         "config": {
             "chatbotTypeTitle": "Personnalité du chatbot",
             "chatbotTypeDescription": "Choisissez comment votre chatbot interagira avec les utilisateurs",
-            "assistantType": "Assistant",
-            "assistantDescription": "Répond directement aux questions à partir de vos documents",
-            "assistantFeature1": "Réponses courtes et précises",
-            "assistantFeature2": "Ne répond qu'à partir de vos contenus",
-            "assistantFeature3": "Admet quand il ne sait pas",
-            "teacherType": "Professeur",
-            "teacherDescription": "Formel et instructif, idéal pour l'enseignement direct",
-            "teacherFeature1": "Explications claires avec exemples",
-            "teacherFeature2": "Approche d'apprentissage structurée",
-            "teacherFeature3": "Encourage la compréhension",
-            "studyBuddyType": "Compagnon d'étude",
-            "studyBuddyDescription": "Amical et encourageant, parfait pour l'apprentissage collaboratif",
-            "studyBuddyFeature1": "Guidance bienveillante",
-            "studyBuddyFeature2": "Focus sur la préparation aux examens",
-            "studyBuddyFeature3": "Orienté pratique",
-            "custom": "Personnalisé",
-            "customDescription": "Définissez votre propre personnalité personnalisée.",
-            "customPersonaLabel": "Instructions de persona personnalisée",
-            "customPersonaPlaceholder": "Entrez les instructions de persona personnalisée pour votre chatbot...",
             "citeSources": "Activer les citations de sources",
             "citeSourcesDescription": "Si activé, le chatbot citera ses sources avec [1], [2], etc. dans ses réponses."
         },
@@ -239,14 +221,23 @@
             "processingStep3Files": "Traitement et indexation de vos fichiers",
             "processingStep1Files": "Traitement et analyse de vos fichiers",
             "processingStep2Files": "Création de la base de connaissances",
-            "confirmationText": "Je confirme avoir examiné tous les paramètres et vouloir créer ce chatbot",
             "creatingChatbot": "Création de votre chatbot...",
             "pleaseWait": "Cela peut prendre quelques instants. Veuillez ne pas fermer cette fenêtre.",
             "description": "Description :",
             "contentSummary": "Résumé du contenu",
             "moodleContentItems": "Éléments de contenu Moodle",
-            "additionalFilesShort": "Fichiers supplémentaires"
-        }
+            "additionalFilesShort": "Fichiers supplémentaires",
+            "sourcesNoticeTitle": "Ajoutez du contenu après la création",
+            "sourcesNoticeDescription": "Votre chatbot démarre vide. Après la création, vous pourrez lier des fichiers, des cours Moodle et des pages web depuis votre bibliothèque dans le panneau d'édition.",
+            "edit": "Modifier : {{step}}",
+            "none": "Aucune",
+            "citations": "Citations des sources",
+            "on": "Activées",
+            "off": "Désactivées"
+        },
+        "cancel": "Annuler",
+        "backToReview": "Retour au récapitulatif",
+        "createFailed": "Impossible de créer le chatbot. Veuillez réessayer."
     },
     "editChatbot": {
         "backToDashboard": "Retour au tableau de bord",
@@ -272,8 +263,8 @@
         "publicDescription": "Tout le monde peut accéder au chatbot",
         "passwordProtected": "Protégé par mot de passe",
         "passwordDescription": "Nécessite un mot de passe pour accéder",
-        "private": "Privé",
-        "privateDescription": "Seuls les utilisateurs connectés peuvent accéder",
+        "private": "Moi uniquement",
+        "privateDescription": "Accessible uniquement par vous",
         "integration": "Intégration",
         "chatbotUrl": "URL du chatbot",
         "apiToken": "Token API",
@@ -379,6 +370,7 @@
         "personaCustomPlaceholder": "Décrivez le ton, le style et le comportement de votre chatbot…",
         "personaCustomLearnMore": "Apprenez à rédiger une persona personnalisée",
         "promptSuggestions": "Suggestions de prompts",
+        "promptSuggestionsOptional": "Suggestions de prompts (optionnel)",
         "promptSuggestionsDescription": "Questions d'exemple affichées aux utilisateurs à l'ouverture du chat",
         "addSuggestion": "Ajouter une suggestion",
         "noSuggestions": "Aucune suggestion configurée",
@@ -435,8 +427,7 @@
         "qrCodeDescription": "Scannez ce code QR avec un appareil mobile pour accéder à votre chatbot",
         "downloadQR": "Télécharger le code QR",
         "setPassword": "Définir le mot de passe",
-        "enterPassword": "Entrez le mot de passe (min. 6 caractères)",
-        "passwordHint": "Les utilisateurs auront besoin de ce mot de passe pour accéder au chatbot",
+        "enterPassword": "Entrez le mot de passe",
         "passwordSet": "Le mot de passe est défini",
         "changePassword": "Modifier le mot de passe",
         "persistSession": "Mémoire de conversation",
@@ -554,7 +545,7 @@
         "chatbotDisabled": "Ce chatbot n'est pas disponible",
         "online": "En ligne",
         "startConversation": "Commencer une conversation",
-        "askAnything": "Posez n'importe quelle question sur votre contenu",
+        "askAnything": "Posez n'importe quelle question sur le contenu",
         "searching": "Recherche…",
         "thinking": "Réflexion…",
         "typeMessage": "Tapez votre message...",
@@ -570,7 +561,8 @@
         "clearConversation": "Effacer la conversation",
         "clearConfirm": "Effacer cette conversation ? Cette action est irréversible.",
         "errorProcessing": "Désolé, une erreur s'est produite. Veuillez réessayer.",
-        "errorRateLimited": "Trop de requêtes. Veuillez patienter un instant avant de réessayer.",
+        "errorRateLimited": "Trop de requêtes. Patientez un instant avant de réessayer.",
+        "errorNoContent": "Ce chatbot n'a pas encore de contenu et ne peut pas répondre.",
         "piiFilterWarning": "Des données personnelles ont été détectées et supprimées de votre message avant son envoi à l'IA. Par précaution, évitez de partager des informations personnelles dans cette conversation.",
         "piiConfirm": {
             "title": "Informations personnelles détectées",
@@ -634,7 +626,7 @@
     "chatAccess": {
         "loading": {
             "title": "Chargement du chatbot",
-            "description": "Veuillez patienter pendant que nous préparons votre conversation..."
+            "description": "Patientez pendant que nous préparons votre conversation..."
         },
         "processing": {
             "title": "Traitement en cours",
@@ -642,24 +634,26 @@
         },
         "disabled": {
             "title": "Chatbot indisponible",
-            "description": "Ce chatbot est actuellement désactivé et ne peut pas être consulté. Veuillez contacter l'administrateur ou réessayer plus tard."
+            "description": "Ce chatbot est actuellement désactivé et ne peut pas être consulté. Contactez l'administrateur ou réessayez plus tard."
         },
         "password": {
             "title": "Mot de passe requis",
-            "description": "Ce chatbot est protégé par mot de passe. Veuillez entrer le mot de passe pour continuer.",
+            "description": "Ce chatbot est protégé par mot de passe. Entrez le mot de passe pour continuer.",
+            "label": "Mot de passe",
             "placeholder": "Entrez le mot de passe",
-            "incorrect": "Mot de passe incorrect. Veuillez réessayer.",
-            "changed": "Le mot de passe a été modifié. Veuillez entrer le nouveau mot de passe."
+            "incorrect": "Mot de passe incorrect. Réessayez.",
+            "changed": "Le mot de passe a été modifié. Entrez le nouveau mot de passe."
         },
         "private": {
             "title": "Connexion requise",
-            "description": "Ce chatbot est privé. Veuillez vous connecter pour y accéder."
+            "description": "Ce chatbot est réservé à son propriétaire. S'il vous appartient, connectez-vous pour l'utiliser.",
+            "notShared": "Ce chatbot n'est pas partagé. Seul son propriétaire peut l'utiliser."
         },
         "error": {
             "title": "Chatbot indisponible",
-            "description": "Ce chatbot n'est pas disponible pour le moment. Veuillez contacter son administrateur ou réessayer plus tard.",
+            "description": "Ce chatbot n'est pas disponible pour le moment. Contactez son administrateur ou réessayez plus tard.",
             "noId": "Aucun identifiant de chatbot fourni.",
-            "loadFailed": "Impossible de charger le chatbot. Veuillez contacter son administrateur ou réessayer plus tard.",
+            "loadFailed": "Impossible de charger le chatbot. Contactez son administrateur ou réessayez plus tard.",
             "accessDenied": "Accès refusé.",
             "accessFailed": "Impossible d'accéder au chatbot. Veuillez contacter son administrateur ou réessayer plus tard.",
             "chatbotError": "Ce chatbot n'est pas disponible pour le moment. Veuillez contacter son administrateur ou réessayer plus tard."

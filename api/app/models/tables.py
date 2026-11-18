@@ -197,6 +197,8 @@ class ChatbotFields(SQLModel):
     # Chat-interface branding, editable by the chatbot owner.
     # Accent colour is ``#rrggbb`` hex; NULL means "use the built-in default".
     accent_color: str | None = Field(default=None, max_length=7)
+    # Chat header background, ``#rrggbb`` hex; NULL means the dark default.
+    header_color: str | None = Field(default=None, max_length=7)
     header_logo_storage_path: str | None = Field(default=None, max_length=1024)
 
     # scheduled reindex. frequency is a ReindexFrequency value.
@@ -225,6 +227,9 @@ class Chatbot(ChatbotBase, table=True):
     api_enabled: bool = Field(default=False)
     chat_request_count: int = Field(default=0)
     last_chat_request_at: datetime | None = Field(default=None)
+    # Place on the owner's dashboard, lowest first. Not unique: ties are
+    # ordered newest first.
+    position: int = Field(default=0)
 
     knowledge_base: KnowledgeBase = Relationship(back_populates="chatbots")
     chat_sessions: list["ChatSession"] = Relationship(back_populates="chatbot")

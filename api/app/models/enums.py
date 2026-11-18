@@ -57,7 +57,7 @@ class UserRole(StrEnum):
 class ChatbotAccessLevel(StrEnum):
     PUBLIC = "public"
     PASSWORD = "password"  # requires password
-    PRIVATE = "private"  # requires SSO login
+    PRIVATE = "private"  # owner only
 
 
 class ChatbotPersonaType(StrEnum):

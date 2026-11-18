@@ -14,7 +14,7 @@ export const adminGuard: CanActivateFn = () => {
       if (userValidation.is_valid && userValidation.role == 'admin') {
         return true;
       } else {
-        router.navigate(['/dashboard']);
+        router.navigate(['/chatbots']);
         return false;
       }
     })

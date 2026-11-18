@@ -21,12 +21,17 @@ export interface MockChatbotState {
 }
 
 interface MockSnapshot {
+  version: number;
   states: MockChatbotState[];
   textEntries: Record<string, TextEntryContentResponse>;
   scenario: string | null;
 }
 
 const SNAPSHOT_KEY_PREFIX = 'mockStore:snapshot';
+// Bump when the shape of the stored chatbots changes (a new field on
+// ChatbotItem, say): an older snapshot is then discarded and the store
+// starts again from the fixtures.
+const SNAPSHOT_VERSION = 2;
 const CURRENT_SCENARIO_KEY = 'mockStore:currentScenario';
 
 const INGEST_PROGRESSION: JobFileState[] = [
@@ -64,6 +69,7 @@ class MockStore {
     if (typeof localStorage === 'undefined') return;
     try {
       const snap: MockSnapshot = {
+        version: SNAPSHOT_VERSION,
         states: this.chatbots(),
         textEntries: this.textEntries,
         scenario: this.currentScenario,
@@ -83,6 +89,14 @@ class MockStore {
       const raw = localStorage.getItem(this.snapshotKey());
       if (!raw) return false;
       const snap = JSON.parse(raw) as MockSnapshot;
+      if (snap.version !== SNAPSHOT_VERSION) {
+        console.warn('Discarding mock store snapshot from another version', {
+          key: this.snapshotKey(),
+          found: snap.version,
+          expected: SNAPSHOT_VERSION,
+        });
+        return false;
+      }
       this.chatbots.set(snap.states);
       this.textEntries = snap.textEntries ?? {};
       return true;
@@ -180,11 +194,28 @@ class MockStore {
     return updated;
   }
 
+  // a new chatbot comes first on the dashboard, as in the API
   addChatbot(state: MockChatbotState): void {
-    this.chatbots.update((states) => [...states, cloneState(state)]);
+    this.chatbots.update((states) => [cloneState(state), ...states]);
     for (const entry of Object.values(collectTextEntries([state]))) {
       this.textEntries[entry.id] = entry;
     }
+    this.persist();
+  }
+
+  // Puts the chatbots in the order of ids, which must list each chatbot once.
+  reorderChatbots(ids: string[]): void {
+    const byId = new Map(this.chatbots().map((s) => [s.chatbot.id, s]));
+    if (ids.length !== byId.size || new Set(ids).size !== ids.length) {
+      throw new Error(`reorderChatbots needs each of the ${byId.size} chatbot ids once, got ${ids.length}`);
+    }
+    this.chatbots.set(
+      ids.map((id) => {
+        const state = byId.get(id);
+        if (!state) throw new Error(`reorderChatbots got an unknown chatbot id: ${id}`);
+        return state;
+      })
+    );
     this.persist();
   }
 

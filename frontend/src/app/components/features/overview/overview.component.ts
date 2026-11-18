@@ -7,6 +7,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import { ChatbotListComponent } from '../../shared/components/chatbot-list/chatbot-list.component';
 import { LibraryBrowserComponent } from '../../shared/components/library-browser/library-browser.component';
 import { SessionListComponent } from '../sessions/session-list/session-list.component';

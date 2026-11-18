@@ -1,14 +1,15 @@
 import {
   Component,
+  computed,
   input,
   output,
-  computed,
   ChangeDetectionStrategy,
 } from '@angular/core';
 
-import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { WizardData } from '../../new-chatbot/new-chatbot.component';
+import { personaAvatarUrl } from '../../../../core/persona-avatar';
+import { compactSuggestions, compactText, languageEntries } from '../../../../core/interface-language';
 
 @Component({
   selector: 'app-review-confirm-step',
@@ -17,64 +18,43 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
       <div class="review-content">
         <div class="review-sections">
           <div class="review-section">
-            <h4 class="section-title">
-              {{ 'newChatbot.review.basicInfo' | translate }}
-            </h4>
+            <!-- each block: its title and a pencil back to its step -->
+            <div class="review-section-header">
+              <h4 class="section-title">{{ 'newChatbot.review.basicInfo' | translate }}</h4>
+              <button type="button" class="btn-icon" [attr.aria-label]="'newChatbot.review.edit' | translate : { step: ('newChatbot.review.basicInfo' | translate) }" (click)="editStep.emit(1)">
+                <img src="/icons/edit.svg" alt="" width="16" height="16" />
+              </button>
+            </div>
             <div class="review-items">
               <div class="infos">
                 <div class="review-item">
-                  <span class="item-label">{{
-                    'newChatbot.review.chatbotName' | translate
-                  }}</span>
+                  <span class="item-label">{{ 'newChatbot.review.chatbotName' | translate }}</span>
                   <span class="item-value">{{ data().name }}</span>
                 </div>
                 <div class="review-item">
-                  <span class="item-label">Description:</span>
-                  <span class="item-value"
-                    > {{data().description}}</span
-                  >
+                  <span class="item-label">{{ 'newChatbot.basicInfo.description' | translate }}</span>
+                  <span class="item-value" [class.is-empty]="!data().description.trim()">
+                    {{ data().description.trim() || ('newChatbot.review.none' | translate) }}
+                  </span>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="review-section">
-            <h4 class="section-title">
-              {{ 'newChatbot.review.courseSelection' | translate }}
-            </h4>
-            <div class="review-items">
-              <div class="review-item">
-                <span class="item-label">{{
-                  'newChatbot.review.selectedCourses' | translate
-                }}</span>
-                <span class="item-value">
-                  {{ selectedCoursesCount() }}
-                  {{ 'newChatbot.review.courses' | translate }}
-                </span>
-              </div>
-              <div class="course-list">
-                @for (course of selectedCourses(); track course.id) {
-                <span class="course-tag">{{ course.shortname }}</span>
-                }
-              </div>
+            <div class="review-section-header">
+              <h4 class="section-title">{{ 'newChatbot.review.configuration' | translate }}</h4>
+              <button type="button" class="btn-icon" [attr.aria-label]="'newChatbot.review.edit' | translate : { step: ('newChatbot.review.configuration' | translate) }" (click)="editStep.emit(2)">
+                <img src="/icons/edit.svg" alt="" width="16" height="16" />
+              </button>
             </div>
             <div class="review-items">
               <div class="review-item">
                 <div class="avatar">
-                  @if (data().chatbotType === 'assistant') {
-                    <img src="/icons/avatar3.png" alt="Assistant" />
-                  } @else if (data().chatbotType === 'teacher') {
-                    <img src="/icons/avatar1.png" alt="Teacher" />
-                  } @else if (data().chatbotType === 'studycompanion') {
-                    <img src="/icons/avatar2.png" alt="Study Companion" />
-                  } @else {
-                    <img src="/icons/avatar4.png" alt="Custom" />
-                  }
+                  <img [src]="avatar()" alt="" />
                 </div>
                 <div class="description">
-                  <span class="item-label">{{
-                    'newChatbot.review.chatbotType' | translate
-                  }}</span>
+                  <span class="item-label">{{ 'newChatbot.review.chatbotType' | translate }}</span>
                   <span class="item-value">
                     @if (data().chatbotType === 'assistant') {
                     {{ 'newChatbot.review.assistantType' | translate }}
@@ -86,6 +66,9 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
                     {{ 'newChatbot.review.customType' | translate }}
                     }
                   </span>
+                  @if (data().chatbotType === 'custom' && data().customPersona.trim()) {
+                  <span class="item-value review-persona">{{ data().customPersona.trim() }}</span>
+                  }
                 </div>
               </div>
             </div>
@@ -124,13 +107,14 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, FormsModule],
+  imports: [TranslatePipe],
 })
 export class ReviewConfirmStepComponent {
   data = input.required<WizardData>();
   isProcessing = input.required<boolean>();
 
-  confirmedChange = output<boolean>();
+  // the pencil of a block: the wizard opens that step (1 or 2)
+  editStep = output<number>();
 
   confirmed = false;
 

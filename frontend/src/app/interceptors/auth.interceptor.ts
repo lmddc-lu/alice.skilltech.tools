@@ -89,7 +89,7 @@ function handleLogout(authService: AuthService, router: Router): void {
   if (
     currentUrl &&
     currentUrl !== '/' &&
-    !currentUrl.includes('/dashboard')
+    !TEACHER_URL.test(currentUrl)
   ) {
     sessionStorage.setItem('returnUrl', currentUrl);
   }

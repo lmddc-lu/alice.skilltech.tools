@@ -158,6 +158,12 @@ export class ChatComponent implements OnInit {
           this.accessDialogType.set('private');
           return;
         }
+        // private means owner only: other signed-in users are refused
+        if (!info.can_edit) {
+          this.accessDialogType.set('error');
+          this.errorMessage.set('chatAccess.private.notShared');
+          return;
+        }
         this.accessChatbot(info.id, null);
         break;
     }
@@ -229,7 +235,7 @@ export class ChatComponent implements OnInit {
   }
 
   onCancel(): void {
-    this.router.navigate(['/dashboard']);
+    this.router.navigate(['/chatbots']);
   }
 
   onLogin(): void {

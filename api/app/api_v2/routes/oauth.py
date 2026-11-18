@@ -151,7 +151,7 @@ async def oauth_callback(
 
         is_secure = settings.ENVIRONMENT != "local"
 
-        response = RedirectResponse(url=f"{settings.FRONTEND_HOST}/dashboard")
+        response = RedirectResponse(url=f"{settings.FRONTEND_HOST}/chatbots")
 
         response.set_cookie(
             key="token",

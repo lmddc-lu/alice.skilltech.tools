@@ -7,7 +7,7 @@
         fill: #333;
         stroke: #333;
         stroke-miterlimit: 10;
-        stroke-width: 60px;
+        stroke-width: 6px;
       }
     </style>
   </defs>

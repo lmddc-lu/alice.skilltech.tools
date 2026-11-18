@@ -22,7 +22,7 @@ export class WelcomeComponent implements AfterViewInit {
         sessionStorage.removeItem('returnUrl');
         this.router.navigateByUrl(returnUrl);
       } else {
-        this.router.navigate(['/dashboard']);
+        this.router.navigate(['/chatbots']);
       }
     } else {
       setTimeout(() => {

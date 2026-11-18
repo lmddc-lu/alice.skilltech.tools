@@ -1,9 +1,5 @@
-<div class="chatbot-list">
-  <div class="row">
-    <img src="/icons/icon_chatbot2.svg" alt="" width="21" height="21" />
-    <h2>{{ "overview.overview-title2" | translate }}</h2>
-  </div>
-
+<!-- the group lets a card dropped on a page zone leave the grid -->
+<div class="chatbot-list" cdkDropListGroup>
   @if(loading()) {
   <div class="loading-container">
     <div class="loading-spinner"></div>
@@ -16,13 +12,69 @@
       <p class="empty-state-description">
         {{ "chatbots.createFirst" | translate }}
       </p>
+      <a class="chatbot-create" [routerLink]="['/chatbots/new']" [innerHTML]="'chatbots.addNew' | translate"></a>
     </div>
   </div>
   } @else if(!loading()) {
-  <div class="chatbot-grid">
-    @for(cb of chatbots(); track cb.id) {
-    <div class="chatbot-card">
+  <!-- search on the left (when there are many), the way to make a new one on the right -->
+  <div class="chatbot-toolbar" [class.is-centered]="!showSearch()">
+  @if (showSearch()) {
+  <div class="chatbot-search">
+    <img src="/icons/search.svg" alt="" width="15" height="15" aria-hidden="true" />
+    <input
+      type="search"
+      [placeholder]="'chatbots.search' | translate"
+      [value]="searchQuery()"
+      (input)="searchQuery.set($any($event.target).value)"
+      [attr.aria-label]="'chatbots.search' | translate"
+    />
+  </div>
+  }
+  <a class="chatbot-create" [routerLink]="['/chatbots/new']" [innerHTML]="'chatbots.addNew' | translate"></a>
+  </div>
+  @if (filteredChatbots().length === 0) {
+  <p class="chatbot-no-results" role="status">
+    {{ "chatbots.noResults" | translate : { query: searchQuery().trim() } }}
+  </p>
+  }
+  @if (reorderFailed()) {
+  <div class="inline-notice inline-notice-error chatbot-reorder-error" role="alert">
+    <span class="inline-notice-icon warning-mask-icon" aria-hidden="true"></span>
+    <p class="inline-notice-content">{{ "chatbots.reorderError" | translate }}</p>
+  </div>
+  }
+  <!-- mixed orientation: the cards wrap over several rows -->
+  <div
+    class="chatbot-grid"
+    [class.is-single]="pagedChatbots().length === 1"
+    cdkDropList
+    cdkDropListOrientation="mixed"
+    [cdkDropListDisabled]="!canReorder()"
+    (cdkDropListDropped)="onDrop($event)"
+  >
+    @for(cb of pagedChatbots(); track cb.id) {
+    <!-- the preview stays in the grid, so the grid's card styles apply to it -->
+    <div
+      class="chatbot-card"
+      cdkDrag
+      cdkDragPreviewContainer="parent"
+      (cdkDragStarted)="reordering.set(true); dragging.set(true)"
+      (cdkDragEnded)="dragging.set(false)"
+    >
       <div class="chatbot-card-header">
+        @if (canReorder()) {
+        <span
+          class="chatbot-drag-handle"
+          cdkDragHandle
+          [title]="'chatbots.dragToReorder' | translate"
+          aria-hidden="true"
+        ></span>
+        }
+        <img
+          class="chatbot-card-avatar"
+          [src]="cb.avatar_url ?? personaAvatarUrl(cb.persona_type)"
+          alt=""
+        />
         <h3 class="chatbot-card-title">{{ cb.name }}</h3>
         <span class="status-badge"
           [class.status-ready]="cb.status === ChatbotStatus.READY"
@@ -84,8 +136,8 @@
           </time>
         </div>
         <button
-          class="btn btn-secondary btn-md"
-          [routerLink]="['/dashboard/edit/', cb.id]"
+          class="btn btn-secondary btn-md chatbot-edit"
+          [routerLink]="['/chatbots', cb.id]"
           type="button"
         >
           {{ "chatbots.edit" | translate }}
@@ -93,7 +145,7 @@
         <a
           [href]="'/chat/' + cb.id"
           target="_blank"
-          class="btn btn-md btn-primary see"
+          class="btn btn-md btn-secondary see"
           type="button"
           [title]="'filePreview.openInNewTab' | translate"
         >
@@ -104,5 +156,42 @@
     </div>
     }
   </div>
+
+  @if (totalPages() > 1) {
+  <!-- While a card is held, drop zones cover the pagination: the left half
+       moves it to the previous page, the right half to the next one. They are
+       always in place, because the drop targets are measured at drag start. -->
+  <div class="chatbot-pagination" [class.is-dragging]="dragging()">
+    <app-pagination [(currentPage)]="currentPage" [totalPages]="totalPages()" />
+    @if (canReorder() && currentPage() > 1) {
+    <div
+      class="chatbot-page-drop is-previous"
+      cdkDropList
+      cdkDropListSortingDisabled
+      (cdkDropListDropped)="onDropOnPreviousPage($event)"
+      aria-hidden="true"
+    >
+      <span class="chatbot-page-drop-label">
+        <img src="/icons/chevron-left.svg" alt="" width="16" height="16" />
+        {{ "chatbots.dropOnPreviousPage" | translate }}
+      </span>
+    </div>
+    }
+    @if (canReorder() && currentPage() < totalPages()) {
+    <div
+      class="chatbot-page-drop is-next"
+      cdkDropList
+      cdkDropListSortingDisabled
+      (cdkDropListDropped)="onDropOnNextPage($event)"
+      aria-hidden="true"
+    >
+      <span class="chatbot-page-drop-label">
+        {{ "chatbots.dropOnNextPage" | translate }}
+        <img src="/icons/chevron-left.svg" alt="" width="16" height="16" class="rotate-180" />
+      </span>
+    </div>
+    }
+  </div>
+  }
   }
 </div>

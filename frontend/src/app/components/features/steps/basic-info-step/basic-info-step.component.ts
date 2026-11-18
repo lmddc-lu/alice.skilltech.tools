@@ -1,12 +1,10 @@
 import {
   Component,
+  computed,
   input,
   output,
-  signal,
   inject,
   OnInit,
-  computed,
-  effect,
   ChangeDetectionStrategy,
 } from '@angular/core';
 
@@ -27,137 +25,40 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
             id="basic-info-name"
             type="text"
             class="form-control"
+            [class.is-invalid]="nameMissing()"
+            [attr.aria-invalid]="nameMissing() || null"
+            aria-describedby="basic-info-name-count"
             formControlName="name"
             [placeholder]="'newChatbot.basicInfo.namePlaceholder' | translate"
-            maxlength="100"
+            [maxlength]="nameMax"
           />
-          @if (form.get('name')?.invalid && form.get('name')?.touched) {
-          <span class="form-error">
-            {{ 'newChatbot.basicInfo.nameRequired' | translate }}
-          </span>
-          }
+          <!-- what is missing on the left, the count on the right -->
+          <div class="field-foot">
+            @if (nameMissing()) {
+            <span class="form-error" role="alert">
+              {{ 'newChatbot.basicInfo.nameRequired' | translate }}
+            </span>
+            }
+            <span class="field-count" id="basic-info-name-count">{{ data().name.length }} / {{ nameMax }}</span>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label" for="basic-info-description">
-            Description
+            {{ 'newChatbot.basicInfo.descriptionOptional' | translate }}
           </label>
           <textarea
             id="basic-info-description"
             type="text"
             class="form-control"
             formControlName="description"
-            maxlength="300"
+            [maxlength]="descriptionMax"
             rows="5"
+            aria-describedby="basic-info-description-count"
             [placeholder]="'newChatbot.basicInfo.descriptionPlaceholder' | translate"
           >
           </textarea>
-        </div>
-
-        @if (isMoodleFlow()) {
-        <div class="form-group">
-          <label class="form-label required" for="basic-info-moodle-url">
-            {{ 'newChatbot.basicInfo.moodleUrl' | translate }}
-          </label>
-          <input
-            id="basic-info-moodle-url"
-            type="url"
-            class="form-control"
-            formControlName="moodleUrl"
-            [placeholder]="
-              'newChatbot.basicInfo.moodleUrlPlaceholder' | translate
-            "
-          />
-          @if (form.get('moodleUrl')?.invalid && form.get('moodleUrl')?.touched)
-          {
-          <span class="form-error">
-            {{ 'newChatbot.basicInfo.moodleUrlRequired' | translate }}
-          </span>
-          }
-        </div>
-
-        <div class="form-group">
-          <label class="form-label required" for="basic-info-moodle-token">
-            {{ 'newChatbot.basicInfo.moodleToken' | translate }}
-          </label>
-          <div class="input-with-action">
-            <input
-              id="basic-info-moodle-token"
-              [type]="showToken() ? 'text' : 'password'"
-              class="form-control"
-              formControlName="moodleToken"
-              [placeholder]="
-                'newChatbot.basicInfo.moodleTokenPlaceholder' | translate
-              "
-            />
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              (click)="toggleTokenVisibility()"
-            >
-              <img
-                [src]="showToken() ? '/icons/eye-off.svg' : '/icons/eye.svg'"
-                [alt]="showToken() ? 'Hide' : 'Show'"
-                width="16"
-                height="16"
-              />
-            </button>
-          </div>
-          @if (form.get('moodleToken')?.invalid &&
-          form.get('moodleToken')?.touched) {
-          <span class="form-error">
-            {{ 'newChatbot.basicInfo.moodleTokenRequired' | translate }}
-          </span>
-          }
-        </div>
-
-        <div class="form-group">
-          <div class="connection-status">
-            @if (isVerifying()) {
-            <div class="status-message verifying">
-              <div class="loading-spinner small"></div>
-              {{ 'newChatbot.basicInfo.verifying' | translate }}
-            </div>
-            } @else if (connectionStatus() === 'success') {
-            <div class="status-message success">
-              <img
-                src="/icons/icon_check3.svg"
-                alt="Success"
-                width="16"
-                height="16"
-              />
-              <div>
-                {{ 'newChatbot.basicInfo.connectionSuccess' | translate }}
-              </div>
-            </div>
-            } @else if (connectionStatus() === 'error') {
-            <div class="status-message error">
-              <img
-                src="/icons/icon_cross.svg"
-                alt="Error"
-                width="16"
-                height="16"
-              />
-              {{
-                connectionError() ||
-                  ('newChatbot.basicInfo.connectionError' | translate)
-              }}
-            </div>
-            }
-
-            <button
-              type="button"
-              class="btn btn-primary"
-              (click)="verifyConnection()"
-              [disabled]="!canVerify() || isVerifying()"
-            >
-              <img
-                src="/icons/refresh.svg"
-                alt="Verify"
-                width="16"
-                height="16"
-              />
-              {{ 'newChatbot.basicInfo.verifyConnection' | translate }}
-            </button>
+          <div class="field-foot">
+            <span class="field-count" id="basic-info-description-count">{{ data().description.length }} / {{ descriptionMax }}</span>
           </div>
         </div>
       </form>
@@ -170,6 +71,12 @@ export class BasicInfoStepComponent implements OnInit {
   private fb = inject(FormBuilder);
 
   data = input.required<WizardData>();
+  // set by the wizard once Next was clicked with the name missing
+  showErrors = input(false);
+
+  readonly nameMax = 100;
+  readonly descriptionMax = 500;
+  nameMissing = computed(() => this.showErrors() && !this.data().name.trim());
   dataChange = output<Partial<WizardData>>();
 
   form = this.fb.group({

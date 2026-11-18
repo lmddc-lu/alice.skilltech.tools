@@ -4,6 +4,14 @@
       <span>{{ "overview.noChatbotsYet" | translate }}</span
       ><br />{{ "overview.helpYouCreate" | translate }}
     </p>
+    <!-- no chatbot yet: the original big button, in the dark band -->
+    <button
+      class="add"
+      [routerLink]="['/chatbots/new']"
+      [innerHTML]="'chatbots.addNew' | translate"
+    ></button>
+  } @else if (chatbotsError()) {
+    <p role="alert">{{ "chatbots.loadError" | translate }}</p>
   }
 </app-dashboard-hero>
 

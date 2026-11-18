@@ -77,14 +77,14 @@ export class MockDevPanelComponent {
       /* ignore */
     }
     const firstId = factory()[0]?.chatbot.id ?? null;
-    const path = firstId ? `/dashboard/edit/${firstId}` : '/dashboard';
+    const path = firstId ? `/chatbots/${firstId}` : '/chatbots';
     window.location.href = `${path}?state=${encodeURIComponent(name)}`;
   }
 
   openSelectedInEditor(): void {
     const id = this.selectedState()?.chatbot.id;
     if (!id) return;
-    this.router.navigate(['/dashboard/edit', id]);
+    this.router.navigate(['/chatbots', id]);
   }
 
   resetStore(): void {
@@ -98,7 +98,7 @@ export class MockDevPanelComponent {
     } catch {
       /* ignore */
     }
-    window.location.href = '/dashboard';
+    window.location.href = '/chatbots';
   }
 
   onSelectedChatbotChange(id: string): void {

@@ -258,6 +258,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
         </div>
+        }
 
         @if (syncErrorKey(); as syncErrorKey) {
           <div class="sync-error-banner" role="alert">
@@ -319,6 +320,7 @@
                     maxlength="100"
                     placeholder="Enter chatbot name"
                   />
+                  <span class="field-count">{{ editNameValue().length }} / 100</span>
                   <div class="edit-actions">
                     <button class="btn btn-primary btn-md" (click)="saveName()">
                       {{ "editChatbot.save" | translate }}
@@ -376,7 +378,14 @@
                     rows="3"
                     maxlength="500"
                   ></textarea>
+                  <span class="field-count">{{ editDescriptionValue().length }} / 500</span>
                   <div class="edit-actions">
+                    <button
+                      class="btn btn-ghost btn-md"
+                      (click)="cancelEditDescription()"
+                    >
+                      {{ "editChatbot.cancel" | translate }}
+                    </button>
                     <button
                       class="btn btn-primary btn-md"
                       (click)="saveDescription()"
@@ -483,6 +492,7 @@
                 <label class="toggle-row">
                   <input
                     type="checkbox"
+                    class="st2"
                     [checked]="chatbot()!.cite_sources"
                     (change)="toggleCiteSources($any($event.target).checked)"
                   />

@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete, update
+from sqlalchemy import delete, func, update
 from sqlmodel import Session, col, select
 
 from app.models.tables import Chatbot, ChatbotBase, ChatMessage, ChatSession
@@ -21,13 +21,47 @@ class ChatbotRepository(BaseRepository[Chatbot]):
         statement = (
             select(Chatbot)
             .where(col(Chatbot.owner_id) == owner_id)
+            .order_by(col(Chatbot.position), col(Chatbot.created_at).desc())
             .offset(skip)
             .limit(limit)
         )
         return list(self.session.exec(statement))
 
+    def get_ids_by_owner(self, owner_id: UUID) -> set[UUID]:
+        statement = select(Chatbot.id).where(col(Chatbot.owner_id) == owner_id)
+        return set(self.session.exec(statement))
+
+    def set_order(self, owner_id: UUID, chatbot_ids: list[UUID]) -> None:
+        """Give each of the owner's chatbots its index in ``chatbot_ids`` as
+        position. ``updated_at`` is left alone: moving a chatbot on the
+        dashboard does not edit it."""
+        for position, chatbot_id in enumerate(chatbot_ids):
+            self.session.exec(
+                update(Chatbot)
+                .where(
+                    col(Chatbot.id) == chatbot_id,
+                    col(Chatbot.owner_id) == owner_id,
+                )
+                .values(position=position)
+            )
+        self.session.commit()
+
+    def get_many(self, ids: set[UUID]) -> dict[UUID, Chatbot]:
+        """Chatbots by id; ids of deleted chatbots are simply missing."""
+        if not ids:
+            return {}
+        statement = select(Chatbot).where(col(Chatbot.id).in_(ids))
+        return {chatbot.id: chatbot for chatbot in self.session.exec(statement)}
+
     def create_chatbot(self, chatbot: ChatbotBase, owner_id: uuid.UUID) -> Chatbot:
-        db_chatbot = Chatbot(**chatbot.model_dump(), owner_id=owner_id)
+        """Create the chatbot first on the owner's dashboard."""
+        top_position = self.session.exec(
+            select(func.min(Chatbot.position)).where(col(Chatbot.owner_id) == owner_id)
+        ).one()
+        position = 0 if top_position is None else top_position - 1
+        db_chatbot = Chatbot(
+            **chatbot.model_dump(), owner_id=owner_id, position=position
+        )
         self.session.add(db_chatbot)
         self.session.commit()
         self.session.refresh(db_chatbot)
