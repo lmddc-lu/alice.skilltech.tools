@@ -671,7 +671,10 @@
             "adminPanel": "Admin Panel",
             "dashboard": "Dashboard",
             "jobs": "Jobs",
-            "backToApp": "Back to App"
+            "backToApp": "Back to App",
+            "errors": "Errors",
+            "index": "Index migration",
+            "schedules": "Schedules"
         },
         "dashboard": {
             "title": "Admin Dashboard",
@@ -686,7 +689,18 @@
             "failedJobs": "Failed Jobs",
             "viewAll": "View All",
             "recentFailures": "Recent Failures",
-            "queueStatus": "Queue Status"
+            "queueStatus": "Queue Status",
+            "health": {
+                "healthy": "All systems operational",
+                "degraded": "Some systems need attention",
+                "unhealthy": "System experiencing issues"
+            },
+            "errors24h": "Errors (last 24h)",
+            "indexConfig": "Index config",
+            "migrate": "Migrate",
+            "latestJobs": "Latest jobs",
+            "latestErrors": "Latest errors",
+            "loadError": "Failed to load dashboard data"
         },
         "jobs": {
             "title": "Job Monitoring",
@@ -727,6 +741,113 @@
             "showFiles": "Show file details",
             "hideFiles": "Hide file details",
             "showErrorDetail": "Show technical error detail"
+        },
+        "errors": {
+            "title": "Errors",
+            "period": "Period",
+            "lastHours": {
+                "1": "Last hour",
+                "24": "Last 24 hours",
+                "168": "Last 7 days",
+                "720": "Last 30 days"
+            },
+            "source": {
+                "chat": "Chat completions",
+                "job": "Jobs",
+                "file": "Files"
+            },
+            "sourceColumn": "Source",
+            "time": "Time",
+            "chatbot": "Chatbot",
+            "kind": "Kind",
+            "message": "Message",
+            "detail": "Technical detail",
+            "viewJob": "View job",
+            "none": "No errors in this period",
+            "truncated": "Only the latest {{count}} errors of each source are listed; the counts above include all of them.",
+            "loadError": "Failed to load errors"
+        },
+        "index": {
+            "title": "Index migration",
+            "desired": "Desired config",
+            "explanation": "Migrating a chatbot starts a forced reindex as its owner. The collection is rebuilt in place, so the chatbot answers from a partial index until the job finishes.",
+            "state": {
+                "stale": "Breaks queries",
+                "outdated": "Outdated",
+                "unknown": "Unknown",
+                "current": "Current"
+            },
+            "activeIngestionJobs": "Ingestion jobs in queue or running: {{count}}",
+            "filterState": "State",
+            "needsMigration": "Needs migration",
+            "allStates": "All",
+            "filterIdle": "Last chat",
+            "idleAny": "Any time",
+            "idleDays": "Idle for {{days}}+ days",
+            "search": "Search",
+            "searchPlaceholder": "Chatbot, knowledge base or owner",
+            "chatbot": "Chatbot",
+            "owner": "Owner",
+            "builtWith": "Built with",
+            "stateColumn": "State",
+            "lastChat": "Last chat",
+            "kbStatus": "Knowledge base",
+            "noChatbot": "No chatbot",
+            "noManifest": "No manifest recorded",
+            "never": "Never",
+            "activeJob": "Running job",
+            "jobs": "Jobs",
+            "noRows": "No knowledge base matches these filters",
+            "selectedCount": "{{count}} of {{max}} selected",
+            "selectVisible": "Select visible",
+            "clearSelection": "Clear",
+            "migrate": "Migrate selected ({{count}})",
+            "results": "Last migration",
+            "outcome": {
+                "started": "Reindex started",
+                "not_found": "Knowledge base not found",
+                "already_current": "Already current, skipped",
+                "job_active": "A job is running, skipped",
+                "owner_not_found": "Owner not found, skipped",
+                "failed": "Failed to start"
+            },
+            "confirmMigrate": "Start a forced reindex of {{count}} knowledge base(s)?",
+            "confirmMigrateTitle": "Start the migration?",
+            "confirmMigrateCancel": "Cancel",
+            "confirmMigrateConfirm": "Start reindex",
+            "confirmMigrateRecent": "{{recent}} of them were chatted with in the last 24 hours and will answer from a partial index until their rebuild finishes.",
+            "loadError": "Failed to load index status",
+            "migrateError": "Failed to start the migration"
+        },
+        "schedules": {
+            "title": "Scheduled updates",
+            "intro": "Chatbots whose Moodle courses and web pages are re-synced automatically. Inactive ones had no chat in the chosen period but are still re-synced.",
+            "threshold": "Inactive after",
+            "noChatFor": "No chat for {{days}} days",
+            "summary": "{{inactive}} of {{total}} scheduled chatbots had no chat in the last {{days}} days",
+            "chatbot": "Chatbot",
+            "owner": "Owner",
+            "schedule": "Schedule",
+            "weekly": "Every week ({{day}} at {{time}})",
+            "monthly": "Every month (day {{day}} at {{time}})",
+            "lastChat": "Last chat",
+            "lastChatUnknown": "Before July 2026 (not recorded)",
+            "never": "Never",
+            "chatCount": "Chats",
+            "lastSync": "Last sync",
+            "status": "Status",
+            "inactive": "Inactive",
+            "active": "Active",
+            "disable": "Disable schedule",
+            "none": "No chatbot has a scheduled update",
+            "loadError": "Failed to load scheduled updates",
+            "disableFailed": "Failed to disable the schedule",
+            "confirm": {
+                "title": "Disable the scheduled update?",
+                "body": "{{name}} will stop re-syncing its Moodle courses and web pages automatically. The owner can turn it back on in the chatbot settings.",
+                "cancel": "Keep schedule",
+                "confirm": "Disable schedule"
+            }
         }
     },
     "textEntry": {

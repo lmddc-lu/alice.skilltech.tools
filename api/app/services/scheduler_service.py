@@ -2,6 +2,7 @@ import asyncio
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -30,6 +31,7 @@ from app.core.metrics import (
 from app.core.storage import StorageManager
 from app.models.enums import ReindexFrequency
 from app.models.tables import Chatbot, User
+from app.repositories.chat_error import ChatCompletionErrorRepository
 from app.repositories.job import JobRepository
 from app.services.chatbot_export_service import sweep_expired_export_archives
 from app.services.indexing_service import IndexingService
@@ -474,7 +476,7 @@ class SchedulerService:
             logger.error(f"Failed to refresh jobs_in_state gauge: {e}", exc_info=True)
 
     def _cleanup_old_jobs(self) -> None:
-        """Prune terminal jobs past the retention window.
+        """Prune terminal jobs and chat completion errors past the retention window.
 
         Runs in a background thread with its own session. The advisory lock
         collapses multi-worker firings to one effective run, like the stalled
@@ -494,10 +496,23 @@ class SchedulerService:
                         deleted = JobRepository(session).cleanup_old_jobs(
                             days=retention_days
                         )
+                        deleted_chat_errors = ChatCompletionErrorRepository(
+                            session
+                        ).delete_older_than(
+                            datetime.now(UTC) - timedelta(days=retention_days)
+                        )
                     if deleted:
                         logger.info(
                             f"Job retention sweep deleted {deleted} job(s) older "
                             f"than {retention_days}d"
+                        )
+                    if deleted_chat_errors:
+                        logger.info(
+                            "Retention sweep deleted chat completion errors",
+                            extra={
+                                "deleted": deleted_chat_errors,
+                                "retention_days": retention_days,
+                            },
                         )
             except Exception as e:
                 logger.error(f"Error pruning old jobs: {e}", exc_info=True)
@@ -597,3 +612,15 @@ class SchedulerService:
 
 
 scheduler_service = SchedulerService()
+
+
+def disable_chatbot_reindex_schedule(session: Session, chatbot: Chatbot) -> None:
+    """Turn a chatbot's reindex schedule off in the DB and in this worker.
+
+    The other uvicorn workers drop the job at their next reconcile (2 min);
+    a firing before that is skipped because the DB flag is off.
+    """
+    chatbot.reindex_schedule_enabled = False
+    session.commit()
+    session.refresh(chatbot)
+    scheduler_service.unschedule_chatbot_reindex(chatbot.id)

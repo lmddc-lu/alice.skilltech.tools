@@ -161,10 +161,13 @@ class MonitoringService:
                             warning = None
                             is_healthy = True
 
-                            if (
-                                consumers == 0
-                                and "completed" not in queue_name
-                                and "failed" not in queue_name
+                            # Workers poll the job queues with basic_get, so
+                            # RabbitMQ never counts them as consumers. Only the
+                            # completed/failed queues have subscribed
+                            # consumers (the API), where 0 means results are
+                            # not processed.
+                            if consumers == 0 and (
+                                "completed" in queue_name or "failed" in queue_name
                             ):
                                 warning = "No consumers attached"
                                 is_healthy = False

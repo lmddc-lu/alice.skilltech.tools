@@ -22,7 +22,10 @@ from app.services.access_service import AccessService
 from app.services.chatbot_service import build_reindex_schedule
 from app.services.index_manifest import upgrade_available
 from app.services.indexing_service import IndexingService
-from app.services.scheduler_service import scheduler_service
+from app.services.scheduler_service import (
+    disable_chatbot_reindex_schedule,
+    scheduler_service,
+)
 
 from .router import router
 from .schemas import (
@@ -112,12 +115,13 @@ async def cancel_chatbot_indexing(
     job_repo = JobRepository(session)
     active_job = job_repo.get_active_for_knowledge_base(chatbot.knowledge_base_id)
     if active_job:
-        await indexing_service.cancel_job(session, active_job.id)
+        await indexing_service.cancel_job(
+            session, active_job.id, "Job cancelled by user"
+        )
 
     # set KB to error so the owner can retry later
-    kb.status = KnowledgeBaseStatus.ERROR
-    kb.last_sync_error = SyncErrorCode.CANCELLED
-    session.commit()
+    IndexingService.kb_repo_mark_cancelled(session, chatbot.knowledge_base_id)
+    session.refresh(chatbot)
 
     return chatbot_service.build_detailed_response(chatbot)
 
@@ -220,12 +224,8 @@ def delete_reindex_schedule(
 
     AccessService.verify_ownership(chatbot, user)
 
-    chatbot.reindex_schedule_enabled = False
-    session.commit()
-    session.refresh(chatbot)
-
-    scheduler_service.unschedule_chatbot_reindex(chatbot.id)
-    return _build_reindex_schedule_response(chatbot)
+    disable_chatbot_reindex_schedule(session, chatbot)
+    return build_reindex_schedule(chatbot)
 
 
 @router.get("/chatbots/{chatbot_id}/job-status")

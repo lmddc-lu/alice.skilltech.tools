@@ -31,6 +31,8 @@ from typing import TypedDict
 from fastapi import HTTPException
 
 from app.core.config import settings
+from app.models.enums import IndexState
+from app.models.tables import KnowledgeBase
 
 logger = logging.getLogger(__name__)
 

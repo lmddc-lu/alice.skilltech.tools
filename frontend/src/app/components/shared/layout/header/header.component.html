@@ -4,6 +4,9 @@
             <img src="/icons/alice_logo.svg" alt="Alice" width="80" routerLink="/chatbots">
         </div>
         <div class="header-user">
+            @if (isAdmin()) {
+            <a class="btn btn-ghost btn-sm" routerLink="/admin">{{ 'admin.nav.adminPanel' | translate }}</a>
+            }
             <span class="user-email">{{userinfo()?.email}}</span>
             <app-language-selector></app-language-selector>
             <button

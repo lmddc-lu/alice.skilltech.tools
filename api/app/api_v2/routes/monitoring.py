@@ -10,6 +10,7 @@ from app.core.broker import broker
 from app.models.enums import JobStatus, JobType
 from app.models.tables import JobFile
 from app.repositories.job import JobRepository
+from app.services.indexing_service import IndexingService
 from app.services.monitoring_service import MonitoringService
 
 logger = logging.getLogger(__name__)
@@ -145,7 +146,15 @@ async def list_all_jobs(
     skip: int = 0,
     limit: int = 50,
 ) -> list[dict[str, Any]]:
-    """List all jobs with optional filters (admin only)."""
+    """List all jobs with optional filters (admin only).
+
+    ``knowledge_base_id`` and ``user_id`` cannot be combined.
+    """
+    if knowledge_base_id and user_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Filter by knowledge_base_id or by user_id, not both",
+        )
     job_repo = JobRepository(session)
 
     if user_id:
@@ -307,7 +316,7 @@ async def cancel_job(
     session: SessionDep,
     _user: AdminUser,
 ) -> dict[str, Any]:
-    """Cancel a pending job (admin only)."""
+    """Cancel a pending or running job (admin only)."""
     job_repo = JobRepository(session)
 
     job = job_repo.get(job_id)
@@ -323,9 +332,8 @@ async def cancel_job(
     await IndexingService(broker).cancel_job(
         session, job_id, "Job cancelled by administrator"
     )
-
-    job.status = JobStatus.CANCELLED.value
-    session.commit()
+    if job.knowledge_base_id is not None:
+        IndexingService.kb_repo_mark_cancelled(session, job.knowledge_base_id)
 
     return {
         "message": "Job cancelled successfully",

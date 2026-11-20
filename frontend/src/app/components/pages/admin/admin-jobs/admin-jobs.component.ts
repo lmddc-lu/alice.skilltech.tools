@@ -8,27 +8,34 @@ import {
 import { CommonModule } from '@angular/common';
 import { LocalizedDatePipe } from '../../../../core/localized-date.pipe';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   AdminService,
   Job,
   JobFilters,
 } from '../../../../services/admin/admin.service';
+import { AdminNavComponent } from '../admin-nav/admin-nav.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-admin-jobs',
-  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
+  imports: [
+    AdminNavComponent,
+    ConfirmDialogComponent,
+    CommonModule,
+    LocalizedDatePipe,
+    FormsModule,
+    RouterLink,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="admin-jobs">
+      <app-admin-nav />
       <div class="jobs-header">
         <h1>{{ 'admin.jobs.title' | translate }}</h1>
 
-        <button class="btn btn-ghost" [routerLink]="['/admin']">
-          <img src="/icons/arrow-left.svg" alt="Back" width="20" height="20" />
-          {{ 'admin.jobs.backToDashboard' | translate }}
-        </button>
         <button class="btn btn-secondary" (click)="refresh()">
           <img src="/icons/refresh.svg" alt="Refresh" width="16" height="16" />
           {{ 'admin.jobs.refresh' | translate }}
@@ -64,8 +71,18 @@ import {
             <option value="completed">Completed</option>
             <option value="failed">Failed</option>
             <option value="cancelled">Cancelled</option>
+            <option value="stalled">Stalled</option>
           </select>
         </div>
+
+        @if (knowledgeBaseId()) {
+        <div class="filter-group">
+          <span class="filter-label">{{ 'admin.jobs.knowledgeBase' | translate }}</span>
+          <button class="btn btn-secondary" (click)="clearKnowledgeBase()">
+            {{ knowledgeBaseId()!.slice(0, 8) }}… ✕
+          </button>
+        </div>
+        }
 
         <div class="filter-group">
           <label for="job-filter-limit">{{ 'admin.jobs.limit' | translate }}</label>
@@ -227,7 +244,8 @@ import {
         gap: 0.5rem;
         flex: 1;
 
-        label {
+        label,
+        .filter-label {
           font-size: 0.875rem;
           font-weight: 600;
           color: #475569;
@@ -404,6 +422,8 @@ import {
 })
 export class AdminJobsComponent implements OnInit {
   private adminService = inject(AdminService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   loading = signal(false);
   error = signal<string | null>(null);
@@ -412,8 +432,19 @@ export class AdminJobsComponent implements OnInit {
   filterJobType = signal('');
   filterStatus = signal('');
   filterLimit = signal(50);
+  // Set from the URL, so other admin pages can link to one KB's jobs.
+  knowledgeBaseId = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.knowledgeBaseId.set(
+      this.route.snapshot.queryParamMap.get('knowledge_base_id')
+    );
+    this.loadJobs();
+  }
+
+  clearKnowledgeBase(): void {
+    this.knowledgeBaseId.set(null);
+    this.router.navigate([], { queryParams: {} });
     this.loadJobs();
   }
 
@@ -431,6 +462,11 @@ export class AdminJobsComponent implements OnInit {
 
     if (this.filterStatus()) {
       filters.status = this.filterStatus();
+    }
+
+    const knowledgeBaseId = this.knowledgeBaseId();
+    if (knowledgeBaseId) {
+      filters.knowledge_base_id = knowledgeBaseId;
     }
 
     this.adminService.getJobs(filters).subscribe({

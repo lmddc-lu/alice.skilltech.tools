@@ -158,7 +158,10 @@ def _streaming_response(
 
     return StreamingResponse(
         stream_with_error_reporting(
-            generate(), f"openai-compat stream (chatbot={chatbot.id})"
+            record_chat_completion_errors(
+                generate(), inputs.chatbot_id, ChatEndpoint.OPENAI_COMPAT
+            ),
+            f"openai-compat stream (chatbot={inputs.chatbot_id})",
         ),
         media_type="text/event-stream",
         headers=SSE_HEADERS,

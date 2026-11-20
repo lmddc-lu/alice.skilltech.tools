@@ -704,10 +704,11 @@ class JobRepository(BaseRepository[Job]):
 
     def get_all_jobs(
         self,
-        job_type: JobType | None = None,
-        status: JobStatus | None = None,
-        skip: int = 0,
-        limit: int = 50,
+        job_type: JobType | None,
+        status: JobStatus | None,
+        knowledge_base_id: UUID | None,
+        skip: int,
+        limit: int,
     ) -> list[Job]:
         """All jobs with optional filters (admin)."""
         statement = select(Job)
@@ -716,6 +717,8 @@ class JobRepository(BaseRepository[Job]):
             statement = statement.where(Job.job_type == job_type.value)
         if status:
             statement = statement.where(Job.status == status.value)
+        if knowledge_base_id:
+            statement = statement.where(Job.knowledge_base_id == knowledge_base_id)
 
         statement = (
             statement.order_by(col(Job.created_at).desc()).offset(skip).limit(limit)

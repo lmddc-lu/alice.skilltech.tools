@@ -1,94 +1,85 @@
 import {
+  ChangeDetectionStrategy,
   Component,
-  signal,
   computed,
   inject,
-  OnInit,
-  OnDestroy,
-  ChangeDetectionStrategy,
+  signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { forkJoin, timer } from 'rxjs';
+import { LocalizedDatePipe } from '../../../../core/localized-date.pipe';
 import {
   AdminService,
   DashboardData,
+  ErrorsData,
   HealthStatus,
+  IndexState,
+  IndexStatus,
+  Job,
 } from '../../../../services/admin/admin.service';
+import { toTimeline } from '../admin-errors/error-timeline';
+import { AdminNavComponent } from '../admin-nav/admin-nav.component';
+
+const REFRESH_INTERVAL_MS = 10000;
+const LATEST_COUNT = 8;
+const ERROR_WINDOW_HOURS = 24;
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [CommonModule, RouterLink, TranslatePipe],
+  imports: [AdminNavComponent, LocalizedDatePipe, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="admin-dashboard">
+      <app-admin-nav />
+
       <div class="dashboard-header">
         <h1>{{ 'admin.dashboard.title' | translate }}</h1>
         <div class="header-actions">
-          <button class="btn btn-secondary" [routerLink]="['/admin/jobs']">
-            <img src="/icons/package.svg" alt="Jobs" width="16" height="16" />
-            {{ 'admin.dashboard.viewAllJobs' | translate }}
-          </button>
-          <button
-            class="btn btn-secondary"
-            (click)="refresh()"
-            [disabled]="loading()"
-          >
-            <img
-              src="/icons/refresh.svg"
-              alt="Refresh"
-              width="16"
-              height="16"
-            />
+          <button class="btn btn-secondary" (click)="loadData()">
+            <img src="/icons/refresh.svg" alt="" width="16" height="16" />
             {{ 'admin.dashboard.refresh' | translate }}
           </button>
         </div>
       </div>
 
-      @if (loading()) {
-      <div class="loading-container">
-        <div class="loading-spinner"></div>
-        <p>{{ 'admin.dashboard.loading' | translate }}</p>
-      </div>
-      } @else if (error()) {
+      @if (error()) {
       <div class="error-container">
         <p>{{ error() }}</p>
-        <button class="btn btn-primary" (click)="refresh()">
+        <button class="btn btn-primary" (click)="loadData()">
           {{ 'admin.dashboard.retry' | translate }}
         </button>
       </div>
-      } @else {
-      <div class="health-banner" [class]="healthStatusClass()">
+      }
+
+      @if (dashboardData(); as dashboard) {
+      <div class="health-banner" [class]="'health-banner ' + healthStatus()">
         <div class="health-icon">
-          <img [src]="healthStatusIcon()" alt="Health" width="24" height="24" />
+          <img [src]="healthStatusIcon()" alt="" width="24" height="24" />
         </div>
         <div class="health-info">
           <h3>{{ 'admin.dashboard.systemHealth' | translate }}</h3>
-          <p>{{ healthStatusMessage() }}</p>
+          <p>{{ 'admin.dashboard.health.' + healthStatus() | translate }}</p>
         </div>
       </div>
 
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-icon total">
-            <img src="/icons/package.svg" alt="Jobs" width="24" height="24" />
+            <img src="/icons/package.svg" alt="" width="24" height="24" />
           </div>
           <div class="stat-content">
             <span class="stat-label">{{
               'admin.dashboard.totalJobs' | translate
             }}</span>
-            <span class="stat-value">{{ stats()?.total || 0 }}</span>
+            <span class="stat-value">{{ dashboard.stats.total }}</span>
           </div>
         </div>
 
         <div class="stat-card">
           <div class="stat-icon success">
-            <img
-              src="/icons/check-circle.svg"
-              alt="Success"
-              width="24"
-              height="24"
-            />
+            <img src="/icons/check-circle.svg" alt="" width="24" height="24" />
           </div>
           <div class="stat-content">
             <span class="stat-label">{{
@@ -100,61 +91,89 @@ import {
 
         <div class="stat-card">
           <div class="stat-icon running">
-            <img
-              src="/icons/refresh.svg"
-              alt="Running"
-              width="24"
-              height="24"
-            />
+            <img src="/icons/refresh.svg" alt="" width="24" height="24" />
           </div>
           <div class="stat-content">
             <span class="stat-label">{{
               'admin.dashboard.activeJobs' | translate
             }}</span>
             <span class="stat-value">{{
-              stats()?.by_status?.running || 0
+              dashboard.stats.by_status.running || 0
             }}</span>
           </div>
         </div>
 
         <div class="stat-card">
           <div class="stat-icon failed">
-            <img
-              src="/icons/x-circle.svg"
-              alt="Failed"
-              width="24"
-              height="24"
-            />
+            <img src="/icons/x-circle.svg" alt="" width="24" height="24" />
           </div>
           <div class="stat-content">
             <span class="stat-label">{{
               'admin.dashboard.failedJobs' | translate
             }}</span>
             <span class="stat-value">{{
-              stats()?.by_status?.failed || 0
+              dashboard.stats.by_status.failed || 0
             }}</span>
           </div>
         </div>
       </div>
 
-      @if (activeJobs().length > 0) {
+      <div class="overview-grid">
+        @if (errors(); as e) {
+        <div class="section-card">
+          <div class="section-header">
+            <h2>{{ 'admin.dashboard.errors24h' | translate }}</h2>
+            <a routerLink="/admin/errors" class="btn btn-ghost">
+              {{ 'admin.dashboard.viewAll' | translate }}
+            </a>
+          </div>
+          <div class="count-row">
+            <div class="count-item" [class.alert]="e.summary.chat_errors > 0">
+              <span class="stat-label">{{ 'admin.errors.source.chat' | translate }}</span>
+              <span class="stat-value">{{ e.summary.chat_errors }}</span>
+            </div>
+            <div class="count-item" [class.alert]="e.summary.job_failures > 0">
+              <span class="stat-label">{{ 'admin.errors.source.job' | translate }}</span>
+              <span class="stat-value">{{ e.summary.job_failures }}</span>
+            </div>
+            <div class="count-item" [class.alert]="e.summary.file_failures > 0">
+              <span class="stat-label">{{ 'admin.errors.source.file' | translate }}</span>
+              <span class="stat-value">{{ e.summary.file_failures }}</span>
+            </div>
+          </div>
+        </div>
+        }
+
+        @if (indexStatus(); as index) {
+        <div class="section-card">
+          <div class="section-header">
+            <h2>{{ 'admin.dashboard.indexConfig' | translate }}</h2>
+            <a routerLink="/admin/index-migration" class="btn btn-ghost">
+              {{ 'admin.dashboard.migrate' | translate }}
+            </a>
+          </div>
+          <div class="count-row">
+            @for (state of indexStates; track state) {
+            <div class="count-item" [class.alert]="state === 'stale' && index.counts[state] > 0">
+              <span class="stat-label">{{ 'admin.index.state.' + state | translate }}</span>
+              <span class="stat-value">{{ index.counts[state] }}</span>
+            </div>
+            }
+          </div>
+        </div>
+        }
+      </div>
+
+      @if (dashboard.active_jobs.length > 0) {
       <div class="section-card">
         <div class="section-header">
           <h2>{{ 'admin.dashboard.activeJobs' | translate }}</h2>
-          <a [routerLink]="['/admin/jobs']" class="btn btn-ghost">
-            {{ 'admin.dashboard.viewAll' | translate }}
-          </a>
         </div>
         <div class="jobs-list">
-          @for (job of activeJobs(); track job.id) {
+          @for (job of dashboard.active_jobs; track job.id) {
           <div class="job-item" [routerLink]="['/admin/jobs', job.id]">
             <div class="job-icon">
-              <img
-                [src]="getJobTypeIcon(job.job_type)"
-                alt="Job"
-                width="20"
-                height="20"
-              />
+              <img [src]="getJobTypeIcon(job.job_type)" alt="" width="20" height="20" />
             </div>
             <div class="job-info">
               <span class="job-type">{{ job.job_type }}</span>
@@ -171,7 +190,7 @@ import {
               <span class="progress-text">{{ job.progress.percentage }}%</span>
             </div>
             }
-            <span class="job-status" [class]="'status-' + job.status">
+            <span class="job-status" [class]="'job-status status-' + job.status">
               {{ job.status }}
             </span>
           </div>
@@ -180,38 +199,58 @@ import {
       </div>
       }
 
-      @if (recentFailures().length > 0) {
-      <div class="section-card">
-        <div class="section-header">
-          <h2>{{ 'admin.dashboard.recentFailures' | translate }}</h2>
-        </div>
-        <div class="failures-list">
-          @for (job of recentFailures(); track job.id) {
-          <div class="failure-item" [routerLink]="['/admin/jobs', job.id]">
-            <div class="failure-icon">
-              <img
-                src="/icons/alert-triangle.svg"
-                alt="Failed"
-                width="20"
-                height="20"
-              />
-            </div>
-            <div class="failure-info">
-              <span class="failure-type">{{ job.job_type }}</span>
-              <span class="failure-message">{{
-                job.error_message || 'Unknown error'
-              }}</span>
-              <span class="failure-time">{{
-                job.completed_at | date : 'short'
-              }}</span>
-            </div>
+      <div class="overview-grid">
+        <div class="section-card">
+          <div class="section-header">
+            <h2>{{ 'admin.dashboard.latestJobs' | translate }}</h2>
+            <a routerLink="/admin/jobs" class="btn btn-ghost">
+              {{ 'admin.dashboard.viewAll' | translate }}
+            </a>
           </div>
-          }
+          <table class="latest-table">
+            <tbody>
+              @for (job of latestJobs(); track job.id) {
+              <tr class="clickable" [routerLink]="['/admin/jobs', job.id]">
+                <td class="nowrap muted">{{ job.created_at | localizedDate : 'short' }}</td>
+                <td>{{ job.job_type }}</td>
+                <td>
+                  <span class="job-status" [class]="'job-status status-' + job.status">
+                    {{ job.status }}
+                  </span>
+                </td>
+              </tr>
+              } @empty {
+              <tr><td class="muted">{{ 'admin.jobs.noJobs' | translate }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="section-card">
+          <div class="section-header">
+            <h2>{{ 'admin.dashboard.latestErrors' | translate }}</h2>
+            <a routerLink="/admin/errors" class="btn btn-ghost">
+              {{ 'admin.dashboard.viewAll' | translate }}
+            </a>
+          </div>
+          <table class="latest-table">
+            <tbody>
+              @for (entry of latestErrors(); track entry.source + entry.id) {
+              <tr>
+                <td class="nowrap muted">{{ entry.occurredAt | localizedDate : 'short' }}</td>
+                <td>{{ 'admin.errors.source.' + entry.source | translate }}</td>
+                <td>{{ entry.chatbot?.name ?? '-' }}</td>
+                <td class="message">{{ entry.message }}</td>
+              </tr>
+              } @empty {
+              <tr><td class="muted">{{ 'admin.errors.none' | translate }}</td></tr>
+              }
+            </tbody>
+          </table>
         </div>
       </div>
-      }
 
-      @if (health()?.queues && health()!.queues.length > 0) {
+      @if (health()?.queues?.length) {
       <div class="section-card">
         <div class="section-header">
           <h2>{{ 'admin.dashboard.queueStatus' | translate }}</h2>
@@ -223,12 +262,7 @@ import {
               <span class="queue-name">{{ queue.name }}</span>
               @if (!queue.is_healthy) {
               <span class="queue-warning">
-                <img
-                  src="/icons/alert-triangle.svg"
-                  alt="Warning"
-                  width="16"
-                  height="16"
-                />
+                <img src="/icons/alert-triangle.svg" alt="" width="16" height="16" />
               </span>
               }
             </div>
@@ -253,7 +287,13 @@ import {
           }
         </div>
       </div>
-      } }
+      }
+      } @else if (!error()) {
+      <div class="loading-container">
+        <div class="loading-spinner"></div>
+        <p>{{ 'admin.dashboard.loading' | translate }}</p>
+      </div>
+      }
     </div>
   `,
   styles: `
@@ -291,12 +331,12 @@ import {
         border-color: #22c55e;
       }
 
-      &.warning {
+      &.degraded {
         background: #fffbeb;
         border-color: #f59e0b;
       }
 
-      &.error {
+      &.unhealthy {
         background: #fef2f2;
         border-color: #ef4444;
       }
@@ -594,6 +634,111 @@ import {
       }
     }
 
+    .overview-grid {
+      display: grid;
+      // min(): one column narrower than 320px on phones instead of overflowing
+      grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+
+      .section-card {
+        margin-bottom: 0;
+        // phones: the latest tables scroll sideways inside the card
+        overflow-x: auto;
+      }
+    }
+
+    .count-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+
+      .count-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+
+        .stat-label {
+          font-size: 0.875rem;
+          color: #64748b;
+        }
+
+        .stat-value {
+          font-size: 1.5rem;
+          font-weight: 700;
+        }
+
+        &.alert .stat-value {
+          color: #b91c1c;
+        }
+      }
+    }
+
+    .hint {
+      margin: 1rem 0 0 0;
+      color: #64748b;
+      font-size: 0.875rem;
+    }
+
+    .latest-table {
+      width: 100%;
+      border-collapse: collapse;
+
+      td {
+        padding: 0.625rem 0.5rem;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: top;
+        font-size: 0.875rem;
+      }
+
+      tr.clickable {
+        cursor: pointer;
+
+        &:hover td {
+          background: #f8fafc;
+        }
+      }
+
+      .muted {
+        color: #64748b;
+      }
+
+      .message {
+        // break-word lets the column shrink to one letter on phones
+        min-width: 10rem;
+        word-break: break-word;
+      }
+
+      .nowrap {
+        white-space: nowrap;
+      }
+    }
+
+    .job-status {
+      padding: 0.25rem 0.625rem;
+      border-radius: 6px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      background: #f3f4f6;
+      color: #374151;
+
+      &.status-running {
+        background: #fef3c7;
+        color: #92400e;
+      }
+
+      &.status-completed {
+        background: #f0fdf4;
+        color: #166534;
+      }
+
+      &.status-failed,
+      &.status-stalled {
+        background: #fef2f2;
+        color: #b91c1c;
+      }
+    }
+
     .loading-container,
     .error-container {
       display: flex;
@@ -605,96 +750,70 @@ import {
     }
   `,
 })
-export class AdminDashboardComponent implements OnInit, OnDestroy {
+export class AdminDashboardComponent {
   private adminService = inject(AdminService);
+  private translate = inject(TranslateService);
 
-  loading = signal(false);
+  readonly indexStates: IndexState[] = ['stale', 'outdated', 'unknown', 'current'];
+
   error = signal<string | null>(null);
   dashboardData = signal<DashboardData | null>(null);
   health = signal<HealthStatus | null>(null);
+  errors = signal<ErrorsData | null>(null);
+  indexStatus = signal<IndexStatus | null>(null);
+  latestJobs = signal<Job[]>([]);
 
-  private refreshInterval?: ReturnType<typeof setInterval>;
-
-  stats = computed(() => this.dashboardData()?.stats || null);
-  activeJobs = computed(() => this.dashboardData()?.active_jobs || []);
-  recentFailures = computed(() => this.dashboardData()?.recent_failures || []);
+  latestErrors = computed(() => {
+    const errors = this.errors();
+    return errors ? toTimeline(errors).slice(0, LATEST_COUNT) : [];
+  });
 
   successRateDisplay = computed(() => {
-    const rate = this.stats()?.success_rate;
-  
-    return rate !== undefined && rate !== null ? `${rate * 100}%` : '0%';
+    const rate = this.dashboardData()?.stats.success_rate;
+    return rate === undefined || rate === null
+      ? '-'
+      : `${Math.round(rate * 100)}%`;
   });
 
-  healthStatusClass = computed(() => {
-    const status = this.health()?.overall_status;
-    return status || 'healthy';
-  });
+  healthStatus = computed(() => this.health()?.overall_status ?? 'healthy');
 
   healthStatusIcon = computed(() => {
-    const status = this.health()?.overall_status;
-    return status === 'healthy'
-      ? '/icons/check-circle.svg'
-      : status === 'warning'
-      ? '/icons/alert-triangle.svg'
-      : '/icons/x-circle.svg';
-  });
-
-  healthStatusMessage = computed(() => {
-    const health = this.health();
-    if (!health) return 'Loading...';
-
-    if (health.overall_status === 'healthy') {
-      return 'All systems operational';
-    } else if (health.overall_status === 'warning') {
-      return 'Some systems need attention';
-    } else {
-      return 'System experiencing issues';
+    switch (this.healthStatus()) {
+      case 'healthy':
+        return '/icons/check-circle.svg';
+      case 'degraded':
+        return '/icons/alert-triangle.svg';
+      case 'unhealthy':
+        return '/icons/x-circle.svg';
     }
   });
 
-  ngOnInit(): void {
-    this.loadData();
-    this.startAutoRefresh();
+  constructor() {
+    timer(0, REFRESH_INTERVAL_MS)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.loadData());
   }
 
-  ngOnDestroy(): void {
-    this.stopAutoRefresh();
-  }
-
+  // Refreshes every block in place; the spinner only shows before the first load.
   loadData(): void {
-    this.loading.set(true);
-    this.error.set(null);
-
-    Promise.all([
-      this.adminService.getDashboard().toPromise(),
-      this.adminService.getHealth().toPromise(),
-    ])
-      .then(([dashboard, health]) => {
-        this.dashboardData.set(dashboard || null);
-        this.health.set(health || null);
-        this.loading.set(false);
-      })
-      .catch((err) => {
-        console.error('Error loading admin data:', err);
-        this.error.set('Failed to load dashboard data');
-        this.loading.set(false);
-      });
-  }
-
-  refresh(): void {
-    this.loadData();
-  }
-
-  private startAutoRefresh(): void {
-    this.refreshInterval = setInterval(() => {
-      this.loadData();
-    }, 10000);
-  }
-
-  private stopAutoRefresh(): void {
-    if (this.refreshInterval) {
-      clearInterval(this.refreshInterval);
-    }
+    forkJoin({
+      dashboard: this.adminService.getDashboard(ERROR_WINDOW_HOURS),
+      health: this.adminService.getHealth(),
+      errors: this.adminService.getErrors(ERROR_WINDOW_HOURS, LATEST_COUNT),
+      index: this.adminService.getIndexStatus(),
+      jobs: this.adminService.getJobs({ limit: LATEST_COUNT }),
+    }).subscribe({
+      next: ({ dashboard, health, errors, index, jobs }) => {
+        this.dashboardData.set(dashboard);
+        this.health.set(health);
+        this.errors.set(errors);
+        this.indexStatus.set(index);
+        this.latestJobs.set(jobs);
+        this.error.set(null);
+      },
+      error: () =>
+        this.error.set(this.translate.instant('admin.dashboard.loadError')),
+    });
   }
 
   getJobTypeIcon(jobType: string): string {

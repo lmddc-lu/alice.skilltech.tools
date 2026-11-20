@@ -229,7 +229,20 @@ class IndexingService:
             session.commit()
 
     @staticmethod
-    def _get_moodle_datasource_ids(
+    def kb_repo_mark_cancelled(session: Session, knowledge_base_id: UUID) -> None:
+        """Move a KB left in PROCESSING by a cancelled job to ERROR so the
+        owner can retry. The worker result handlers skip cancelled jobs, so
+        nothing else takes the KB out of PROCESSING."""
+        kb = session.get(KnowledgeBase, knowledge_base_id)
+        if kb is None:
+            return
+        if kb.status == KnowledgeBaseStatus.PROCESSING:
+            kb.status = KnowledgeBaseStatus.ERROR
+            kb.last_sync_error = SyncErrorCode.CANCELLED
+            session.commit()
+
+    @staticmethod
+    def _get_links_to_refresh(
         session: Session, knowledge_base_id: UUID
     ) -> list[UUID]:
         """UUIDs of every Moodle datasource linked to the KB."""
@@ -448,10 +461,9 @@ class IndexingService:
             "error_message": job.error_message,
         }
 
-    async def cancel_job(self, session: Session, job_id: UUID) -> bool:
+    async def cancel_job(self, session: Session, job_id: UUID, reason: str) -> bool:
         """Cancel a pending or running job. Returns False if already finalized."""
-        job_repo = JobRepository(session)
-        job = job_repo.get(job_id)
+        return await self._cancel_and_broadcast(JobRepository(session), job_id, reason)
 
     async def _cancel_and_broadcast(
         self, job_repo: JobRepository, job_id: UUID, reason: str

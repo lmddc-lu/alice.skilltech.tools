@@ -14,6 +14,8 @@ from app.models.enums import ChatEndpoint, PiiChoice
 from app.repositories.chatbot import ChatbotRepository
 from app.repositories.user import UserRepository
 from app.services.access_service import AccessService
+from app.services.chat_error_service import record_chat_completion_errors
+from app.services.chat_preflight import ensure_chatbot_ready
 from app.services.citation_service import fetch_chat_trailer_events
 from app.services.persona_service import get_persona_for_chatbot
 from app.services.pii_filter_service import (
@@ -168,7 +170,10 @@ async def chat_with_chatbot_stream(
 
         return StreamingResponse(
             stream_with_error_reporting(
-                stream_response(), f"chat stream (chatbot={chatbot_id})"
+                record_chat_completion_errors(
+                    stream_response(), chatbot.id, ChatEndpoint.CHAT
+                ),
+                f"chat stream (chatbot={chatbot_id})",
             ),
             media_type="text/event-stream",
             headers=SSE_HEADERS,

@@ -16,13 +16,23 @@ import {
   JobDetail,
   JobEvent,
 } from '../../../../services/admin/admin.service';
+import { AdminNavComponent } from '../admin-nav/admin-nav.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-admin-job-detail',
-  imports: [CommonModule, RouterLink, TranslatePipe],
+  imports: [
+    AdminNavComponent,
+    ConfirmDialogComponent,
+    CommonModule,
+    LocalizedDatePipe,
+    RouterLink,
+    TranslatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="job-detail">
+      <app-admin-nav />
       <div class="detail-header">
         <button class="btn btn-ghost" [routerLink]="['/admin/jobs']">
           <img src="/icons/arrow-left.svg" alt="Back" width="20" height="20" />
