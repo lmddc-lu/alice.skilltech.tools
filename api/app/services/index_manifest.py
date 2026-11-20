@@ -10,9 +10,14 @@ drift types fail very differently:
   (it does not store the model identity) and returns silently-wrong results.
 
 This manifest is the out-of-band source of truth that closes the silent-failure
-gap. "Enable sparse" and "change the embedding model" become the same thing: the
-desired manifest's fingerprint stops matching the collection's, so the
-collection is flagged stale and must be rebuilt (forced reindex).
+gap. A dense identity change (model, dim, distance, schema version) makes the
+desired manifest's fingerprint stop matching the collection's, so the collection
+is flagged stale and rebuilt on its next sync.
+
+The sparse model is recorded but rolled out progressively instead: a collection
+keeps being served with the sparse model it was built with (SPLADE, BM25 or
+none) until a forced reindex rebuilds it with the desired one. New KBs get the
+desired sparse model on their first build.
 """
 
 from __future__ import annotations
@@ -20,7 +25,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
+from typing import TypedDict
 
 from fastapi import HTTPException
 
@@ -29,15 +35,16 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 # Fields that, if changed, invalidate existing vectors and require a rebuild
-# before the collection can be queried correctly. Chunker fields are recorded in
-# the manifest for debugging but are quality-only (they do not break queries);
+# before the collection can be queried correctly. The sparse fields are not in
+# it: a collection is served with its own recorded sparse model, so a sparse
+# change only applies on a forced reindex. Chunker fields are recorded in the
+# manifest for debugging but are quality-only (they do not break queries);
 # bump INDEX_SCHEMA_VERSION to force a rebuild when only chunking changes.
 _FINGERPRINT_FIELDS = (
     "schema_version",
     "embedding_model",
     "embedding_dim",
     "distance",
-    "sparse_model",
 )
 
 BM25_MODEL = "Qdrant/bm25"
@@ -81,8 +88,18 @@ class IndexManifest:
     embedding_dim: int
     distance: str
     sparse_model: str | None
+    sparse_bm25: Bm25Params | None
     chunker_tokenizer: str
     chunker_max_tokens: int
+
+    def __post_init__(self) -> None:
+        # BM25 parameters are required for BM25 and forbidden otherwise
+        if (self.sparse_model == BM25_MODEL) != (self.sparse_bm25 is not None):
+            raise ValueError(
+                f"sparse_bm25 {self.sparse_bm25!r} does not match sparse model "
+                f"{self.sparse_model!r}: it is required for {BM25_MODEL!r} "
+                "and forbidden otherwise"
+            )
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), sort_keys=True)
@@ -117,15 +134,10 @@ class IndexManifest:
             embedding_dim=int(data["embedding_dim"]),
             distance=str(data["distance"]),
             sparse_model=data.get("sparse_model"),
+            sparse_bm25=_parse_bm25(data.get("sparse_bm25")),
             chunker_tokenizer=str(data.get("chunker_tokenizer", "")),
             chunker_max_tokens=int(data.get("chunker_max_tokens", 0)),
         )
-
-    @property
-    def kind(self) -> str:
-        """Retrieval kind this manifest describes: ``hybrid`` if it carries a
-        sparse model, else ``dense``."""
-        return "hybrid" if self.sparse_model else "dense"
 
     @property
     def fingerprint(self) -> str:
@@ -139,14 +151,38 @@ class IndexManifest:
         return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
+def _parse_bm25(raw: object) -> Bm25Params | None:
+    """Parse stored BM25 parameters; absent in manifests without BM25."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise TypeError(f"sparse_bm25 must be an object, got {raw!r}")
+    return Bm25Params(
+        disable_stemmer=bool(raw["disable_stemmer"]),
+        avg_len=float(raw["avg_len"]),
+    )
+
+
 def desired_manifest() -> IndexManifest:
-    """The manifest the system currently wants every collection built with."""
+    """The manifest the system currently wants every collection built with.
+
+    BM25 is used without stemmer: content is mostly French, German and
+    Luxembourgish (no Snowball stemmer), and exact codes and acronyms must
+    match as written. Stopwords are down-weighted by the collection's IDF.
+    """
+    sparse_model = settings.SPARSE_EMBEDDING_MODEL or None
+    sparse_bm25 = (
+        Bm25Params(disable_stemmer=True, avg_len=settings.SPARSE_BM25_AVG_LEN)
+        if sparse_model == BM25_MODEL
+        else None
+    )
     return IndexManifest(
         schema_version=settings.INDEX_SCHEMA_VERSION,
         embedding_model=settings.EMBEDDING_MODEL,
         embedding_dim=settings.EMBEDDING_DIM,
         distance=settings.EMBEDDING_DISTANCE,
-        sparse_model=settings.SPARSE_EMBEDDING_MODEL or None,
+        sparse_model=sparse_model,
+        sparse_bm25=sparse_bm25,
         chunker_tokenizer=settings.CHUNKER_TOKENIZER,
         chunker_max_tokens=settings.CHUNKER_MAX_TOKENS,
     )
@@ -223,9 +259,9 @@ def evaluate_drift(stored_manifest_json: str | None) -> DriftResult:
 
     reason = (
         f"built with {stored.embedding_model}/dim={stored.embedding_dim}/"
-        f"sparse={stored.sparse_model} (v{stored.schema_version}); "
+        f"{stored.distance} (v{stored.schema_version}); "
         f"desired {desired.embedding_model}/dim={desired.embedding_dim}/"
-        f"sparse={desired.sparse_model} (v{desired.schema_version})"
+        f"{desired.distance} (v{desired.schema_version})"
     )
     return DriftResult(stale=True, reason=reason)
 
@@ -246,7 +282,93 @@ def rebuild_decision(stored_manifest_json: str | None) -> DriftResult:
     return evaluate_drift(stored_manifest_json)
 
 
-def enforce_index_freshness(kb) -> None:
+def sparse_migration_pending(stored_manifest_json: str | None) -> bool:
+    """Whether a KB is hybrid with a sparse identity other than the desired one.
+
+    Such KBs keep being served with their own sparse model and move to the
+    desired one on a forced reindex. Dense-only and unrecorded KBs are not
+    included: they change only when someone forces their reindex.
+    """
+    stored = _parse_manifest_or_none(stored_manifest_json)
+    if stored is None or stored.sparse_model is None:
+        return False
+    desired = desired_manifest()
+    return (stored.sparse_model, stored.sparse_bm25) != (
+        desired.sparse_model,
+        desired.sparse_bm25,
+    )
+
+
+def upgrade_available(stored_manifest_json: str | None) -> bool:
+    """Whether a forced reindex would build the collection differently.
+
+    Broader than ``evaluate_drift``: it also counts the sparse model, the BM25
+    parameters and the chunker, which a collection keeps until a forced
+    reindex. The owner's explicit update forces that rebuild; other syncs stay
+    incremental and the batch reindex scripts migrate the rest. An unrecorded
+    or unparseable manifest is not counted, as in ``evaluate_drift``.
+    """
+    stored = _parse_manifest_or_none(stored_manifest_json)
+    return stored is not None and stored != desired_manifest()
+
+
+def index_state(stored_manifest_json: str | None) -> IndexState:
+    """Classify a collection against the desired config (see ``IndexState``).
+
+    Stale wins over outdated: a stale collection is also outdated, but it
+    already returns wrong results.
+    """
+    if _parse_manifest_or_none(stored_manifest_json) is None:
+        return IndexState.UNKNOWN
+    if evaluate_drift(stored_manifest_json).stale:
+        return IndexState.STALE
+    if upgrade_available(stored_manifest_json):
+        return IndexState.OUTDATED
+    return IndexState.CURRENT
+
+
+def stored_manifest(stored_manifest_json: str | None) -> IndexManifest | None:
+    """A KB's recorded manifest, or None when absent or unparseable."""
+    return _parse_manifest_or_none(stored_manifest_json)
+
+
+def as_built_manifest(
+    base: IndexManifest,
+    dense_dim: int,
+    has_sparse: bool,
+    sparse_idf: bool,
+    legacy_sparse_model: str,
+) -> IndexManifest:
+    """The manifest of an existing collection, from what Qdrant shows.
+
+    ``base`` supplies what Qdrant cannot show (dense model, chunker, BM25
+    parameters). A sparse collection without the IDF modifier was built with a
+    learned sparse model: it keeps ``base``'s one if it has one, else it is
+    recorded as ``legacy_sparse_model``. Raises ``ValueError`` when Qdrant
+    contradicts ``base`` in a way that cannot be resolved from Qdrant alone.
+    """
+    if dense_dim != base.embedding_dim:
+        raise ValueError(
+            f"collection dense dim {dense_dim} != manifest dim {base.embedding_dim}"
+        )
+    if not has_sparse:
+        return replace(base, sparse_model=None, sparse_bm25=None)
+    if sparse_idf:
+        if base.sparse_bm25 is None:
+            raise ValueError(
+                "collection has the sparse IDF modifier (BM25) but the manifest "
+                f"sparse model is {base.sparse_model!r}"
+            )
+        return base
+    sparse_model = (
+        base.sparse_model
+        if base.sparse_model not in (None, BM25_MODEL)
+        else legacy_sparse_model
+    )
+    return replace(base, sparse_model=sparse_model, sparse_bm25=None)
+
+
+def enforce_index_freshness(kb: KnowledgeBase) -> None:
     """Apply the configured drift policy to a KB about to be queried.
 
     Policy is ``settings.INDEX_DRIFT_ENFORCEMENT``:

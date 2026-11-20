@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import (
     AnyUrl,
     BeforeValidator,
+    Field,
     HttpUrl,
     PostgresDsn,
     computed_field,
@@ -144,8 +145,13 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str = "qwen3-embedding:4b"
     EMBEDDING_DIM: int = 2560
     EMBEDDING_DISTANCE: str = "cosine"
-    # None means sparse/hybrid retrieval is disabled.
+    # Sparse model new and force-reindexed collections are built with, e.g.
+    # "Qdrant/bm25". None means dense only. Existing collections keep the
+    # sparse model recorded in their manifest (see index_manifest).
     SPARSE_EMBEDDING_MODEL: str | None = None
+    # BM25 average chunk length in words (document-side length normalization).
+    # 256.0 is fastembed's default.
+    SPARSE_BM25_AVG_LEN: float = Field(default=256.0, gt=0)
     CHUNKER_TOKENIZER: str = "Qwen/Qwen2.5-0.5B"
     CHUNKER_MAX_TOKENS: int = 1024
     # Bump to force a rebuild when a quality-only change (e.g. chunking) that

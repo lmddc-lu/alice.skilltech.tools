@@ -7,15 +7,60 @@ import pytest
 from tests.conftest import StubChatMessage, StubDocument
 
 
+class FakeTokenCounter:
+    """Counts one token per four characters of message content."""
+
+    def count(self, messages, tools=None) -> int:
+        return sum(len(m.content) for m in messages) // 4
+
+
+class FakeCompactor:
+    """Drops the oldest non-system messages until the counter fits the target.
+
+    Records every call so tests can assert the budget the builder passed.
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[int] = []
+
+    def compact(self, messages, target_tokens, token_counter):
+        self.calls.append(target_tokens)
+        if token_counter.count(messages) <= target_tokens:
+            return None
+        kept = list(messages)
+        # index 0 is the system prompt, the last message is the current query
+        while len(kept) > 2 and token_counter.count(kept) > target_tokens:
+            del kept[1]
+        return kept
+
+
 @pytest.fixture
 def builder_cls():
+    """RAGPromptBuilder pre-bound to fakes so tests only pass templates."""
     from RAGPromptBuilder import RAGPromptBuilder
 
-    return RAGPromptBuilder
+    def make(**kwargs):
+        return RAGPromptBuilder(
+            token_counter=FakeTokenCounter(),
+            compactor=FakeCompactor(),
+            prompt_token_budget=kwargs.pop("prompt_token_budget", 10_000),
+            **kwargs,
+        )
+
+    return make
 
 
 def _doc(content: str, **meta) -> StubDocument:
     return StubDocument(content=content, meta=meta)
+
+
+def _history(turns: int, words: int) -> list[StubChatMessage]:
+    text = "word " * words
+    messages = []
+    for i in range(turns):
+        messages.append(StubChatMessage.from_user(f"question {i} {text}"))
+        messages.append(StubChatMessage.from_assistant(f"answer {i} {text}"))
+    return messages
 
 
 class TestRAGPromptBuilder:
@@ -120,3 +165,43 @@ class TestRAGPromptBuilder:
             rag_template="Q: {{ query }} || COUNT: {{ documents | length }}",
         )
         assert result["prompt"][-1].content == "Q: q || COUNT: 1"
+
+
+class TestHistoryWindow:
+    def test_history_within_budget_is_kept_whole(self, builder_cls):
+        builder = builder_cls(prompt_token_budget=10_000)
+        history = _history(turns=3, words=20)
+        result = builder.run(
+            knowledge_only_file_ids=[], query="latest?", conversation_history=history
+        )
+
+        messages = result["prompt"]
+        assert len(messages) == 1 + len(history) + 1
+        assert "question 0" in messages[1].content
+
+    def test_oldest_turns_are_dropped_when_over_budget(self, builder_cls):
+        builder = builder_cls(prompt_token_budget=700)
+        # each turn is ~250 tokens with the fake counter; six turns cannot fit
+        history = _history(turns=6, words=100)
+        result = builder.run(
+            knowledge_only_file_ids=[],
+            query="latest?",
+            conversation_history=history,
+            system_prompt="You are a SCORM expert.",
+        )
+
+        messages = result["prompt"]
+        assert messages[0].role == "system"
+        assert "You are a SCORM expert." in messages[0].content
+        assert messages[-1].role == "user"
+        assert "latest?" in messages[-1].content
+        assert len(messages) < 1 + len(history) + 1
+        assert not any("question 0" in m.content for m in messages)
+        # the newest history turn survives
+        assert any("question 5" in m.content for m in messages)
+        assert builder.compactor.calls == [700]
+
+    def test_budget_is_passed_to_compactor_even_when_nothing_dropped(self, builder_cls):
+        builder = builder_cls(prompt_token_budget=1234)
+        builder.run(knowledge_only_file_ids=[], query="hi")
+        assert builder.compactor.calls == [1234]

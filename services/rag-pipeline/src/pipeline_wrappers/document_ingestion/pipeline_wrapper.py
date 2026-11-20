@@ -23,8 +23,6 @@ from config import (
     DOCLING_TABLE_MODE,
     EMBED_API_BASE,
     EMBED_API_KEY,
-    EMBED_MODEL,
-    EMBEDDING_DIM,
     JOB_TTL,
     QDRANT_HNSW_CONFIG,
     QDRANT_INDEX,
@@ -33,8 +31,7 @@ from config import (
     QDRANT_WRITE_MAX_ATTEMPTS,
     QDRANT_WRITE_RETRY_BACKOFF,
     REDIS_URL,
-    SPARSE_EMBED_MODEL,
-    USE_SPARSE_EMBEDDINGS,
+    SPARSE_EMBED_BATCH_SIZE,
 )
 from fastapi import UploadFile
 from hayhooks import BasePipelineWrapper
@@ -48,7 +45,11 @@ from haystack_integrations.components.embedders.fastembed import (
     FastembedSparseDocumentEmbedder,
 )
 from haystack_integrations.document_stores.qdrant import QdrantDocumentStore
-from index_config import resolve_embedding_config, resolve_sparse_for_index
+from index_config import (
+    EmbeddingConfig,
+    resolve_embedding_config,
+    resolve_sparse_for_index,
+)
 from loguru import logger
 from qdrant_client.http.exceptions import ResponseHandlingException
 from RedisJobStore import CorruptJobResultError, RedisJobStore
@@ -71,42 +72,37 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
         ] = {}
         self._pipeline_cache_lock = threading.Lock()
 
-        self.document_store = self._get_document_store()
-
         self.job_store = RedisJobStore(REDIS_URL, JOB_TTL)
 
-        logger.info(
-            f"Embedding dim: {EMBEDDING_DIM}, Sparse embeddings: {USE_SPARSE_EMBEDDINGS}"
-        )
         logger.info(f"Docling-serve URL: {DOCLING_SERVE_URL}")
 
     def _get_document_store(
         self,
-        index_name: str = None,
-        recreate: bool = False,
-        embedding_dim: int | None = None,
-        desired_sparse: bool | None = None,
+        index_name: str | None,
+        recreate: bool,
+        cfg: EmbeddingConfig,
     ) -> QdrantDocumentStore:
         if index_name is None:
             index_name = self._default_index
 
+        # Checked on every job, not only when the store is built: raises if an
+        # existing collection was built with another sparse config, so new
+        # chunks never get vectors that don't match the collection's. A
+        # recreated or missing collection is built from ``cfg``.
+        use_sparse = resolve_sparse_for_index(index_name, recreate, cfg.sparse)
+
         if recreate or index_name not in self._document_stores:
-            # On recreate, build with the desired default (dictated by the API
-            # or this service's env); otherwise match the existing collection so
-            # adding files to a dense collection stays dense (and never
-            # mismatches and raises).
-            use_sparse = resolve_sparse_for_index(
-                index_name, recreate=recreate, desired_sparse=desired_sparse
-            )
             logger.info(
                 f"Creating document store for index: {index_name} with sparse embeddings: {use_sparse}"
             )
             self._document_stores[index_name] = QdrantDocumentStore(
                 url=QDRANT_URL,
                 index=index_name,
-                embedding_dim=embedding_dim or EMBEDDING_DIM,
+                embedding_dim=cfg.dim,
                 recreate_index=recreate,
                 use_sparse_embeddings=use_sparse,
+                # only takes effect when the collection is (re)created
+                sparse_idf=cfg.sparse is not None and cfg.sparse.uses_idf,
                 hnsw_config=QDRANT_HNSW_CONFIG,
                 timeout=QDRANT_TIMEOUT,
             )
@@ -116,9 +112,8 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
     def _create_indexing_pipeline(
         self,
         document_store,
-        force_ocr: bool = False,
-        embed_model: str | None = None,
-        sparse_model: str | None = None,
+        force_ocr: bool,
+        cfg: EmbeddingConfig,
     ) -> Pipeline:
         pipeline = Pipeline()
 
@@ -153,10 +148,17 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
 
         use_sparse = document_store.use_sparse_embeddings
         if use_sparse:
+            if cfg.sparse is None:
+                raise ValueError(
+                    f"Collection '{document_store.index}' is hybrid but the "
+                    "embedding config has no sparse model"
+                )
             pipeline.add_component(
                 "sparse_embedder",
                 FastembedSparseDocumentEmbedder(
-                    model=sparse_model or SPARSE_EMBED_MODEL
+                    model=cfg.sparse.model,
+                    model_kwargs=cfg.sparse.model_kwargs,
+                    batch_size=SPARSE_EMBED_BATCH_SIZE,
                 ),
             )
 
@@ -164,7 +166,7 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
             "dense_embedder",
             OpenAIDocumentEmbedder(
                 api_key=Secret.from_token(EMBED_API_KEY),
-                model=embed_model or EMBED_MODEL,
+                model=cfg.model,
                 api_base_url=EMBED_API_BASE,
             ),
         )
@@ -197,8 +199,7 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
         index_name: str | None,
         document_store,
         force_ocr: bool,
-        embed_model: str | None,
-        sparse_model: str | None,
+        cfg: EmbeddingConfig,
     ) -> tuple[Pipeline, threading.Lock]:
         """Return a cached indexing pipeline and its run lock for this config.
 
@@ -207,12 +208,7 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
         The returned lock serializes runs on the shared instance, since Haystack
         components are not safe to run concurrently on one pipeline.
         """
-        key = (
-            index_name or self._default_index,
-            embed_model or EMBED_MODEL,
-            sparse_model or SPARSE_EMBED_MODEL,
-            bool(force_ocr),
-        )
+        key = (index_name or self._default_index, cfg, bool(force_ocr))
         with self._pipeline_cache_lock:
             entry = self._pipelines.get(key)
             if entry is None:
@@ -378,18 +374,9 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
             cfg = resolve_embedding_config(embedding_config)
             if recreate_index:
                 self._invalidate_pipeline_cache(index_name)
-            document_store = self._get_document_store(
-                index_name,
-                recreate_index,
-                embedding_dim=cfg["dim"],
-                desired_sparse=bool(cfg["sparse_model"]),
-            )
+            document_store = self._get_document_store(index_name, recreate_index, cfg)
             pipeline, run_lock = self._get_indexing_pipeline(
-                index_name,
-                document_store,
-                force_ocr=force_ocr,
-                embed_model=cfg["model"],
-                sparse_model=cfg["sparse_model"],
+                index_name, document_store, force_ocr=force_ocr, cfg=cfg
             )
 
             self.job_store.update_job(
@@ -496,8 +483,8 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
             in job metadata so this run can be correlated with the caller's
             job from either side.
         :param embedding_config: JSON string of the API-dictated embedding
-            config ({model, dim, distance, sparse_model}); falls back to this
-            service's env when absent.
+            config ({model, dim, distance, sparse_model, sparse_bm25}); falls
+            back to this service's env when absent.
         """
         if action == "status":
             if not job_id:

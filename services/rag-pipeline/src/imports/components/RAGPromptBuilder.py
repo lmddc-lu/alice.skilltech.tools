@@ -2,17 +2,36 @@ from typing import Any
 
 from config import CHAT_SYSTEM_TEMPLATE, RAG_USER_TEMPLATE
 from haystack import component
-from haystack.dataclasses import ChatMessage
+from haystack.dataclasses import ChatMessage, Document
+from haystack.hooks.compaction import Compactor
+from haystack.token_counters import TokenCounter
+from history_window import fit_messages_to_budget
 from jinja2 import Template
 
 
 @component
 class RAGPromptBuilder:
-    """Build prompts with conversation history and document context."""
+    """Build prompts with conversation history and document context.
 
-    def __init__(self, system_template: str = None, rag_template: str = None):
+    The assembled messages are windowed to ``prompt_token_budget`` before they
+    leave this component: the oldest history turns are dropped first, the
+    system prompt and the current query (with its retrieved sources) never are.
+    """
+
+    def __init__(
+        self,
+        system_template: str | None = None,
+        rag_template: str | None = None,
+        *,
+        token_counter: TokenCounter,
+        compactor: Compactor,
+        prompt_token_budget: int,
+    ):
         self.default_system_template = system_template or CHAT_SYSTEM_TEMPLATE
         self.default_rag_template = rag_template or RAG_USER_TEMPLATE
+        self.token_counter = token_counter
+        self.compactor = compactor
+        self.prompt_token_budget = prompt_token_budget
 
     @component.output_types(prompt=list[ChatMessage], citations=list[dict[str, Any]])
     def run(
@@ -57,6 +76,9 @@ class RAGPromptBuilder:
         )
 
         messages.append(ChatMessage.from_user(current_query))
+        messages = fit_messages_to_budget(
+            messages, self.prompt_token_budget, self.token_counter, self.compactor
+        )
 
         # citations are 1-indexed to match source ids in the prompt
         citations = []

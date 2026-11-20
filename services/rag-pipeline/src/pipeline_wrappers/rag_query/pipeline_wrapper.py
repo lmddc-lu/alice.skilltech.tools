@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from config import (
+    CONTEXTUALIZE_HISTORY_MAX_CHARS,
     CONTEXTUALIZE_HISTORY_TURNS,
     CONTEXTUALIZE_MAX_RETRIES,
     CONTEXTUALIZE_MAX_TOKENS,
@@ -16,6 +17,7 @@ from config import (
     LLM_TOP_P,
     QDRANT_INDEX,
     REDIS_URL,
+    RETRIEVAL_CANDIDATE_FACTOR,
     SESSION_STORAGE_ENABLED,
     SESSION_TTL,
     TOP_K,
@@ -39,6 +41,71 @@ from .chat_messages import NoUserMessageError, split_question_and_history
 from .pipeline_builder import create_document_store, create_rag_pipeline
 
 
+def knowledge_only_file_ids_from_body(body: dict[str, Any]) -> list[str]:
+    """The ``knowledge_only_file_ids`` of a chat request body.
+
+    Raises a 422 when the field is missing or not a list of strings, so a
+    caller that forgets it cannot leak knowledge-only files into citations.
+    """
+    if "knowledge_only_file_ids" not in body:
+        raise HTTPException(
+            status_code=422,
+            detail="Request body is missing knowledge_only_file_ids (list of file id strings)",
+        )
+    file_ids = body["knowledge_only_file_ids"]
+    if not isinstance(file_ids, list) or not all(
+        isinstance(file_id, str) for file_id in file_ids
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=f"knowledge_only_file_ids must be a list of file id strings, got {file_ids!r}",
+        )
+    return file_ids
+
+
+def recent_history_text(
+    conversation_history: list[dict[str, str]], max_turns: int, max_chars: int
+) -> str:
+    """Render the newest history messages that fit the rewrite prompt.
+
+    Takes at most ``max_turns`` messages from the end, then drops the oldest
+    of those until the rendered text is under ``max_chars``. The newest message
+    is always kept, cut to ``max_chars`` if it alone is longer, so the rewrite
+    prompt stays bounded no matter how long individual turns are.
+    """
+    lines = [
+        f"{msg['role']}: {msg['content']}" for msg in conversation_history[-max_turns:]
+    ]
+    kept: list[str] = []
+    total = 0
+    for line in reversed(lines):
+        if kept and total + len(line) + 1 > max_chars:
+            break
+        kept.insert(0, line[:max_chars])
+        total += len(kept[0]) + 1
+    return "\n".join(kept)
+
+
+def _error_detail(
+    error: str, index_name: str, use_sparse: bool | None
+) -> dict[str, Any]:
+    """The 500 error detail of a failed RAG request.
+
+    ``use_sparse`` is the layout resolved for the collection, or None when the
+    request failed before it was resolved; ``hybrid_search_enabled`` is then
+    left out rather than guessed from the env.
+    """
+    detail: dict[str, Any] = {
+        "success": False,
+        "error": error,
+        "processed_files": 0,
+        "index_name": index_name,
+    }
+    if use_sparse is not None:
+        detail["hybrid_search_enabled"] = use_sparse
+    return detail
+
+
 class RAGPipelineWrapper(BasePipelineWrapper):
     """RAG query pipeline."""
 
@@ -53,11 +120,14 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         self._pipelines: dict[tuple[str, EmbeddingConfig, bool], Pipeline] = {}
         self._pipelines_lock = threading.Lock()
 
-        # Dedicated generator for query rewriting. Temperature 0 and thinking
+        # Dedicated generator for query rewriting. Temperature 0 and reasoning
         # off keep the rewrite deterministic and fast; it must emit only the
-        # query text so it can be embedded directly. The call runs before any
-        # token streams to the user, so it is bounded hard: explicit timeout,
-        # retry, and token caps instead of the client defaults (30s x 6
+        # query text so it can be embedded directly. Reasoning is disabled with
+        # the top-level `reasoning_effort` field: the served gemma4 ignores the
+        # `enable_thinking` chat-template kwarg and spent the whole token cap on
+        # reasoning, returning an empty rewrite on every turn. The call runs
+        # before any token streams to the user, so it is bounded hard: explicit
+        # timeout, retry, and token caps instead of the client defaults (30s x 6
         # attempts, unbounded output).
         self.query_rewriter = OpenAIChatGenerator(
             api_key=Secret.from_token(LLM_API_KEY),
@@ -69,9 +139,7 @@ class RAGPipelineWrapper(BasePipelineWrapper):
                 "temperature": 0.0,
                 "top_p": LLM_TOP_P,
                 "max_tokens": CONTEXTUALIZE_MAX_TOKENS,
-                "extra_body": {
-                    "chat_template_kwargs": {"enable_thinking": False},
-                },
+                "extra_body": {"reasoning_effort": "none"},
             },
         )
 
@@ -106,23 +174,16 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         """
         name = index_name or self._default_index
         cfg = resolve_embedding_config(embedding_config)
-        # an existing collection's actual sparse-ness wins; the dictated config
-        # is the desired default for a not-yet-built collection.
-        use_sparse = resolve_sparse_for_index(
-            name, desired_sparse=bool(cfg["sparse_model"])
-        )
-        key = (name, cfg["model"], cfg["sparse_model"], cfg["dim"], use_sparse)
+        # raises if an existing collection was built with another sparse
+        # config; a not-yet-built collection follows the dictated config.
+        use_sparse = resolve_sparse_for_index(name, recreate=False, sparse=cfg.sparse)
+        key = (name, cfg, use_sparse)
         with self._pipelines_lock:
             pipeline = self._pipelines.get(key)
             if pipeline is None:
-                document_store = create_document_store(
-                    name, use_sparse=use_sparse, embedding_dim=cfg["dim"]
-                )
+                document_store = create_document_store(name, use_sparse, cfg)
                 pipeline = create_rag_pipeline(
-                    document_store,
-                    self.session_manager,
-                    embed_model=cfg["model"],
-                    sparse_model=cfg["sparse_model"],
+                    document_store, self.session_manager, cfg
                 )
                 self._pipelines[key] = pipeline
         return pipeline, use_sparse
@@ -162,8 +223,11 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         if not conversation_history:
             return question
 
-        recent = conversation_history[-CONTEXTUALIZE_HISTORY_TURNS:]
-        history_text = "\n".join(f"{msg['role']}: {msg['content']}" for msg in recent)
+        history_text = recent_history_text(
+            conversation_history,
+            CONTEXTUALIZE_HISTORY_TURNS,
+            CONTEXTUALIZE_HISTORY_MAX_CHARS,
+        )
         prompt = CONTEXTUALIZE_TEMPLATE.format(history=history_text, question=question)
 
         # Contextualization only improves retrieval; a rewrite failure must
@@ -220,8 +284,11 @@ class RAGPipelineWrapper(BasePipelineWrapper):
         search_text = retrieval_query if retrieval_query is not None else question
 
         # top_k travels as a run argument: the pipeline is shared across
-        # requests, so the retriever component must never be mutated.
-        pipeline_inputs = {
+        # requests, so the retriever component must never be mutated. The
+        # retriever fetches extra candidates so that top_k distinct chunks
+        # remain after duplicates are dropped.
+        sources_top_k = top_k if top_k is not None else TOP_K
+        pipeline_inputs: dict[str, dict[str, Any]] = {
             "prompt_builder": {
                 "query": question,
                 "conversation_history": chat_messages,

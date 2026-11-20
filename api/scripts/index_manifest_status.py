@@ -12,9 +12,12 @@ Each KB falls in one bucket:
     unknown  - no manifest yet (NULL: built before tracking, or not stamped).
                `block` does NOT reject these, but they aren't confirmed migrated.
 
-"kind" is what the stored manifest says the collection is: dense / hybrid /
-unknown. It is safe to set INDEX_DRIFT_ENFORCEMENT=block once `pending` is 0
-(ideally `unknown` too, so every KB is confirmed on the target config).
+"kind" is what the stored manifest says the collection is: dense, the sparse
+model of a hybrid collection, or unknown. Sparse changes do not make a KB
+`pending`; `sparse_pending` counts hybrid KBs on another sparse model than the
+desired one (migrated by `reindex_sparse_kbs.py`). It is safe to set
+INDEX_DRIFT_ENFORCEMENT=block once `pending` is 0 (ideally `unknown` too, so
+every KB is confirmed on the target config).
 
 Usage (from the api/ directory or inside the api container):
     python scripts/index_manifest_status.py            # summary
@@ -32,6 +35,7 @@ from app.services.index_manifest import (
     IndexManifest,
     desired_manifest,
     evaluate_drift,
+    sparse_migration_pending,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -39,24 +43,27 @@ logger = logging.getLogger(__name__)
 
 
 def _stored_kind(manifest_json: str | None) -> str:
-    """dense / hybrid from a stored manifest, or unknown if absent/unparseable."""
+    """dense / sparse model from a stored manifest, or unknown if
+    absent/unparseable."""
     if not manifest_json:
         return "unknown"
     try:
         manifest = IndexManifest.from_json(manifest_json)
     except (ValueError, KeyError, TypeError):
         return "unknown"
-    return manifest.kind
+    return manifest.sparse_model or "dense"
 
 
 def rollout_status(session: Session) -> dict:
     """Classify every KB against the desired config. Returns a report dict.
 
     Keys: ``desired_kind``, ``desired_fingerprint``, ``counts`` (current /
-    pending / unknown), and ``rows`` (id, name, kind, bucket per KB).
+    pending / unknown), ``sparse_pending`` and ``rows`` (id, name, kind,
+    bucket per KB).
     """
     desired = desired_manifest()
     counts = {"current": 0, "pending": 0, "unknown": 0}
+    sparse_pending = 0
     rows = []
     for kb in session.exec(select(KnowledgeBase)).all():
         manifest = kb.index_manifest
@@ -65,6 +72,7 @@ def rollout_status(session: Session) -> dict:
         else:
             bucket = "pending" if evaluate_drift(manifest).stale else "current"
         counts[bucket] += 1
+        sparse_pending += sparse_migration_pending(manifest)
         rows.append(
             {
                 "id": str(kb.id),
@@ -74,9 +82,10 @@ def rollout_status(session: Session) -> dict:
             }
         )
     return {
-        "desired_kind": desired.kind,
+        "desired_kind": desired.sparse_model or "dense",
         "desired_fingerprint": desired.fingerprint,
         "counts": counts,
+        "sparse_pending": sparse_pending,
         "rows": rows,
     }
 
@@ -99,13 +108,15 @@ def main() -> None:
     c = report["counts"]
     total = sum(c.values())
     logger.info(
-        "desired=%s (fp=%s) | total=%d  current=%d  pending=%d  unknown=%d",
+        "desired=%s (fp=%s) | total=%d  current=%d  pending=%d  unknown=%d"
+        "  sparse_pending=%d",
         report["desired_kind"],
         report["desired_fingerprint"],
         total,
         c["current"],
         c["pending"],
         c["unknown"],
+        report["sparse_pending"],
     )
     if c["pending"] == 0 and c["unknown"] == 0:
         logger.info(

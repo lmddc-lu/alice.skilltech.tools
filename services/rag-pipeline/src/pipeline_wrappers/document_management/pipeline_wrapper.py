@@ -9,7 +9,7 @@ from config import (
 )
 from hayhooks import BasePipelineWrapper
 from haystack_integrations.document_stores.qdrant import QdrantDocumentStore
-from index_config import resolve_sparse_for_index
+from index_config import layout_for_management
 from loguru import logger
 
 from .operations import (
@@ -42,16 +42,17 @@ class DocumentManagementPipelineWrapper(BasePipelineWrapper):
         if index_name not in self._document_stores:
             # match the existing collection so list/stats/delete never mismatch
             # and raise on a sparse collection.
-            use_sparse = resolve_sparse_for_index(index_name)
+            layout = layout_for_management(index_name)
             logger.info(
-                f"Creating document store for index: {index_name} with sparse embeddings: {use_sparse}"
+                f"Creating document store for index: {index_name} with sparse embeddings: {layout.has_sparse}"
             )
             self._document_stores[index_name] = QdrantDocumentStore(
                 url=QDRANT_URL,
                 index=index_name,
                 embedding_dim=EMBEDDING_DIM,
                 recreate_index=False,
-                use_sparse_embeddings=use_sparse,
+                use_sparse_embeddings=layout.has_sparse,
+                sparse_idf=layout.sparse_idf,
                 hnsw_config=QDRANT_HNSW_CONFIG,
                 timeout=QDRANT_TIMEOUT,
             )

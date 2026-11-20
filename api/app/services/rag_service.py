@@ -233,7 +233,6 @@ async def get_file_parsed_content(
 async def chat_with_hayhooks_stream(
     index_name: str,
     conversation_history: list[HayhooksMessage] | None = None,
-    top_k: int = 5,
     persona: str | None = None,
     source_doc_token: str | None = None,
     skip_validation: bool = False,
@@ -262,7 +261,6 @@ async def chat_with_hayhooks_stream(
         "stream": True,
         "index_name": index_name,
         "messages": conversation_history,
-        "top_k": top_k,
         "system_prompt": persona,
         "custom_id": source_doc_token if source_doc_token else "empty",
         "cite_sources": cite_sources,

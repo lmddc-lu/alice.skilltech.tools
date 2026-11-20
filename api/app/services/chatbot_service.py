@@ -50,7 +50,8 @@ from app.models.tables import (
 )
 from app.repositories.chatbot import ChatbotRepository
 from app.repositories.knowledge_base import KnowledgeBaseRepository
-from app.services.persona_service import get_persona_for_chatbot
+from app.services.index_manifest import upgrade_available
+from app.services.knowledgebase_service import KnowledgebaseService
 from app.services.selection_service import SelectionService
 
 logger = logging.getLogger(__name__)

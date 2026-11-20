@@ -101,6 +101,10 @@ _ensure_module(
 _ensure_module(
     "haystack.dataclasses", {"ChatMessage": _StubChatMessage, "Document": _StubDocument}
 )
+# Type-only imports in RAGPromptBuilder / history_window; tests inject fakes.
+_ensure_module("haystack.token_counters", {"TokenCounter": object})
+_ensure_module("haystack.hooks")
+_ensure_module("haystack.hooks.compaction", {"Compactor": object})
 
 
 # docling stubs. The real packages pull in torch/transformers; tests only

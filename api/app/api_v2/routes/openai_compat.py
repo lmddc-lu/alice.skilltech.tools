@@ -16,7 +16,13 @@ from app.core.rate_limit import limiter
 from app.models.enums import ChatEndpoint, PiiChoice
 from app.models.tables import Chatbot
 from app.repositories.chatbot import ChatbotRepository
-from app.services.citation_service import build_citations, fetch_and_encode_citations
+from app.services.chat_error_service import record_chat_completion_errors
+from app.services.chat_preflight import ensure_chatbot_ready
+from app.services.citation_service import (
+    build_citations,
+    build_debug_chunks,
+    fetch_and_encode_citations,
+)
 from app.services.openai_stream_format import DONE_LINE, transform_stream_chunk
 from app.services.rag_service import (
     HayhooksMessage,
@@ -93,9 +99,16 @@ async def chat_completions(
         ).messages
 
     if body.stream:
-        return _streaming_response(chatbot, messages, source_doc_token, session)
+        if body.include_retrieved_chunks:
+            raise HTTPException(
+                status_code=400,
+                detail="include_retrieved_chunks is only supported with stream=false",
+            )
+        return _streaming_response(inputs, messages, source_doc_token)
 
-    result = await _non_streaming_response(chatbot, messages, source_doc_token, session)
+    result = await _non_streaming_response(
+        inputs, messages, source_doc_token, body.include_retrieved_chunks
+    )
     return JSONResponse(content=result)
 
 
@@ -156,7 +169,7 @@ async def _non_streaming_response(
     chatbot: Chatbot,
     messages: list[HayhooksMessage],
     source_doc_token: str,
-    session: Session,
+    include_retrieved_chunks: bool,
 ) -> dict[str, Any]:
     collected: list[str] = []
     stream = chat_with_knowledgebase_stream(
@@ -189,6 +202,7 @@ async def _non_streaming_response(
     full_content = "".join(collected)
 
     citations = []
+    sources: list[dict[str, Any]] = []
     try:
         sources = await get_session_sources(source_doc_token)
         if sources:

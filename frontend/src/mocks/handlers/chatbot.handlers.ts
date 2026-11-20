@@ -83,6 +83,7 @@ function newChatbot(
     status: ChatbotStatus.PROCESSING,
     last_sync: null,
     last_sync_error: null,
+    index_upgrade_available: false,
     chatbot_url: `https://example.com/chat/${id}`,
     datasource_types: datasourceTypes,
     prompt_suggestions: promptSuggestions,

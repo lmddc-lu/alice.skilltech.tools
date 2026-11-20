@@ -47,7 +47,10 @@ async def reindex_chatbot(
     """Manually trigger re-indexing of a chatbot's knowledge base.
 
     Incremental by default (unchanged files are skipped); pass force=true
-    to rebuild the collection from scratch.
+    to rebuild the collection from scratch. The collection is also rebuilt
+    when it was built under another configuration than the current one, so
+    the owner's explicit update brings it up to date; other syncs stay
+    incremental. Returns the updated chatbot.
     """
     chatbot_repo = ChatbotRepository(session)
     indexing_service = IndexingService(broker)
@@ -58,15 +61,22 @@ async def reindex_chatbot(
 
     AccessService.verify_ownership(chatbot, user)
 
-    try:
-        result = await indexing_service.trigger_reindex(
-            session=session,
-            knowledge_base_id=chatbot.knowledge_base_id,
-            user=user,
-            force=force,
-            force_ocr=chatbot.force_ocr,
-        )
-        logger.info(f"Started manual re-indexing for chatbot {chatbot_id}")
+    upgrade = upgrade_available(chatbot.knowledge_base.index_manifest)
+    await indexing_service.trigger_reindex(
+        session=session,
+        knowledge_base_id=chatbot.knowledge_base_id,
+        user=user,
+        force=force or upgrade,
+        force_ocr=chatbot.force_ocr,
+    )
+    logger.info(
+        "Started manual re-indexing",
+        extra={
+            "chatbot_id": str(chatbot.id),
+            "force": force,
+            "index_upgrade": upgrade,
+        },
+    )
 
     session.refresh(chatbot)
     return chatbot_service.build_detailed_response(chatbot)

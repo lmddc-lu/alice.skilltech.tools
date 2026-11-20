@@ -31,6 +31,7 @@ export const mockChatbotReadyBasic: ChatbotItem = {
   status: ChatbotStatus.READY,
   last_sync: now,
   last_sync_error: null,
+  index_upgrade_available: false,
   chatbot_url: 'https://example.com/chat/cb-ready-1',
   datasource_types: ['FILE'],
   prompt_suggestions: [
@@ -61,6 +62,7 @@ export const mockChatbotProcessing: ChatbotItem = {
   status: ChatbotStatus.PROCESSING,
   last_sync: null,
   last_sync_error: null,
+  index_upgrade_available: false,
   chatbot_url: 'https://example.com/chat/cb-processing-1',
   datasource_types: ['FILE'],
   prompt_suggestions: null,
