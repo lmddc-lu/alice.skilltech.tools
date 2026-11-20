@@ -108,6 +108,12 @@ async def chat_with_chatbot_stream(
 
     chatbot_repo.increment_chat_request_count(chatbot.id)
 
+    # Everything the stream needs is read now: the request session closes
+    # when this function returns, before the answer streams.
+    target = kb_stream_target(session, kb)
+    persona = get_persona_for_chatbot(chatbot)
+    cite_sources = bool(chatbot.cite_sources)
+
     try:
         source_doc_token = f"alice-{uuid4()}"
 
@@ -119,14 +125,8 @@ async def chat_with_chatbot_stream(
                     "data: " + json.dumps({"sent_content": sent_content}) + "\n"
                 ).encode()
             unredactor = StreamUnredactor(pii_map)
-            stream_generator = chat_with_knowledgebase_stream(
-                # roles/keys validated in the loop above, safe to narrow
-                messages=cast(list[HayhooksMessage], req.messages),
-                knowledgebase_id=str(chatbot.knowledge_base_id),
-                chatbot=chatbot,
-                session=session,
-                source_doc_token=source_doc_token,
-                pii_unredact_map=pii_map if pii_enabled else None,
+            stream_generator = stream_kb_answer(
+                messages, target, persona, source_doc_token, cite_sources
             )
             async for chunk in stream_generator:
                 if not chunk:

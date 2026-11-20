@@ -17,6 +17,7 @@ from app.api_v2.routes.workers import start_broker_and_declare_queues
 from app.core.broker import broker
 from app.core.config import settings
 from app.core.db import engine
+from app.core.log_config import configure_logging
 from app.core.metrics import PrometheusMiddleware, metrics_endpoint
 from app.core.rate_limit import limiter
 from app.repositories.job import JobRepository
@@ -24,6 +25,7 @@ from app.services.messaging_service import broadcast_job_cancellations
 from app.services.scheduler_service import scheduler_service
 from app.services.url_validation import log_effective_allowlists
 
+configure_logging()
 logger = logging.getLogger(__name__)
 
 

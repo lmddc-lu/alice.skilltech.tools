@@ -243,8 +243,8 @@ services:
     restart: unless-stopped
     volumes:
       - ./.garage_conf/garage.toml:/etc/garage.toml
-      - ./.garage_conf/meta:/var/lib/garage/meta
-      - ./.garage_conf/data:/var/lib/garage/data
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
     profiles: [dev,prod]
     ports:
      - 3900:3900
@@ -298,6 +298,8 @@ volumes:
   node_modules:
   datasources:
   rabbitmq_data:
+  garage_meta:
+  garage_data:
 
 networks:
   api_net:

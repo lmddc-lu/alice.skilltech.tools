@@ -80,7 +80,7 @@ services:
   hayhooks-inference:
     build:
       context: ./rag-pipeline
-      dockerfile: Dockerfile.gpu
+      dockerfile: Dockerfile
     container_name: hayhooks-inference
     ports:
       - "1416:1416"
@@ -92,6 +92,8 @@ services:
       docling:
         condition: service_healthy
     environment:
+      - HAYHOOKS_RUNTIME_DEPLOY_ENABLED=false
+      - HAYHOOKS_STARTUP_DEPLOY_STRATEGY=sequential
       - REDIS_URL=redis://valkey:6379/0
       - SESSION_TTL=${SESSION_TTL:-3600}
       - ENABLE_SESSION_STORAGE=${ENABLE_SESSION_STORAGE:-true}
@@ -121,11 +123,6 @@ services:
       - EMBED_API_KEY=${EMBED_API_KEY}
       - EMBED_MODEL=${EMBED_MODEL}
       - HAYHOOKS_CHAINLIT_ENABLED=true
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - capabilities: [gpu]
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:1416/status | grep -q rag_query"]
       interval: 10s
@@ -137,12 +134,17 @@ services:
   hayhooks-ingestion:
     build:
       context: ./rag-pipeline
-      dockerfile: Dockerfile.gpu
+      dockerfile: Dockerfile
     container_name: hayhooks-ingestion
     command: ["hayhooks", "run", "--host", "0.0.0.0", "--workers", "2"]
     ports:
       - "1417:1416"
     environment:
+      # Disable the runtime /deploy and /undeploy routes: they run arbitrary code and pipelines are loaded from the image.
+      - HAYHOOKS_RUNTIME_DEPLOY_ENABLED=false
+      # Load startup pipelines one at a time: the parallel default races on module
+      # imports and can leave a worker serving without rag_query.
+      - HAYHOOKS_STARTUP_DEPLOY_STRATEGY=sequential
       - REDIS_URL=redis://valkey:6379/0
       - SESSION_TTL=${SESSION_TTL:-3600}
       - ENABLE_SESSION_STORAGE=${ENABLE_SESSION_STORAGE:-true}
@@ -171,11 +173,6 @@ services:
       - EMBED_API_BASE=${EMBED_API_BASE}
       - EMBED_API_KEY=${EMBED_API_KEY}
       - EMBED_MODEL=${EMBED_MODEL}
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - capabilities: [gpu]
     depends_on:
       qdrant:
         condition: service_started

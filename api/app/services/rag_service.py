@@ -3,6 +3,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
 import httpx
@@ -32,11 +33,12 @@ class HayhooksMessage(TypedDict):
     content: str
 
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# cap concurrent Haystack inference requests; excess waits in queue
-HAYSTACK_INFERENCE_SEMAPHORE = asyncio.Semaphore(4)
+# cap concurrent Haystack inference requests per worker; excess waits in queue
+HAYSTACK_INFERENCE_SEMAPHORE = asyncio.Semaphore(
+    settings.HAYSTACK_INFERENCE_CONCURRENCY
+)
 
 # The reverse proxy in front of the deployment kills any response silent for 90s, so every
 # budget here must stay below that: a stalled upstream has to surface as our
@@ -396,48 +398,34 @@ def delete_knowledge_by_local_id(local_kb_id: str) -> bool:
     return True
 
 
-async def chat_with_knowledgebase_stream(
-    messages: list[HayhooksMessage],
-    knowledgebase_id: str,
-    chatbot: Chatbot,
-    session: Session,
-    source_doc_token: str | None = None,
-    pii_unredact_map: dict[str, str] | None = None,
-) -> AsyncIterator[bytes]:
-    """Stream a chat response using the chatbot's persona.
+@dataclass(frozen=True)
+class KbStreamTarget:
+    """What streaming an answer needs from a knowledge base, read while the
+    request session is open. The request session closes when the endpoint
+    returns, before the response streams, so the stream itself never touches
+    the database or an ORM object."""
 
-    When the PII filter is on, user messages are redacted before reaching the
-    LLM. If ``pii_unredact_map`` is provided, the placeholder->surface mapping is
-    written into it (in place) so the caller can reverse the redaction on the
-    streamed response. Redaction runs before the first chunk is yielded, so the
-    map is populated by the time the caller consumes any output.
-    """
-    cite_sources = getattr(chatbot, "cite_sources", True)
-
-    # Redact PII from user messages before they reach the LLM when enabled.
-    # Lazy import avoids a module-level cycle (pii_filter_service imports
-    # HayhooksMessage from this module).
-    if getattr(chatbot, "pii_filter_enabled", False):
-        from app.services.pii_filter_service import redact_messages
-
-        messages, mapping = await redact_messages(messages)
-        if pii_unredact_map is not None:
-            pii_unredact_map.update(mapping)
-        if mapping:
-            # Log placeholder keys
-            logger.info(
-                "PII filter: redacted %d placeholder(s), sent %s to the LLM",
-                len(mapping),
-                sorted(mapping),
-            )
-
-    async for chunk in chat_with_kb_stream(
-        messages, knowledgebase_id, chatbot, session, source_doc_token, cite_sources
-    ):
-        yield chunk
+    index_name: str
+    embedding_config: EmbeddingWireConfig
+    knowledge_only_file_ids: list[str]
 
 
-async def chat_with_kb_stream(
+def kb_stream_target(session: Session, knowledgebase: KnowledgeBase) -> KbStreamTarget:
+    """Read the stream inputs of a knowledge base already checked by
+    ``ensure_chatbot_ready``. The embedding config comes from the collection's
+    stored manifest (what it was actually built with), not the current desired
+    one, so a model swap stays correct until this KB is reindexed; unstamped
+    collections fall back to the desired config."""
+    return KbStreamTarget(
+        index_name=str(knowledgebase.id),
+        embedding_config=wire_config_for_manifest(knowledgebase.index_manifest),
+        knowledge_only_file_ids=LibraryService(session).get_knowledge_only_file_ids(
+            knowledgebase.id
+        ),
+    )
+
+
+async def stream_kb_answer(
     messages: list[HayhooksMessage],
     target: KbStreamTarget,
     persona: str | None,
@@ -448,33 +436,19 @@ async def chat_with_kb_stream(
     prompt. Callers that need to extend the persona (supervised rooms add the
     teacher's instructions) build it themselves and pass it here.
 
-    if not knowledgebase:
-        raise HTTPException(status_code=404, detail="Knowledge base not found")
-
-    if knowledgebase.status != KnowledgeBaseStatus.READY:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Knowledge base is not ready for querying. Current status: {knowledgebase.status}",
-        )
-
-    conversation_history = messages
-    persona = get_persona_for_chatbot(chatbot)
-    index_name = str(knowledgebase_id)
-
-    # Query with the model this collection was actually built with (its stored
-    # manifest), not the current desired one, so a model swap stays correct
-    # until this KB is reindexed. Falls back to desired when unstamped.
-    embedding_config = wire_config_for_manifest(knowledgebase.index_manifest)
-
-    # KB status was already checked above, skip the redundant Hayhooks
+    ``messages`` go to the LLM as given: when the chatbot's PII filter is on,
+    callers redact them first (see ``pii_filter_service.redact_messages``).
+    """
+    # KB status was already checked by the caller, skip the redundant Hayhooks
     # collection check; doing both doubles load under concurrency.
     async for chunk in chat_with_hayhooks_stream(
-        index_name=index_name,
-        conversation_history=conversation_history,
+        index_name=target.index_name,
+        conversation_history=messages,
         persona=persona,
         source_doc_token=source_doc_token,
         skip_validation=True,
         cite_sources=cite_sources,
-        embedding_config=embedding_config,
+        embedding_config=target.embedding_config,
+        knowledge_only_file_ids=target.knowledge_only_file_ids,
     ):
         yield chunk

@@ -26,7 +26,13 @@ def get_db() -> Generator[Session]:
         yield session
 
 
-SessionDep = Annotated[Session, Depends(get_db)]
+# The session closes when the endpoint function returns, before the response
+# is sent. With FastAPI's default ("request") scope it would stay open until a
+# streamed response ends, and a read made before streaming would keep its
+# pooled connection "idle in transaction" for the whole stream. Code that runs
+# while a response streams must not use this session or the ORM objects it
+# loaded; it reads what it needs before returning, or opens its own session.
+SessionDep = Annotated[Session, Depends(get_db, scope="function")]
 # HTTPBearer(auto_error=False) returns None when no credentials are provided,
 # so the dependency type itself must include None. Wrapping the alias with
 # `| None` outside the Annotated would hide the Depends marker from FastAPI's

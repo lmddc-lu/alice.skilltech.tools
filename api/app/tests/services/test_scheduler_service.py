@@ -83,6 +83,36 @@ class TestSchedulerServiceWeekly:
         finally:
             service.scheduler.shutdown(wait=False)
 
+    def test_logs_only_new_or_changed_schedule(
+        self,
+        service: SchedulerService,
+        chatbot_id: uuid.UUID,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # the reconciler re-registers unchanged schedules every 2 min
+        service.scheduler.start(paused=True)
+        try:
+            with caplog.at_level("INFO", logger="app.services.scheduler_service"):
+                for hour in (6, 6, 8):
+                    service.schedule_chatbot_reindex(
+                        chatbot_id,
+                        frequency=ReindexFrequency.WEEKLY.value,
+                        hour=hour,
+                        minute=0,
+                        day_of_week=0,
+                    )
+
+            scheduled = [
+                r.getMessage()
+                for r in caplog.records
+                if r.getMessage().startswith("Scheduled chatbot")
+            ]
+            assert len(scheduled) == 2
+            assert "hour=6" in scheduled[0]
+            assert "hour=8" in scheduled[1]
+        finally:
+            service.scheduler.shutdown(wait=False)
+
     def test_rejects_missing_day_of_week(
         self, service: SchedulerService, chatbot_id: uuid.UUID
     ) -> None:

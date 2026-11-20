@@ -3,6 +3,7 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncGenerator
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Request
@@ -24,10 +25,14 @@ from app.services.citation_service import (
     fetch_and_encode_citations,
 )
 from app.services.openai_stream_format import DONE_LINE, transform_stream_chunk
+from app.services.persona_service import get_persona_for_chatbot
+from app.services.pii_filter_service import redact_messages
 from app.services.rag_service import (
     HayhooksMessage,
-    chat_with_knowledgebase_stream,
+    KbStreamTarget,
     get_session_sources,
+    kb_stream_target,
+    stream_kb_answer,
 )
 from app.services.stream_guard import SSE_HEADERS, stream_with_error_reporting
 
@@ -45,6 +50,21 @@ class OpenAIChatRequest(BaseModel):
     messages: list[OpenAIChatMessage]
     model: str = "default"
     stream: bool = False
+    # non-streaming only: also return every retrieved chunk in rank order,
+    # with its text, for evaluating retrieval (e.g. benchmarks)
+    include_retrieved_chunks: bool = False
+
+
+@dataclass(frozen=True)
+class _AnswerInputs:
+    """The chatbot values an answer needs, read while the request session is
+    open: it closes when the endpoint returns, before a streamed answer runs."""
+
+    chatbot_id: uuid.UUID
+    chatbot_name: str
+    target: KbStreamTarget
+    persona: str | None
+    cite_sources: bool
 
 
 def _resolve_chatbot(session: Session, token: str) -> Chatbot:
@@ -85,8 +105,16 @@ async def chat_completions(
 ) -> Response:
     token = _extract_bearer_token(authorization)
     chatbot = _resolve_chatbot(session, token)
+    kb = ensure_chatbot_ready(session, chatbot)
 
     ChatbotRepository(session).increment_chat_request_count(chatbot.id)
+    inputs = _AnswerInputs(
+        chatbot_id=chatbot.id,
+        chatbot_name=chatbot.name,
+        target=kb_stream_target(session, kb),
+        persona=get_persona_for_chatbot(chatbot),
+        cite_sources=bool(chatbot.cite_sources),
+    )
 
     source_doc_token = f"alice-{uuid.uuid4()}"
     messages: list[HayhooksMessage] = [
@@ -113,22 +141,21 @@ async def chat_completions(
 
 
 def _streaming_response(
-    chatbot: Chatbot,
+    inputs: _AnswerInputs,
     messages: list[HayhooksMessage],
     source_doc_token: str,
-    session: Session,
 ) -> StreamingResponse:
     response_id = f"chatcmpl-{uuid.uuid4()}"
     created = int(time.time())
 
     async def generate() -> AsyncGenerator[bytes]:
         collected_text = []
-        stream = chat_with_knowledgebase_stream(
-            messages=messages,
-            knowledgebase_id=str(chatbot.knowledge_base_id),
-            chatbot=chatbot,
-            session=session,
-            source_doc_token=source_doc_token,
+        stream = stream_kb_answer(
+            messages,
+            inputs.target,
+            inputs.persona,
+            source_doc_token,
+            inputs.cite_sources,
         )
         async for chunk in stream:
             if not chunk:
@@ -137,7 +164,7 @@ def _streaming_response(
             # Rewrite each chunk's id/created/model, and drop any upstream
             # [DONE]; collect the assistant text for citation matching.
             out, content = transform_stream_chunk(
-                text, chatbot.name, response_id, created
+                text, inputs.chatbot_name, response_id, created
             )
             if content:
                 collected_text.append(content)
@@ -169,18 +196,22 @@ def _streaming_response(
 
 
 async def _non_streaming_response(
-    chatbot: Chatbot,
+    inputs: _AnswerInputs,
     messages: list[HayhooksMessage],
     source_doc_token: str,
     include_retrieved_chunks: bool,
 ) -> dict[str, Any]:
     collected: list[str] = []
-    stream = chat_with_knowledgebase_stream(
-        messages=messages,
-        knowledgebase_id=str(chatbot.knowledge_base_id),
-        chatbot=chatbot,
-        session=session,
-        source_doc_token=source_doc_token,
+    stream = record_chat_completion_errors(
+        stream_kb_answer(
+            messages,
+            inputs.target,
+            inputs.persona,
+            source_doc_token,
+            inputs.cite_sources,
+        ),
+        inputs.chatbot_id,
+        ChatEndpoint.OPENAI_COMPAT,
     )
     async for chunk in stream:
         if not chunk:
@@ -217,7 +248,7 @@ async def _non_streaming_response(
         "id": f"chatcmpl-{uuid.uuid4()}",
         "object": "chat.completion",
         "created": int(time.time()),
-        "model": chatbot.name,
+        "model": inputs.chatbot_name,
         "choices": [
             {
                 "index": 0,

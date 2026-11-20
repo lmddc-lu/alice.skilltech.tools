@@ -255,16 +255,22 @@ class SchedulerService:
         else:
             raise ValueError(f"Unsupported frequency: {frequency!r}")
 
+        job_id = _chatbot_reindex_job_id(chatbot_id)
+        existing = self.scheduler.get_job(job_id)
         self.scheduler.add_job(
             self._run_chatbot_reindex,
             trigger,
             args=[chatbot_id],
-            id=_chatbot_reindex_job_id(chatbot_id),
+            id=job_id,
             name=f"{frequency.capitalize()} reindex for chatbot {chatbot_id}",
             replace_existing=True,
             misfire_grace_time=60 * 60,  # 1h grace if worker was down
             coalesce=True,
         )
+        # The reconciler re-registers every schedule every 2 min on each
+        # worker; log only when the schedule is new or its trigger changed.
+        if existing is not None and str(existing.trigger) == str(trigger):
+            return
         logger.info(
             f"Scheduled chatbot {chatbot_id} reindex ({frequency}): "
             f"{description} hour={hour} minute={minute} tz={tz.key}"

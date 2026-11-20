@@ -135,6 +135,10 @@ class Settings(BaseSettings):
 
     HAYSTACK_INFERENCE_URL: str
     HAYSTACK_INGESTION_URL: str
+    # Chat answers streamed at once by one uvicorn worker; the API runs 8
+    # workers. A slot is held for the whole answer, so a request beyond the
+    # cap waits for one to free up before anything streams.
+    HAYSTACK_INFERENCE_CONCURRENCY: int = 4
 
     # Index build configuration. These describe how Qdrant collections are
     # built by the rag-pipeline and must mirror its config; they let the API

@@ -23,7 +23,6 @@ from app.models.tables import DataSource, UploadedFile, User
 from app.repositories.datasource import DataSourceRepository
 from app.repositories.uploaded_file import UploadedFileRepository
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 

@@ -39,7 +39,6 @@ def _job_age_seconds(job: Job, until: datetime) -> float:
     return (until - job.created_at).total_seconds()
 
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 

@@ -60,6 +60,8 @@ services:
     ports:
       - "1416:1416"
     environment:
+      - HAYHOOKS_RUNTIME_DEPLOY_ENABLED=false
+      - HAYHOOKS_STARTUP_DEPLOY_STRATEGY=sequential
       - REDIS_URL=redis://valkey:6379/0
       - SESSION_TTL=${SESSION_TTL:-3600}
       - ENABLE_SESSION_STORAGE=${ENABLE_SESSION_STORAGE:-true}
@@ -113,6 +115,11 @@ services:
     ports:
       - "1417:1416"
     environment:
+      # Disable the runtime /deploy and /undeploy routes: they run arbitrary code and pipelines are loaded from the image.
+      - HAYHOOKS_RUNTIME_DEPLOY_ENABLED=false
+      # Load startup pipelines one at a time: the parallel default races on module
+      # imports and can leave a worker serving without rag_query.
+      - HAYHOOKS_STARTUP_DEPLOY_STRATEGY=sequential
       - REDIS_URL=redis://valkey:6379/0
       - SESSION_TTL=${SESSION_TTL:-3600}
       - ENABLE_SESSION_STORAGE=${ENABLE_SESSION_STORAGE:-true}

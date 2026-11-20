@@ -43,10 +43,11 @@ services:
       - ./rag-pipeline/src/pipeline_wrappers:/pipelines
       - ./rag-pipeline/src/imports:/python
     environment:
+      - HAYHOOKS_RUNTIME_DEPLOY_ENABLED=false
+      - HAYHOOKS_STARTUP_DEPLOY_STRATEGY=sequential
       - HAYHOOKS_PIPELINES_DIR=/pipelines
       - HAYHOOKS_ADDITIONAL_PYTHON_PATH=/python
       - HAYHOOKS_DEPLOY_CONCURRENCY=parallel
-      - HAYHOOKS_STARTUP_DEPLOY_WORKERS=4
       - HAYHOOKS_LOG_LEVEL=INFO
       - REDIS_URL=redis://valkey:6379/0
       - SESSION_TTL=${SESSION_TTL:-3600}

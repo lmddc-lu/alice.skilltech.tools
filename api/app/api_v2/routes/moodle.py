@@ -8,7 +8,6 @@ from app.api_v2.deps import MoodleServiceDep, UserDep
 from app.models.enums import UserRole
 from app.models.schemas import MoodleCourseInfo
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["moodle"])
