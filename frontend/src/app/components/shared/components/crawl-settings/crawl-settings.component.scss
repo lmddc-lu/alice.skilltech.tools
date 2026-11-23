@@ -1,0 +1,54 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.crawl-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.crawl-toggle,
+.crawl-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--gray-700);
+}
+
+.crawl-field {
+  select,
+  input {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--gray-300);
+    border-radius: var(--border-radius);
+    background: var(--white);
+    font-family: inherit;
+    font-size: 0.8rem;
+  }
+
+  input {
+    width: 64px;
+
+    &.invalid {
+      border-color: var(--error-color);
+    }
+  }
+}
+
+.crawl-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #b91c1c;
+}
+
+.crawl-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--gray-500);
+}

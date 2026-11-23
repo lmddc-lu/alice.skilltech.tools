@@ -6,12 +6,13 @@ Alice is built around the principle of only using open-source components and run
 
 ## Overview
 
-Alice is made of two Docker Compose stacks:
+Alice is made of three Docker Compose stacks:
 
 - **Main stack**: `docker-compose.yml` at the repo root. Runs the frontend, API, sync worker, PostgreSQL, Redis, RabbitMQ, and a bundled Garage instance for S3-compatible storage.
 - **RAG pipeline**: `services/docker-compose-full.yml`, or `docker-compose-full-gpu.yml` if you have a GPU. Runs Haystack, Docling Serve, Qdrant, and the PII filter.
+- **Page fetcher**: `services/firecrawl/docker-compose.yml`. Runs [Firecrawl](https://github.com/firecrawl/firecrawl), which fetches the web pages added as sources.
 
-It is recommended to run the RAG pipeline on a machine with a GPU to accelerate document parsing. In this setup, we will setup both stacks on the same machine, but they can be separated as long as they are on the same network.
+It is recommended to run the RAG pipeline on a machine with a GPU to accelerate document parsing. In this guide, the main stack and the RAG pipeline run on the same machine, but they can be separated as long as the main stack can reach the pipeline's ports (`HAYSTACK_URL`, `HAYSTACK_INFERENCE_URL`, `HAYSTACK_INGESTION_URL`). The page fetcher runs on its own server.
 
 ## Requirements
 
@@ -26,6 +27,27 @@ It is recommended to run the RAG pipeline on a machine with a GPU to accelerate 
 2. Copy the environment template: `cp .env.example .env`.
 3. Edit `.env`. At minimum, fill in the **OAuth / OIDC** section with the credentials from your OIDC provider.
 4. If you are using the bundled Garage, follow the [Garage quick-start](https://garagehq.deuxfleurs.fr/documentation/quick-start/) to create a `.garage_conf/garage.toml` file. If you are bringing your own S3, remove the Garage service from `docker-compose.yml`.
+5. Fill in the **Firecrawl** section (`FIRECRAWL_URL`, `FIRECRAWL_API_KEY`) with the page fetcher set up in the next step. The sync worker does not start without them.
+
+## Set up the page fetcher
+
+Run the page fetcher on its own server with its own public IP, so the page requests it makes on behalf of teachers do not come from the Alice servers. Its Firecrawl API has no authentication of its own; the bundled Caddy proxy only lets the Alice servers' IPs through, with the shared token.
+
+1. On that server, copy the `services/firecrawl` folder of the repository and create its environment: `cp .env.example .env`.
+2. Edit `.env`: set `FIRECRAWL_DOMAIN` to the server's public hostname (Caddy gets a TLS certificate for it), `FIRECRAWL_API_KEY` to a long random token, `FIRECRAWL_ALLOWED_IPS` to the public IPs of the Alice hosts running the sync worker, and `FIRECRAWL_POSTGRES_PASSWORD`.
+3. Start it: `docker compose up -d`.
+4. Check it from an Alice host:
+
+   ```bash
+   curl -X POST https://<FIRECRAWL_DOMAIN>/v2/scrape \
+     -H "Authorization: Bearer <FIRECRAWL_API_KEY>" \
+     -H "Content-Type: application/json" \
+     -d '{"url": "https://example.com", "formats": ["markdown"]}'
+   ```
+
+   The answer is a JSON document with `"success": true` and the page's markdown.
+
+In the main stack's `.env`, set `FIRECRAWL_URL=https://<FIRECRAWL_DOMAIN>` and the same `FIRECRAWL_API_KEY`.
 
 ## 2. Start the main stack
 

@@ -51,6 +51,64 @@ class Settings(BaseSettings):
     # (tests, local scripts).
     RATELIMIT_STORAGE_URI: str = "memory://"
 
+    # Pub/sub fan-out for supervised-session live updates (SSE) across
+    # uvicorn workers. The compose files point this at the shared valkey
+    # service on its own database, separate from the rate-limit counters;
+    # memory:// keeps events in-process and only fits single-process runs
+    # (tests, local scripts).
+    EVENT_BUS_URL: str = "memory://"
+
+    # Custom persona length. The persona is part of the system prompt, so it
+    # competes with the retrieved sources, the history and the question for
+    # the LLM context window (LLM_CONTEXT_WINDOW of the rag-pipeline); 40k
+    # characters is about 11k tokens of a 64k window. Mirrored in the
+    # frontend (core/chat-limits.ts).
+    CHATBOT_PERSONA_MAX_CHARS: int = 40_000
+
+    # Total size of a user's library files (uploads, text entries, imported
+    # files), so one user cannot fill the object store and the indexing
+    # queue on their own. Web pages have their own page budget.
+    LIBRARY_STORAGE_LIMIT_BYTES: int = 1024**3
+
+    # Library web pages need a Firecrawl server (FIRECRAWL_* on the workers).
+    # Without one, set URL_SOURCES_ENABLED=false: pages can no longer be
+    # added or fetched, and pages already linked to chatbots keep answering
+    # from their stored copies.
+    URL_SOURCES_ENABLED: bool = True
+
+    # Library web pages. A crawl follows at most CRAWL_MAX_DEPTH link hops
+    # and asks for at most CRAWL_MAX_PAGES pages. Page budgets count a single
+    # page as 1 and a crawl as its page cap: CHATBOT_MAX_PAGES across the web
+    # pages linked to one chatbot, LIBRARY_MAX_PAGES across a user's library.
+    # Admins get the URL_ADMIN_* values instead.
+    URL_CRAWL_MAX_DEPTH: int = Field(default=2, ge=1)
+    URL_CRAWL_MAX_PAGES: int = Field(default=25, ge=1)
+    URL_CHATBOT_MAX_PAGES: int = Field(default=50, ge=1)
+    URL_LIBRARY_MAX_PAGES: int = Field(default=200, ge=1)
+    URL_ADMIN_CRAWL_MAX_DEPTH: int = Field(default=5, ge=1)
+    URL_ADMIN_CRAWL_MAX_PAGES: int = Field(default=100, ge=1)
+    URL_ADMIN_CHATBOT_MAX_PAGES: int = Field(default=200, ge=1)
+    URL_ADMIN_LIBRARY_MAX_PAGES: int = Field(default=1000, ge=1)
+    # Addresses one add request may carry, and the longest address accepted.
+    URL_ADD_MAX_URLS: int = Field(default=50, ge=1)
+    URL_MAX_LENGTH: int = Field(default=2048, ge=1)
+
+    # Supervised sessions. A session must end within MAX_HOURS of creation;
+    # rooms per session are capped to keep the dashboard and the printable
+    # hand-out usable. HISTORY_MAX_MESSAGES bounds the transcript slice sent
+    # to the LLM on each turn.
+    SUPERVISED_SESSION_MAX_HOURS: int = 24
+    SUPERVISED_MAX_ROOMS_PER_SESSION: int = 60
+    SUPERVISED_HISTORY_MAX_MESSAGES: int = 40
+    # End-of-room summaries: retried up to MAX_ATTEMPTS, then the transcript
+    # is deleted anyway.
+    SUPERVISED_SUMMARY_MAX_ATTEMPTS: int = 3
+    # SSE heartbeat cadence; must stay well under the 90 s idle cut-off of the
+    # global reverse proxy. Presence TTL is what "connected" means on the
+    # dashboard: a student stream refreshes it on every heartbeat.
+    SUPERVISED_SSE_HEARTBEAT_SECONDS: int = 15
+    SUPERVISED_PRESENCE_TTL_SECONDS: int = 45
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def all_cors_origins(self) -> list[str]:

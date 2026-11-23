@@ -1,0 +1,46 @@
+<div class="crawl-options">
+  <label class="crawl-toggle">
+    <input
+      type="checkbox"
+      class="st2"
+      [checked]="followLinks()"
+      (change)="followLinks.set($any($event.target).checked)"
+    />
+    <span>{{ 'library.urlFollowLinks' | translate }}</span>
+  </label>
+  @if (followLinks()) {
+  <label class="crawl-field">
+    {{ 'library.urlCrawlDepth' | translate }}
+    <select
+      [value]="crawlDepth()"
+      (change)="crawlDepth.set(+$any($event.target).value)"
+    >
+      @for (depth of depthOptions(); track depth) {
+      <option [value]="depth" [selected]="depth === crawlDepth()">{{ depth }}</option>
+      }
+    </select>
+  </label>
+  <label class="crawl-field">
+    {{ 'library.urlCrawlMaxPages' | translate }}
+    <input
+      type="number"
+      min="1"
+      [max]="limits().max_crawl_pages"
+      [value]="maxPages()"
+      (input)="maxPages.set(+$any($event.target).value)"
+      [class.invalid]="!maxPagesValid()"
+      [attr.aria-invalid]="!maxPagesValid()"
+      [attr.aria-describedby]="maxPagesValid() ? null : maxPagesErrorId"
+    />
+  </label>
+  }
+</div>
+
+@if (followLinks() && !maxPagesValid()) {
+<p class="crawl-error" [id]="maxPagesErrorId" role="alert">
+  {{ 'library.urlCrawlMaxPagesInvalid' | translate: { max: limits().max_crawl_pages } }}
+</p>
+}
+@if (followLinks()) {
+<p class="crawl-hint">{{ 'library.urlCrawlHint' | translate: { max: limits().max_crawl_pages } }}</p>
+}

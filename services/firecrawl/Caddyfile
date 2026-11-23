@@ -1,0 +1,11 @@
+# Only the Alice servers may call Firecrawl, and only with the shared token.
+# FIRECRAWL_ALLOWED_IPS is a space-separated list of IPs or CIDR ranges.
+{$FIRECRAWL_DOMAIN} {
+	@not_allowed not remote_ip {$FIRECRAWL_ALLOWED_IPS}
+	respond @not_allowed "Forbidden" 403
+
+	@no_token not header Authorization "Bearer {$FIRECRAWL_API_KEY}"
+	respond @no_token "Unauthorized" 401
+
+	reverse_proxy api:3002
+}

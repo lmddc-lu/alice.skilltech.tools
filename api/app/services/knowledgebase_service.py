@@ -13,6 +13,7 @@ from app.models.tables import (
     Chatbot,
     DataSource,
     KnowledgeBaseDatasourceLink,
+    LibraryUrl,
     UploadedFile,
     User,
 )
@@ -267,6 +268,30 @@ class KnowledgebaseService:
                 datasource_info["selected_files"] = resolved_files
                 logger.info(
                     f"Resolved {len(resolved_files)} files for FILE datasource {datasource.id}"
+                )
+
+            elif datasource.source_type == SourceType.URL:
+                resolved_urls = []
+                for url_id in SelectionService.extract_url_ids(selected_files):
+                    library_url = self.session.get(LibraryUrl, url_id)
+                    if library_url is None:
+                        logger.warning(f"Library URL {url_id} not found, skipping")
+                        continue
+                    if library_url.datasource_id != datasource.id:
+                        logger.warning(
+                            f"Library URL {url_id} does not belong to datasource "
+                            f"{datasource.id}, skipping"
+                        )
+                        continue
+                    # the worker reads the entry's stored pages by its id
+                    resolved_urls.append(
+                        {"url_id": str(library_url.id), "url": library_url.url}
+                    )
+
+                datasource_info["selected_files"] = resolved_urls
+                logger.info(
+                    f"Resolved {len(resolved_urls)} web pages for URL "
+                    f"datasource {datasource.id}"
                 )
 
             elif (

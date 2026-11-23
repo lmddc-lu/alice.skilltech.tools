@@ -400,15 +400,16 @@ class SchedulerService:
                         f"{chatbot_id} not found"
                     )
                     return
-                # if all Moodle datasources are gone, periodic reindex
-                # is pointless: file/free-text KBs reingest on user
-                # edits. skip rather than churning the worker.
-                if not IndexingService._get_moodle_datasource_ids(
+                # if all Moodle datasources and web pages are gone,
+                # periodic reindex is pointless: file/free-text KBs
+                # reingest on user edits. skip rather than churning the
+                # worker.
+                if not IndexingService._get_links_to_refresh(
                     session, chatbot.knowledge_base_id
                 ):
                     logger.info(
                         f"Scheduled reindex skipped: chatbot {chatbot_id} "
-                        f"no longer has any Moodle datasource"
+                        f"no longer has any Moodle datasource or web page"
                     )
                     return
                 indexing = IndexingService(broker)

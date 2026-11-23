@@ -196,6 +196,22 @@ SHARED ICON UTILITIES
   vertical-align: middle;
 }
 
+// Marks a feature still in beta, next to its title or label.
+.beta-badge {
+  display: inline-block;
+  flex-shrink: 0;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background-color: var(--primary-100, #dbeafe);
+  color: var(--primary-700, #1d4ed8);
+  vertical-align: middle;
+  margin-left: 0.25rem;
+}
+
 /* ========================================
 BUTTON SYSTEM
 ======================================== */
@@ -8274,7 +8290,12 @@ CHAT PAGE
             font-size: 0.75rem;
             flex-shrink: 0;
           }
-
+          
+          .citation-source-icon {
+            flex-shrink: 0;
+            opacity: 0.7;
+          }
+          
           .citation-filename {
             min-width: 0;
             overflow: hidden;

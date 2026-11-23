@@ -33,6 +33,7 @@ from app.repositories.datasource import (
     MoodleConfigRepository,
     NextCloudConfigRepository,
 )
+from app.services.url_sources import apply_fetch_failure, apply_fetch_report
 from app.services.url_validation import (
     UrlValidationError,
     validate_moodle_url,
@@ -108,10 +109,13 @@ class DatasourceService:
                 db_datasource.id, datasource.nextcloud_config
             )
 
-        elif datasource.source_type == SourceType.FILE:
+        elif datasource.source_type in (SourceType.FILE, SourceType.URL):
             db_datasource.sync_status = DataSourceSyncStatus.READY
             self.session.commit()
-            logger.info(f"Created FILE datasource: {datasource.name}")
+            logger.info(
+                f"Created {SourceType(datasource.source_type).name} datasource: "
+                f"{datasource.name}"
+            )
 
         return await self.get_datasource(db_datasource.id)
 
@@ -313,6 +317,9 @@ class DatasourceService:
         ):
             self.update_moodle_courses_metadata(current_ds, courses_metadata)
 
+        if current_ds.source_type == SourceType.URL:
+            apply_fetch_report(self.session, current_ds.id, message["url_entries"])
+
         self.session.commit()
         logger.info(f"Updated datasource {datasource_id} status: ready")
 
@@ -331,6 +338,13 @@ class DatasourceService:
 
         current_ds.sync_status = DataSourceSyncStatus.ERROR
         current_ds.last_sync_error = SyncErrorCode.FAILED
+        if current_ds.source_type == SourceType.URL:
+            apply_fetch_failure(
+                self.session,
+                current_ds.id,
+                [UUID(url_id) for url_id in message["url_ids"]],
+                error_message,
+            )
         self.session.commit()
         logger.info(
             f"Updated datasource {datasource_id} status: error - {error_message}"
@@ -430,10 +444,13 @@ class DatasourceService:
                 detail="You don't have permission to sync this datasource",
             )
 
-        if datasource.source_type == SourceType.FILE:
+        if datasource.source_type in (SourceType.FILE, SourceType.URL):
             raise HTTPException(
                 status_code=400,
-                detail="FILE datasources don't require content sync.",
+                detail=(
+                    f"{SourceType(datasource.source_type).name} datasources "
+                    "don't require content sync."
+                ),
             )
 
         if datasource.sync_status not in [

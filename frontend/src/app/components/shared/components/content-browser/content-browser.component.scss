@@ -219,6 +219,22 @@
       white-space: nowrap;
     }
 
+    .node-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .node-detail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.72rem;
+      font-weight: 400;
+      color: var(--gray-500, #6b7280);
+    }
+
     .node-meta {
       flex-shrink: 0;
       font-size: 0.7rem;
@@ -229,8 +245,24 @@
     }
 
     &[aria-selected='true'] .node-meta {
-      background: rgba(99, 102, 241, 0.1);
-      color: var(--primary-color, #6366f1);
+      background: var(--white);
+      color: var(--gray-700);
+    }
+
+    &.tone-warning .node-meta {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    &.tone-error {
+      .node-meta {
+        background: #fee2e2;
+        color: #b91c1c;
+      }
+
+      .node-detail {
+        color: #b91c1c;
+      }
     }
   }
 

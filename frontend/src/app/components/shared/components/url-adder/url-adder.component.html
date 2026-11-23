@@ -1,0 +1,48 @@
+<div class="url-adder">
+  <label class="url-adder-label" for="url-adder-input">
+    {{ 'library.urlPasteLabel' | translate }}
+  </label>
+  <textarea
+    id="url-adder-input"
+    class="url-textarea"
+    rows="5"
+    [value]="urlsText()"
+    (input)="urlsText.set($any($event.target).value)"
+    [placeholder]="'library.urlPlaceholder' | translate"
+  ></textarea>
+  <p class="url-adder-hint">{{ 'library.urlHint' | translate }}</p>
+  @if (extraUrls() > 0) {
+  <p class="url-adder-error" role="alert">
+    {{ 'library.urlTooMany' | translate: { max: limits().urls_per_add, count: extraUrls() } }}
+  </p>
+  }
+
+  <app-crawl-settings
+    [limits]="limits()"
+    [(followLinks)]="followLinks"
+    [(crawlDepth)]="crawlDepth"
+    [(maxPages)]="maxPages"
+  />
+
+  @if (error()) {
+  <p class="url-adder-error" role="alert">{{ error() }}</p>
+  }
+  @if (rejected().length > 0) {
+  <ul class="url-adder-rejected" role="alert">
+    @for (entry of rejected(); track entry.url) {
+    <li>
+      <span class="rejected-url">{{ entry.url }}</span>
+      <span class="rejected-detail" [title]="entry.detail">
+        {{ 'library.urlRejected.' + entry.reason | translate }}
+      </span>
+    </li>
+    }
+  </ul>
+  }
+
+  <!-- terms of use: read last, just above the add button -->
+  <p class="url-usage-warning" role="note">
+    <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+    <span>{{ 'library.urlUsageWarning' | translate }}</span>
+  </p>
+</div>

@@ -166,15 +166,16 @@ def set_reindex_schedule(
         # the rules above require both
         assert payload.frequency is not None and payload.hour is not None
         # scheduled reindex only makes sense for remote sources that
-        # can drift. file/free-text KBs are reingested on every edit.
-        if not IndexingService._get_moodle_datasource_ids(
+        # can drift (Moodle courses, web pages). file/free-text KBs are
+        # reingested on every edit.
+        if not IndexingService._get_links_to_refresh(
             session, chatbot.knowledge_base_id
         ):
             raise HTTPException(
                 status_code=400,
                 detail=(
                     "Scheduled reindex requires at least one Moodle datasource "
-                    "on the chatbot's knowledge base"
+                    "or web page on the chatbot's knowledge base"
                 ),
             )
         chatbot.reindex_schedule_enabled = True

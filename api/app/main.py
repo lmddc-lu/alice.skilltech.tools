@@ -23,6 +23,7 @@ from app.core.rate_limit import limiter
 from app.repositories.job import JobRepository
 from app.services.messaging_service import broadcast_job_cancellations
 from app.services.scheduler_service import scheduler_service
+from app.services.url_sources import fail_interrupted_fetches
 from app.services.url_validation import log_effective_allowlists
 
 configure_logging()
@@ -40,8 +41,10 @@ if settings.SENTRY_DSN and settings.ENVIRONMENT != "local":
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     log_effective_allowlists()
-    # mark jobs left running/pending from before reboot as stalled
+    # mark jobs left running/pending and web page fetches left in flight
+    # from before reboot as stalled / failed
     with Session(engine) as session:
+        fail_interrupted_fetches(session)
         job_repo = JobRepository(session)
         stalled = job_repo.mark_all_running_as_stalled()
         if stalled:

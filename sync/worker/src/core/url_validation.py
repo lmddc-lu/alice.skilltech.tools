@@ -59,13 +59,15 @@ class ValidatedUrl:
     is_literal_ip: bool
 
 
-def _parse_allowlists() -> tuple[set[str], list[ipaddress._BaseNetwork]]:
+def _parse_allowlists() -> tuple[
+    set[str], list[ipaddress.IPv4Network | ipaddress.IPv6Network]
+]:
     """Parse the allowlist env vars. Invalid entries are logged and dropped."""
     domains_raw = os.environ.get("MOODLE_ALLOWED_DOMAINS", "")
     domains = {d.strip().lower() for d in domains_raw.split(",") if d.strip()}
 
     networks_raw = os.environ.get("MOODLE_ALLOWED_NETWORKS", "")
-    networks: list[ipaddress._BaseNetwork] = []
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
     for entry in (n.strip() for n in networks_raw.split(",")):
         if not entry:
             continue

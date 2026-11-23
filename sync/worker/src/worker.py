@@ -39,6 +39,7 @@ from core.source_adapter import (
     attached_course_results,
 )
 from core.source_types import SourceType
+from core.url_adapter import UrlSourceAdapter
 from core.url_validation import log_effective_allowlists
 from messaging.progress import ProgressPublisher
 from messaging.rabbitmq import (
@@ -290,6 +291,14 @@ class JobCancelledException(Exception):
         super().__init__(f"Job {job_id} was cancelled")
 
 
+def _url_fetch_ids(message: dict) -> dict:
+    """Entries of a URL pool fetch, so the API can mark them failed instead
+    of leaving them fetching. Empty for any other metadata sync."""
+    if "urls" not in message:
+        return {}
+    return {"url_ids": [entry["url_id"] for entry in message["urls"]]}
+
+
 class SyncWorker:
     def __init__(self, config: Config):
         self.config = config
@@ -308,6 +317,7 @@ class SyncWorker:
             SourceType.MOODLE: self.moodle,
             SourceType.NEXTCLOUD: NextCloudSourceAdapter(self.config, self.storage),
             SourceType.FILE: FileSourceAdapter(self.config, self.storage),
+            SourceType.URL: UrlSourceAdapter(self.config, self.storage),
         }
         log_effective_allowlists()
 
@@ -337,6 +347,7 @@ class SyncWorker:
                 SourceType.MOODLE: moodle,
                 SourceType.NEXTCLOUD: NextCloudSourceAdapter(config, storage),
                 SourceType.FILE: FileSourceAdapter(config, storage),
+                SourceType.URL: UrlSourceAdapter(config, storage),
             }
             self.__dict__["adapters"] = registry
         return registry[source_type]
@@ -413,14 +424,17 @@ class SyncWorker:
                 if not owner_id:
                     raise ValueError("owner_id is required in metadata sync message")
 
-                courses_metadata = self._get_adapter(source_type).sync_metadata(
-                    message, force
-                )
+                metadata = self._get_adapter(source_type).sync_metadata(message, force)
 
+                # a URL pool's metadata sync is a fetch of its web pages;
+                # the API reads one report per entry from url_entries
+                result_key = (
+                    "url_entries" if source_type == SourceType.URL else "courses"
+                )
                 completion_message = {
                     "job_id": job_id,
                     "datasource_id": datasource_id,
-                    "courses": courses_metadata,
+                    result_key: metadata,
                     "operation": "metadata_sync",
                 }
                 # the message was acked at claim (at-most-once, see
@@ -1544,6 +1558,7 @@ class SyncWorker:
                     **base,
                     "datasource_id": message.get("datasource_id"),
                     "operation": "metadata_sync",
+                    **_url_fetch_ids(message),
                 },
             )
         if routing_key == QueueNames.CONTENT_SYNC:

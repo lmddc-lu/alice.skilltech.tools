@@ -47,6 +47,19 @@ class SelectionService:
         return course_ids
 
     @staticmethod
+    def extract_url_ids(selections: list[str]) -> list[UUID]:
+        """Extract library URL UUIDs from selections like 'url:uuid'."""
+        url_ids = []
+        for selection in selections:
+            if selection.startswith("url:"):
+                try:
+                    url_id = UUID(selection.split(":", 1)[1])
+                    url_ids.append(url_id)
+                except (ValueError, IndexError):
+                    logger.warning(f"Invalid url selection format: {selection}")
+        return url_ids
+
+    @staticmethod
     def build_file_selection(file_id: UUID) -> str:
         """Build a file selection string from a file UUID."""
         return f"file:{file_id}"
@@ -65,6 +78,16 @@ class SelectionService:
     def build_course_selections(course_ids: list[str]) -> list[str]:
         """Build course selection strings from a list of course IDs."""
         return [f"course:{course_id}" for course_id in course_ids]
+
+    @staticmethod
+    def build_url_selection(url_id: UUID) -> str:
+        """Build a url selection string from a library URL UUID."""
+        return f"url:{url_id}"
+
+    @staticmethod
+    def build_url_selections(url_ids: list[UUID]) -> list[str]:
+        """Build url selection strings from a list of library URL UUIDs."""
+        return [f"url:{url_id}" for url_id in url_ids]
 
     @staticmethod
     def serialize_selections(selections: list[str]) -> str:

@@ -103,15 +103,7 @@ def get_chatbot_text_entry(
     if not uploaded_file.is_free_text:
         raise HTTPException(status_code=400, detail="File is not a text entry")
 
-    storage = StorageManager()
-    try:
-        response = storage.client.get_object(
-            bucket_name=storage.bucket_name,
-            object_name=uploaded_file.storage_path,
-        )
-        content = response.read().decode("utf-8")
-    except Exception:
-        raise HTTPException(status_code=500, detail="Failed to load text content")
+    content = read_stored_text(uploaded_file.storage_path)
 
     # strip .txt so the user sees the title they originally entered
     title = uploaded_file.original_filename

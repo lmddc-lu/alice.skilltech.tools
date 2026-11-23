@@ -326,9 +326,11 @@ export class ChatbotSettingsComponent {
   }
 
   // Backend rejects reindex scheduling for file-only KBs since file edits
-  // already trigger a reingest.
-  hasMoodleDatasource = computed(() =>
-    this.chatbot().datasource_types.includes('MOODLE')
+  // already trigger a reingest; Moodle courses and web pages can drift.
+  hasRemoteDatasource = computed(() =>
+    this.chatbot().datasource_types.some(
+      (type) => type === 'MOODLE' || type === 'URL'
+    )
   );
 
   scheduleEnabled = signal(false);

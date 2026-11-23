@@ -79,6 +79,60 @@ class DataSourceSyncStatus(StrEnum):
     ERROR = "error"
 
 
+class UrlFetchStatus(StrEnum):
+    """Fetch state of one library web page (a single page or a crawl)."""
+
+    # added, never fetched
+    PENDING = "pending"
+    # a fetch job is on its way to the worker or running there
+    FETCHING = "fetching"
+    # the last fetch produced at least one usable page
+    READY = "ready"
+    # the last fetch produced no usable page; stored pages, if any, are kept
+    FAILED = "failed"
+
+
+class UrlPageFailureReason(StrEnum):
+    """Why a web page could not be used. Values are the wire protocol.
+
+    Mirrored by PageFailureReason in sync/worker/src/core/firecrawl_client.py.
+    """
+
+    UNREACHABLE = "unreachable"
+    NOT_FOUND = "not_found"
+    # also covers most sign-in walls: the page fetcher reports a 401 the
+    # same way as an anti-bot refusal
+    BLOCKED = "blocked"
+    LOGIN_REQUIRED = "login_required"
+    NOTHING_EXTRACTABLE = "nothing_extractable"
+    UNSUPPORTED_CONTENT = "unsupported_content"
+    FETCH_FAILED = "fetch_failed"
+    # the page fetcher itself could not be reached; the page is not at fault
+    FETCHER_UNAVAILABLE = "fetcher_unavailable"
+
+
+class UrlRejectionReason(StrEnum):
+    """Why a pasted web page address was not added to the library.
+
+    Returned per line so the frontend shows a translated reason.
+    """
+
+    # empty, malformed, or without a hostname
+    INVALID_URL = "invalid_url"
+    # longer than URL_MAX_LENGTH
+    TOO_LONG = "too_long"
+    # carries a user name or password (https://user:pass@host)
+    HAS_CREDENTIALS = "has_credentials"
+    NOT_HTTPS = "not_https"
+    # the hostname does not exist or DNS did not answer
+    UNRESOLVABLE = "unresolvable"
+    # a literal IP or a name resolving to a private/reserved address
+    PRIVATE_ADDRESS = "private_address"
+    DUPLICATE = "duplicate"
+    # the library page budget has no room for this entry
+    LIBRARY_FULL = "library_full"
+
+
 class ReindexFrequency(StrEnum):
     """Cadence options for a chatbot's scheduled reindex.
 

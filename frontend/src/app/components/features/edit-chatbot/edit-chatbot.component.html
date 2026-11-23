@@ -620,13 +620,6 @@
     [linkedCourses]="linkedCourses()"
     (closed)="handleMoodleContentBrowserClose()"
   />
-  } @if (isModalOpen()) {
-  <app-moodle-courses-modal
-    [chatbotId]="$safeNavigationMigration(chatbot()?.id)!"
-    [isOpen]="isModalOpen()"
-    (closed)="handleModalClose()"
-    (saved)="handleCoursesSaved()"
-  />
   }
   @if (showFileContentBrowser()) {
   <app-file-content-browser
@@ -636,8 +629,8 @@
     (closed)="handleFileContentBrowserClose()"
   />
   }
-  @if (showFileManager()) {
-  <app-file-manager-modal
+  @if (showUrlContentBrowser()) {
+  <app-url-content-browser
     [chatbotId]="$safeNavigationMigration(chatbot()?.id)!"
     [isOpen]="showUrlContentBrowser()"
     [urls]="browsedUrls()"

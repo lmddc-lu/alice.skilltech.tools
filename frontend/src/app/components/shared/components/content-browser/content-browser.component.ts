@@ -16,6 +16,10 @@ export interface TreeNode {
   icon: string;
   type: string;
   meta?: string;
+  // second, muted line under the name
+  detail?: string;
+  // colours the meta and detail, e.g. an item that could not be used
+  tone?: 'warning' | 'error';
   children?: TreeNode[];
   expanded?: boolean;
   data?: Record<string, unknown>;

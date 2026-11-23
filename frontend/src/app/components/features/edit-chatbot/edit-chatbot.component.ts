@@ -17,15 +17,19 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ChatbotItem, ChatbotFile, ChatbotPersonaType, ChatbotStatus, JobFile, JobPhase, JobProgress, MoodleCourseInfo } from '../../../interfaces/chatbot-i';
-import { ChatbotService } from '../../../services/chatbot/chatbot.service';
-import { AuthService } from '../../../services/core/auth.service';
+import { ChatbotItem, ChatbotFile, ChatbotPersonaType, ChatbotStatus, ChatbotUpdate, SyncErrorCode, JobFile, JobFileErrorCode, JobPhase, JobProgress, MoodleCourseInfo } from '../../../interfaces/chatbot-i';
+import {
+  ChatbotService,
+  ChatbotUrlSource,
+} from '../../../services/chatbot/chatbot.service';
 import { MoodleCoursesService } from '../../../services/courses/moodle-courses.service';
 import { ChatInterfaceComponent } from '../../shared/chat-interface/chat-interface.component';
 import { AddSourcesModalComponent } from '../../shared/components/add-sources-modal/add-sources-modal.component';
 import { QrCodeModalComponent } from '../../shared/components/qr-code-modal/qr-code-modal.component';
 import { MoodleContentBrowserComponent } from '../../shared/components/moodle-content-browser/moodle-content-browser.component';
 import { FileContentBrowserComponent } from '../../shared/components/file-content-browser/file-content-browser.component';
+import { UrlContentBrowserComponent } from '../../shared/components/url-content-browser/url-content-browser.component';
+import { ChatbotAppearanceComponent } from './chatbot-appearance/chatbot-appearance.component';
 import { ChatbotSettingsComponent } from './chatbot-settings/chatbot-settings.component';
 import { ContentSourcesComponent } from './content-sources/content-sources.component';
 import {
@@ -53,6 +57,8 @@ interface PersonaCard {
     QrCodeModalComponent,
     MoodleContentBrowserComponent,
     FileContentBrowserComponent,
+    UrlContentBrowserComponent,
+    ChatbotAppearanceComponent,
     ChatbotSettingsComponent,
     ReindexConfirmDialogComponent,
     ConfirmDialogComponent,
@@ -167,6 +173,7 @@ export class EditChatbotComponent implements OnInit {
           this.jobStartedAt.set(null);
           this.filesExpanded.set(false);
           this.loadFiles(chatbotId);
+          this.sourcesRefresh.update((v) => v + 1);
         }
       },
       error: (err) => console.error('Error polling chatbot status:', err),
@@ -281,9 +288,9 @@ export class EditChatbotComponent implements OnInit {
 
   showMoodleContentBrowser = signal(false);
   showFileContentBrowser = signal(false);
-  isModalOpen = signal(false);
-  recentlyUpdated = signal(false);
-  coursesCount = signal(0);
+  showUrlContentBrowser = signal(false);
+  // the pages to browse, handed over by the content-sources section
+  browsedUrls = signal<ChatbotUrlSource[]>([]);
 
   // Add-sources picker state; the refresh counter tells the content-sources
   // section to re-fetch the links after a change.
@@ -342,8 +349,9 @@ export class EditChatbotComponent implements OnInit {
     this.showFileContentBrowser.set(false);
   }
 
-  handleFileManagerClose(): void {
-    this.showFileManager.set(false);
+  openUrlContentBrowser(urls: ChatbotUrlSource[]): void {
+    this.browsedUrls.set(urls);
+    this.showUrlContentBrowser.set(true);
   }
 
   handleUrlContentBrowserClose(): void {

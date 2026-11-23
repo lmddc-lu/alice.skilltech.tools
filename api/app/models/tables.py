@@ -68,6 +68,7 @@ class DataSource(DataSourceBase, table=True):
         back_populates="datasource"
     )
     uploaded_files: list["UploadedFile"] = Relationship(back_populates="datasource")
+    library_urls: list["LibraryUrl"] = Relationship(back_populates="datasource")
 
 
 class MoodleDataSourceConfig(SQLModel, table=True):
@@ -139,6 +140,85 @@ class UploadedFile(SQLModel, table=True):
     processing_error: str | None = None
 
     datasource: DataSource = Relationship(back_populates="uploaded_files")
+
+
+class LibraryUrl(SQLModel, table=True):
+    """One web page in a user's library, held by their URL pool datasource.
+
+    A single page or a crawl of the same-site pages below the address;
+    chatbots select it by id, and each fetched page is a LibraryUrlPage.
+    Fetch state is written from the worker's fetch reports
+    (app.services.url_sources.apply_fetch_report).
+    """
+
+    __table_args__ = (UniqueConstraint("datasource_id", "url", name="uq_libraryurl"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    datasource_id: uuid.UUID = Field(foreign_key="datasource.id")
+
+    url: str
+    added_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    # 0 fetches the page alone; 1 or 2 also follows the same-site links
+    # below it, that many hops deep
+    crawl_depth: int = Field(default=0)
+    # page budget of a crawl, 1 for a single page
+    max_pages: int = Field(default=1)
+
+    fetch_status: str = Field(default=UrlFetchStatus.PENDING)
+    # UrlPageFailureReason value when fetch_status is failed
+    failure_reason: str | None = None
+    failure_detail: str | None = None
+    # title of the start page from the last successful fetch
+    title: str | None = None
+    # when a fetch last succeeded; a failed fetch leaves it unchanged
+    last_fetched_at: datetime | None = None
+    # when the set of pages or the content of one of them last moved
+    last_changed_at: datetime | None = None
+
+    datasource: DataSource = Relationship(back_populates="library_urls")
+    pages: list["LibraryUrlPage"] = Relationship(
+        back_populates="library_url",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
+    )
+
+
+class LibraryUrlPage(SQLModel, table=True):
+    """One fetched page of a library web page entry.
+
+    A single-page entry has one row, a crawl one per page it reached,
+    usable or not. Rows are replaced by each fetch report from the worker
+    (app.services.url_sources.apply_fetch_report). ``file_id`` is the id
+    the page's chunks carry in the vector index, derived by the worker
+    from the entry id and the page address.
+    """
+
+    __table_args__ = (
+        UniqueConstraint("library_url_id", "url", name="uq_libraryurlpage_url"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    library_url_id: uuid.UUID = Field(
+        foreign_key="libraryurl.id", ondelete="CASCADE", index=True
+    )
+    url: str
+    file_id: str
+    title: str | None = None
+    # UrlPageFailureReason value when the page could not be used
+    failure_reason: str | None = None
+    failure_detail: str | None = None
+    # Content-Type Firecrawl reported for a usable page (text/html,
+    # application/pdf); None for a failed page or one fetched before it
+    # was recorded
+    content_type: str | None = None
+    char_count: int = Field(default=0)
+    # start of the extracted text, shown as a preview before linking
+    excerpt: str | None = None
+    content_hash: str | None = None
+    last_fetched_at: datetime
+    last_changed_at: datetime | None = None
+
+    library_url: LibraryUrl = Relationship(back_populates="pages")
 
 
 class NextCloudDataSourceConfig(SQLModel, table=True):

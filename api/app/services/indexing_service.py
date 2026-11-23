@@ -18,6 +18,7 @@ from app.models.tables import (
     DataSource,
     KnowledgeBase,
     KnowledgeBaseDatasourceLink,
+    LibraryUrl,
     User,
 )
 from app.repositories.job import JobRepository
@@ -25,6 +26,8 @@ from app.services.datasource_service import DatasourceService
 from app.services.index_manifest import rebuild_decision
 from app.services.knowledgebase_service import KnowledgebaseService
 from app.services.messaging_service import CANCEL_EXCHANGE
+from app.services.selection_service import SelectionService
+from app.services.url_sources import prepare_url_fetch_job
 
 _cancel_exchange = RabbitExchange(
     name=CANCEL_EXCHANGE, type=ExchangeType.FANOUT, durable=True
@@ -79,13 +82,15 @@ class IndexingService:
         If the KB has Moodle datasources, their metadata cache is
         refreshed first so the content browser tree picks up
         new/renamed/deleted activities; ingestion then runs against the
-        freshly-cached structure.
+        freshly-cached structure. If it selects library web pages, they
+        are fetched again first, so ingestion indexes their current
+        content.
 
-        When Moodle datasources exist, ingestion is deferred behind
-        their metadata sync: the prepared payload and waiting list are
-        stored on the job's input_params, and the metadata-sync
-        completion handler in `workers.py` fires ingestion when the
-        last datasource lands. Otherwise ingestion publishes right away.
+        When such datasources exist, ingestion is deferred behind their
+        metadata sync: the prepared payload and waiting list are stored
+        on the job's input_params, and the metadata-sync completion
+        handler in `workers.py` fires ingestion when the last datasource
+        lands. Otherwise ingestion publishes right away.
         """
         job_repo = JobRepository(session)
 
@@ -141,16 +146,14 @@ class IndexingService:
             # workers need job_id to update progress
             sync_job["job_id"] = str(job.id)
 
-            moodle_datasource_ids = self._get_moodle_datasource_ids(
-                session, knowledge_base_id
-            )
+            refresh_links = self._get_links_to_refresh(session, knowledge_base_id)
 
-            if moodle_datasource_ids:
+            if refresh_links:
                 # park ingestion only behind datasources that published
                 # successfully. a broker reject would otherwise block
                 # ingestion forever waiting on a sync that never runs
                 published_ids = await self._publish_metadata_sync_for_datasources(
-                    session, moodle_datasource_ids, user
+                    session, refresh_links, user
                 )
             else:
                 published_ids = []
@@ -175,11 +178,11 @@ class IndexingService:
                 session.commit()
                 logger.info(
                     f"Reindex job {job.id} deferred behind metadata sync of "
-                    f"{len(published_ids)}/{len(moodle_datasource_ids)} "
-                    f"Moodle datasource(s)"
+                    f"{len(published_ids)}/{len(refresh_links)} "
+                    f"Moodle or URL datasource(s)"
                 )
             else:
-                # no Moodle datasources, or every metadata-sync publish
+                # nothing to refresh, or every metadata-sync publish
                 # failed. fire ingestion immediately so the user still
                 # gets fresh content even if the cached tree stays stale
                 await self.broker.publish(
@@ -244,42 +247,64 @@ class IndexingService:
     @staticmethod
     def _get_links_to_refresh(
         session: Session, knowledge_base_id: UUID
-    ) -> list[UUID]:
-        """UUIDs of every Moodle datasource linked to the KB."""
+    ) -> list[KnowledgeBaseDatasourceLink]:
+        """Links of the KB to a Moodle or URL datasource, refreshed before ingestion."""
         links = session.exec(
             select(KnowledgeBaseDatasourceLink).where(
                 KnowledgeBaseDatasourceLink.knowledge_base_id == knowledge_base_id
             )
         ).all()
 
-        out: list[UUID] = []
+        out: list[KnowledgeBaseDatasourceLink] = []
         for link in links:
             datasource = session.get(DataSource, link.datasource_id)
-            if datasource and datasource.source_type == SourceType.MOODLE:
-                out.append(datasource.id)
+            if datasource and datasource.source_type in (
+                SourceType.MOODLE,
+                SourceType.URL,
+            ):
+                out.append(link)
         return out
 
     async def _publish_metadata_sync_for_datasources(
         self,
         session: Session,
-        datasource_ids: list[UUID],
+        links: list[KnowledgeBaseDatasourceLink],
         user: User,
     ) -> list[UUID]:
-        """Publish a metadata-sync job per datasource. Returns the published ones.
+        """Publish a metadata-sync job per linked datasource. Returns the published ones.
 
-        Per-datasource failures are logged, never raised. Callers use the
-        returned list as the waiting set so a publish failure can't
-        strand a deferred ingestion.
+        A URL datasource's job fetches only the web pages this KB selects,
+        not the whole pool. Per-datasource failures are logged, never
+        raised. Callers use the returned list as the waiting set so a
+        publish failure can't strand a deferred ingestion.
+
+        A fetch of the same pool started elsewhere (a page added from the
+        library) completes under the same datasource id and can release
+        the ingestion early; it then indexes the previously stored copy of
+        the pages still being fetched, and the next sync catches up.
         """
         published: list[UUID] = []
         ds_service = DatasourceService(session)
-        for datasource_id in datasource_ids:
+        for link in links:
+            datasource_id = link.datasource_id
             try:
-                metadata_job = ds_service.prepare_metadata_sync_job(
-                    datasource_id=datasource_id,
-                    user=user,
-                    force=True,
-                )
+                datasource = session.get(DataSource, datasource_id)
+                if datasource is not None and datasource.source_type == SourceType.URL:
+                    # turned off: ingestion indexes the pages stored so far
+                    if not settings.URL_SOURCES_ENABLED:
+                        continue
+                    library_urls = self._selected_library_urls(session, link)
+                    if not library_urls:
+                        continue
+                    metadata_job = prepare_url_fetch_job(
+                        session, datasource, user, library_urls
+                    )
+                else:
+                    metadata_job = ds_service.prepare_metadata_sync_job(
+                        datasource_id=datasource_id,
+                        user=user,
+                        force=True,
+                    )
                 await self.broker.publish(
                     json.dumps(metadata_job),
                     routing_key="metadata_sync_jobs",
@@ -291,6 +316,21 @@ class IndexingService:
                     f"{datasource_id}: {e}"
                 )
         return published
+
+    @staticmethod
+    def _selected_library_urls(
+        session: Session, link: KnowledgeBaseDatasourceLink
+    ) -> list[LibraryUrl]:
+        url_ids = SelectionService.extract_url_ids(
+            SelectionService.parse_selections(link.selection)
+        )
+        library_urls = [session.get(LibraryUrl, url_id) for url_id in url_ids]
+        return [
+            library_url
+            for library_url in library_urls
+            if library_url is not None
+            and library_url.datasource_id == link.datasource_id
+        ]
 
     async def trigger_reindex_safe(
         self,

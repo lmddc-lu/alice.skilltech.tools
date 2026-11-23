@@ -298,7 +298,7 @@
         "reindexSchedule": "Automatic update",
         "scheduleEnabled": "Scheduled",
         "scheduleDisabled": "Not scheduled",
-        "scheduleHint": "Automatically refresh content from the linked Moodle course on a recurring schedule.",
+        "scheduleHint": "Automatically refresh content from the linked Moodle courses and web pages on a recurring schedule.",
         "scheduleFrequency": "Frequency",
         "frequencyWeekly": "Weekly",
         "frequencyMonthly": "Monthly",
@@ -607,6 +607,10 @@
     "fileContentBrowser": {
         "title": "Browse File Content",
         "noFiles": "No uploaded files to browse"
+    },
+    "urlContentBrowser": {
+        "title": "Browse Web Page Content",
+        "noUrls": "No web pages to browse"
     },
     "moodleContentBrowser": {
         "title": "Browse Moodle Content",

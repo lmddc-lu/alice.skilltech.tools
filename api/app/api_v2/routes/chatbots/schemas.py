@@ -1,6 +1,8 @@
 """Request/response models used only by the chatbots endpoints."""
 
 import re
+from datetime import datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
@@ -188,6 +190,85 @@ class ChatbotMoodleSourceLink(BaseModel):
         description="Complete list of course IDs selected on this connection "
         "(e.g., ['3', '5', '7']). An empty list unlinks the connection."
     )
+
+
+class ChatbotOrderUpdate(BaseModel):
+    """Dashboard order of the user's chatbots."""
+
+    chatbot_ids: list[UUID] = Field(
+        description="Every chatbot id of the user, each once, first one shown first."
+    )
+
+
+class ChatbotSourcesUpdate(BaseModel):
+    """Complete desired set of library links of a chatbot, every family at once."""
+
+    file_ids: list[UUID] = Field(
+        description="Complete list of library file ids linked to the chatbot. "
+        "An empty list unlinks every file."
+    )
+    url_ids: list[UUID] = Field(
+        description="Complete list of library web page ids linked to the chatbot. "
+        "An empty list unlinks every web page."
+    )
+    moodle: list[ChatbotMoodleSourceLink] = Field(
+        description="Complete set of Moodle connections linked to the chatbot. "
+        "Connections not listed are unlinked."
+    )
+
+
+class ChatbotSourcesUpdateResponse(BaseModel):
+    """Links after the update, and what was done to the index."""
+
+    chatbot_id: UUID
+    file_ids: list[UUID]
+    url_ids: list[UUID]
+    moodle: list[ChatbotMoodleSourceLink]
+    # False when the request matched the saved links: nothing was written
+    changed: bool
+    reindexing: bool
+    reindex_error: str | None
+    index_cleared: bool
+
+
+class ChatbotUrlPageInfo(BaseModel):
+    """One fetched page of a linked web page, with its last ingestion attempt."""
+
+    id: UUID
+    url: str
+    title: str | None
+    # UrlPageFailureReason value when the page could not be fetched
+    failure_reason: str | None
+    ingestion_state: str | None
+    ingestion_error: str | None
+    ingestion_error_code: str | None
+
+
+class ChatbotUrlSourceInfo(BaseModel):
+    """One linked web page (a single page or a crawl) and its fetched pages."""
+
+    id: UUID
+    url: str
+    display_name: str
+    title: str | None
+    crawl_depth: int
+    # UrlFetchStatus value
+    fetch_status: str
+    failure_reason: str | None
+    last_fetched_at: datetime | None
+    pages: list[ChatbotUrlPageInfo]
+
+
+class ChatbotUrlSourcesResponse(BaseModel):
+    chatbot_id: UUID
+    urls: list[ChatbotUrlSourceInfo]
+
+
+class ChatbotSourcesResponse(BaseModel):
+    chatbot_id: UUID
+    file_ids: list[UUID]
+    moodle: list[ChatbotMoodleSourceLink]
+    url_ids: list[UUID]
 
 
 class ReindexScheduleRequest(BaseModel):

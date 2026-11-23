@@ -9,6 +9,7 @@ nav:
     - Installation: 'guides/installation.md'
     - Custom persona: 'guides/custom-persona.md'
     - Moodle synchronisation: 'guides/moodle-sync.md'
+    - Web page sources: 'guides/url-sources.md'
     - API access: 'guides/api-access.md'
     - PII filter: 'guides/pii-filter.md'
 ...

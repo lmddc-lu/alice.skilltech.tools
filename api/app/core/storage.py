@@ -40,8 +40,8 @@ def get_connection_path(user_id: uuid.UUID, datasource_id: uuid.UUID) -> str:
     return f"{get_user_base_path(user_id)}/connections/{datasource_id}"
 
 
-def get_file_storage_path(
-    user_email: str, datasource_id: str, stored_filename: str
+def get_library_url_path(
+    user_id: uuid.UUID, datasource_id: uuid.UUID, url_id: uuid.UUID
 ) -> str:
     """Prefix holding the fetched pages of one library web page.
 

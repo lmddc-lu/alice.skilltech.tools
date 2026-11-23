@@ -15,6 +15,7 @@ class SourceType(IntEnum):
     MOODLE = 1
     NEXTCLOUD = 2
     FILE = 3
+    URL = 4
 
     @classmethod
     def parse(cls, value: int | None) -> SourceType:

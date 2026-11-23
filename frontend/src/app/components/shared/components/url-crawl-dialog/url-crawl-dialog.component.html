@@ -1,0 +1,62 @@
+<dialog
+  appModalDialog
+  class="modal-container url-crawl-dialog"
+  [attr.aria-labelledby]="titleId"
+  (dismissed)="cancel()"
+>
+  <div class="modal-header">
+    <h2 [id]="titleId">{{ 'library.urlCrawlTitle' | translate }}</h2>
+    <button
+      type="button"
+      class="close-button"
+      [attr.aria-label]="'textEntry.close' | translate"
+      (click)="cancel()"
+    >
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M18 6L6 18M6 6l12 12" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="modal-content url-crawl-content">
+    <p class="url-crawl-address">{{ entry().url }}</p>
+    <app-crawl-settings
+      [limits]="limits()"
+      [(followLinks)]="followLinks"
+      [(crawlDepth)]="crawlDepth"
+      [(maxPages)]="maxPages"
+    />
+    <p class="url-crawl-hint">{{ 'library.urlCrawlRefetchHint' | translate }}</p>
+
+    @if (errorMessage(); as message) {
+    <div class="dialog-error" role="alert">
+      <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+      <span>{{ message }}</span>
+    </div>
+    }
+  </div>
+
+  <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-secondary"
+      (click)="cancel()"
+      [disabled]="isSaving()"
+    >
+      {{ 'textEntry.cancel' | translate }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="submit()"
+      [disabled]="!canSave()"
+    >
+      @if (isSaving()) {
+      <span class="button-spinner" aria-hidden="true"></span>
+      {{ 'textEntry.saving' | translate }}
+      } @else {
+      {{ 'textEntry.save' | translate }}
+      }
+    </button>
+  </div>
+</dialog>

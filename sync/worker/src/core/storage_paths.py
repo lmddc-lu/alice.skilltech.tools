@@ -25,13 +25,10 @@ def get_connection_path(owner_id: str, datasource_id: str) -> str:
     return f"{get_user_base_path(owner_id)}/connections/{datasource_id}"
 
 
-def get_datasource_path(user_email: str, datasource_id: str) -> str:
-    return f"{get_user_base_path(user_email)}/datasources/{datasource_id}"
+def get_library_url_path(owner_id: str, datasource_id: str, url_id: str) -> str:
+    """Prefix holding the fetched pages of one library web page.
 
-
-def get_datasource_uploads_path(user_email: str, datasource_id: str) -> str:
-    return f"{get_datasource_path(user_email, datasource_id)}/uploads"
-
-
-def get_knowledgebase_path(user_email: str, knowledgebase_id: str) -> str:
-    return f"{get_user_base_path(user_email)}/knowledgebases/{knowledgebase_id}"
+    Mirrored by get_library_url_path in api/app/core/storage.py; the worker
+    writes here and the API deletes from here.
+    """
+    return f"{get_connection_path(owner_id, datasource_id)}/urls/{url_id}"

@@ -13,6 +13,10 @@ import {
   ReindexSchedule,
   TextEntryContentResponse,
 } from '../../interfaces/chatbot-i';
+import {
+  UrlFailureReason,
+  UrlFetchStatus,
+} from '../../interfaces/library-i';
 import { environment } from '../../../environments/environment';
 
 export interface CreateChatbotData {
@@ -36,15 +40,53 @@ export interface ChatbotMoodleSourceLink {
 
 export interface ChatbotSources {
   chatbot_id: string;
-  files_added: {
-    id: string;
-    filename: string;
-    size: number;
-    mime_type: string;
-  }[];
-  files_deleted: string[];
-  total_added: number;
-  total_deleted: number;
+  file_ids: string[];
+  moodle: ChatbotMoodleSourceLink[];
+  url_ids: string[];
+}
+
+export interface ChatbotUrlPage {
+  id: string;
+  url: string;
+  title: string | null;
+  failure_reason: UrlFailureReason | null;
+  ingestion_state: string | null;
+  ingestion_error: string | null;
+  ingestion_error_code: string | null;
+}
+
+export interface ChatbotUrlSource {
+  id: string;
+  url: string;
+  display_name: string;
+  title: string | null;
+  // 0 for a single page, 1 or 2 for a crawl
+  crawl_depth: number;
+  fetch_status: UrlFetchStatus;
+  failure_reason: UrlFailureReason | null;
+  last_fetched_at: string | null;
+  pages: ChatbotUrlPage[];
+}
+
+export interface ChatbotUrlSourcesResponse {
+  chatbot_id: string;
+  urls: ChatbotUrlSource[];
+}
+
+// complete desired links of a chatbot, every source family at once
+export interface ChatbotSourcesUpdate {
+  file_ids: string[];
+  url_ids: string[];
+  moodle: ChatbotMoodleSourceLink[];
+}
+
+export interface SourcesUpdateResponse {
+  chatbot_id: string;
+  file_ids: string[];
+  url_ids: string[];
+  moodle: ChatbotMoodleSourceLink[];
+  // false when the links matched the saved ones: nothing was written
+  changed: boolean;
   reindexing: boolean;
   reindex_error: string | null;
   index_cleared: boolean;
@@ -241,43 +283,19 @@ export class ChatbotService {
     );
   }
 
-    formData.append('name', data.name);
+  getUrlSources(chatbotId: string): Observable<ChatbotUrlSourcesResponse> {
+    return this.http.get<ChatbotUrlSourcesResponse>(
+      `${this.baseUrl}/${chatbotId}/sources/urls`
+    );
+  }
 
-    if (data.description) {
-      formData.append('description', data.description);
-    }
-
-    formData.append('persona_type', data.chatbotType);
-    if (data.chatbotType === 'custom' && data.customPersona) {
-      formData.append('persona', data.customPersona);
-    }
-    formData.append('cite_sources', String(data.citeSources ?? true));
-
-    if (data.promptSuggestions?.length) {
-      formData.append('prompt_suggestions', JSON.stringify(data.promptSuggestions));
-    }
-
-    formData.append('moodle_url', data.moodleUrl);
-    formData.append('moodle_token', data.moodleToken);
-    formData.append('course_ids', JSON.stringify(data.courseIds));
-
-    if (data.files && data.files.length > 0) {
-      data.files.forEach((file) => {
-        formData.append('files', file);
-      });
-    }
-
-    if (data.textEntries?.length) {
-      formData.append('text_entries', JSON.stringify(data.textEntries));
-    }
-
-    if (data.forceOcr) {
-      formData.append('force_ocr', 'true');
-    }
-
-    return this.http.post<ChatbotItem>(
-      `${this.baseUrl}/create-from-moodle`,
-      formData
+  getUrlPageParsedContent(
+    chatbotId: string,
+    urlId: string,
+    pageId: string
+  ): Observable<FileParsedContent> {
+    return this.http.get<FileParsedContent>(
+      `${this.baseUrl}/${chatbotId}/sources/urls/${urlId}/pages/${pageId}/parsed-content`
     );
   }
 
