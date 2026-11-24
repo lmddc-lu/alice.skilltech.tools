@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import {
   ChatbotItem,
   ReindexFrequency,
@@ -35,7 +35,7 @@ export const DAYS_OF_WEEK: readonly { value: number; labelKey: string }[] = [
 
 @Component({
   selector: 'app-chatbot-settings',
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe, ChatbotExportComponent, ConfirmDialogComponent],
   templateUrl: './chatbot-settings.component.html',
   styleUrl: './chatbot-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,6 +62,8 @@ export class ChatbotSettingsComponent {
   passwordVisible = signal(true);
   passwordLongEnough = computed(() => this.editPasswordValue().trim().length >= this.passwordMin);
   showPasswordInput = signal(false);
+  // last access level or password save failed; the availability group shows an error
+  accessSaveFailed = signal(false);
 
   // Access level to restore when the password form is cancelled before a
   // password was saved. null while the form edits an existing password.
@@ -72,15 +74,8 @@ export class ChatbotSettingsComponent {
   showApiToken = signal(false);
 
   isRotatingApiToken = signal(false);
-
-  maskedToken = computed(() => {
-    const token = this.chatbot().chatbot_token;
-    if (!token || this.showToken()) return token || '';
-    if (token.length <= 24) return '•'.repeat(token.length);
-    return (
-      token.slice(0, 12) + '•'.repeat(token.length - 24) + token.slice(-12)
-    );
-  });
+  showRotateConfirm = signal(false);
+  rotateFailed = signal(false);
 
   maskedApiToken = computed(() => {
     const token = this.chatbot().api_token;
@@ -116,6 +111,7 @@ export class ChatbotSettingsComponent {
     this.accessLevelBeforePassword.set(null);
     this.showPasswordInput.set(false);
     this.isEditingPassword.set(false);
+    this.accessSaveFailed.set(false);
 
     this.chatbotService
       .updateChatbot(chatbot.id, {
@@ -128,24 +124,19 @@ export class ChatbotSettingsComponent {
         },
         error: (err) => {
           console.error('Error updating access level:', err);
-          alert('Failed to update access level. Please try again.');
+          this.accessSaveFailed.set(true);
         },
       });
   }
 
   savePassword(): void {
+    // Enter in the field does nothing while the length rule under it is unmet,
+    // like the disabled Save button
+    if (!this.passwordLongEnough()) return;
+
     const chatbot = this.chatbot();
     const password = this.editPasswordValue().trim();
-
-    if (!password) {
-      alert('Please enter a password');
-      return;
-    }
-
-    if (password.length < 6) {
-      alert('Password must be at least 6 characters long');
-      return;
-    }
+    this.accessSaveFailed.set(false);
 
     this.chatbotService
       .updateChatbot(chatbot.id, {
@@ -161,7 +152,7 @@ export class ChatbotSettingsComponent {
         },
         error: (err) => {
           console.error('Error setting password:', err);
-          alert('Failed to set password. Please try again.');
+          this.accessSaveFailed.set(true);
         },
       });
   }
@@ -219,16 +210,14 @@ export class ChatbotSettingsComponent {
       });
   }
 
+  // Runs once the teacher confirms the rotation dialog.
   rotateApiToken(): void {
+    this.showRotateConfirm.set(false);
     if (this.isRotatingApiToken()) return;
 
     const chatbot = this.chatbot();
-    const confirmed = window.confirm(
-      this.translate.instant('editChatbot.rotateApiKeyConfirm')
-    );
-    if (!confirmed) return;
-
     this.isRotatingApiToken.set(true);
+    this.rotateFailed.set(false);
     this.chatbotService.rotateChatbotToken(chatbot.id).subscribe({
       next: (updatedChatbot) => {
         this.chatbotChange.emit({ ...chatbot, api_token: updatedChatbot.api_token });
@@ -237,7 +226,7 @@ export class ChatbotSettingsComponent {
       },
       error: (err) => {
         console.error('Error rotating API token:', err);
-        alert(this.translate.instant('editChatbot.rotateApiKeyFailed'));
+        this.rotateFailed.set(true);
         this.isRotatingApiToken.set(false);
       },
     });

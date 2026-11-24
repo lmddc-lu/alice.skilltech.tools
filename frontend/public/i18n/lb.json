@@ -82,7 +82,6 @@
     "newChatbot": {
         "title": "Neie <strong>Chatbot</strong> erstellen",
         "wizardDescription": "Follegt dës Schrëtt fir Ären intelligente Assistent ze erstellen",
-        "warningNotSaved": "Bass du sécher, datt du fortgoe wëlls? Däi Fortschrëtt geet verluer.",
         "stepLabels": {
             "1": "Datenquell",
             "2": "Basis-Informatiounen",
@@ -465,7 +464,6 @@
         "rotate": "Erneieren",
         "rotating": "Gëtt erneiert...",
         "rotateApiKey": "En neien API-Schlëssel generéieren an den aktuellen ongëlteg maachen",
-        "rotateApiKeyConfirm": "Den API-Schlëssel ze erneieren mécht den aktuellen direkt ongëlteg. All Integratioun, déi en benotzt, muss aktualiséiert ginn. Weiderfueren?",
         "rotateApiKeyFailed": "D'Erneierung vum API-Schlëssel ass feelgeschloen. Probéiert w.e.g. nach eng Kéier.",
         "apiDocumentation": "API-Dokumentatioun kucken",
         "processingProgress": "Veraarbechtung... {{percentage}}%",

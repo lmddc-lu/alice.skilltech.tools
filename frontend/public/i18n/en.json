@@ -82,7 +82,6 @@
     "newChatbot": {
         "title": "Create New <strong>Chatbot</strong>",
         "wizardDescription": "Follow these steps to create your intelligent assistant",
-        "warningNotSaved": "Are you sure you want to leave? Your progress will be lost.",
         "stepLabels": {
             "1": "Data Source",
             "2": "Basic Info",
@@ -465,7 +464,6 @@
         "rotate": "Rotate",
         "rotating": "Rotating...",
         "rotateApiKey": "Generate a new API key and invalidate the current one",
-        "rotateApiKeyConfirm": "Rotating the API key will immediately invalidate the current one. Any integration using it will need to be updated. Continue?",
         "rotateApiKeyFailed": "Failed to rotate the API key. Please try again.",
         "apiDocumentation": "View API Documentation",
         "processingProgress": "Processing... {{percentage}}%",
@@ -735,7 +733,15 @@
             "created": "Created",
             "duration": "Duration",
             "progress": "Progress",
-            "actions": "Actions"
+            "actions": "Actions",
+            "knowledgeBase": "Knowledge base",
+            "cancelFailed": "Failed to cancel the job",
+            "cancelConfirm": {
+                "title": "Cancel this job?",
+                "body": "Are you sure you want to cancel this job?",
+                "cancel": "Keep job",
+                "confirm": "Cancel job"
+            }
         },
         "jobDetail": {
             "backToJobs": "Back to Jobs",

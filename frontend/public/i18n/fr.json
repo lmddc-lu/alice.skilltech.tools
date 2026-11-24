@@ -82,7 +82,6 @@
     "newChatbot": {
         "title": "Créer un nouveau <strong>Chatbot</strong>",
         "wizardDescription": "Suivez ces étapes pour créer votre assistant",
-        "warningNotSaved": "Êtes-vous sûr de vouloir partir ? Votre progression sera perdue.",
         "stepLabels": {
             "1": "Source de données",
             "2": "Informations de base",
@@ -465,7 +464,6 @@
         "rotate": "Régénérer",
         "rotating": "Régénération...",
         "rotateApiKey": "Générer une nouvelle clé API et invalider l'actuelle",
-        "rotateApiKeyConfirm": "Régénérer la clé API invalidera immédiatement l'actuelle. Toute intégration l'utilisant devra être mise à jour. Continuer ?",
         "rotateApiKeyFailed": "Échec de la régénération de la clé API. Veuillez réessayer.",
         "apiDocumentation": "Voir la documentation API",
         "processingProgress": "Traitement... {{percentage}}%",

@@ -135,6 +135,87 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
             </span>
           </label>
         </div>
+
+        @let lang = language();
+        <app-language-tabs
+          [(language)]="language"
+          [filled]="filled()"
+          [disabled]="false"
+          [sameForAll]="data().welcomeSameForAll"
+          (sameForAllChange)="updateSameForAll($event)"
+          [uniform]="uniform()"
+          [modeLocked]="false"
+        >
+          <ng-template #languagePanel>
+            <div class="config-section">
+              <div class="section-title-row">
+                <h3 class="section-title">
+                  {{ 'editChatbot.openingQuestionOptional' | translate }}
+                </h3>
+                <span class="info-tooltip">
+                  <img src="/icons/info.svg" alt="Info" width="14" height="14" />
+                  <span class="tooltip-text">{{ 'editChatbot.openingQuestionDescription' | translate }}</span>
+                </span>
+              </div>
+              <textarea
+                class="form-textarea"
+                [ngModel]="data().openingQuestion[lang] ?? ''"
+                (ngModelChange)="updateOpeningQuestion($event)"
+                [placeholder]="'editChatbot.openingQuestionPlaceholder' | translate"
+                rows="2"
+                [maxlength]="openingQuestionMaxChars"
+              ></textarea>
+            </div>
+
+            <div class="config-section">
+              <div class="section-title-row">
+                <h3 class="section-title">
+                  {{ 'editChatbot.promptSuggestionsOptional' | translate }}
+                </h3>
+                <span class="info-tooltip">
+                  <img src="/icons/info.svg" alt="Info" width="14" height="14" />
+                  <span class="tooltip-text">{{ 'editChatbot.promptSuggestionsDescription' | translate }}</span>
+                </span>
+              </div>
+
+              @let suggestions = data().promptSuggestions[lang] ?? [];
+              <div class="suggestions-edit-list">
+                @for (suggestion of suggestions; track $index) {
+                <div class="suggestion-edit-row">
+                  <input
+                    type="text"
+                    class="form-input"
+                    [value]="suggestion"
+                    (input)="updateSuggestion($index, $any($event.target).value)"
+                    [placeholder]="'editChatbot.suggestionPlaceholder' | translate"
+                    maxlength="150"
+                  />
+                  <button
+                    class="btn-icon btn-remove"
+                    (click)="removeSuggestion($index)"
+                    title="Remove"
+                  >
+                    <img
+                      src="/icons/x-circle.svg"
+                      alt="Remove"
+                      width="16"
+                      height="16"
+                    />
+                  </button>
+                </div>
+                }
+              </div>
+              @if (suggestions.length < maxPromptSuggestions) {
+              <button type="button" class="btn btn-ghost btn-sm add-suggestion" (click)="addSuggestion()">
+                {{ 'editChatbot.addSuggestion' | translate }}
+                <img src="/icons/plus.svg" alt="" width="16" height="16" aria-hidden="true" />
+              </button>
+              } @else {
+              <span class="field-hint">{{ 'editChatbot.maxSuggestions' | translate: { max: maxPromptSuggestions } }}</span>
+              }
+            </div>
+          </ng-template>
+        </app-language-tabs>
       </div>
     </div>
   `,

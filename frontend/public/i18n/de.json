@@ -82,7 +82,6 @@
     "newChatbot": {
         "title": "Neuen <strong>Chatbot</strong> erstellen",
         "wizardDescription": "Befolgen Sie diese Schritte, um Ihren intelligenten Assistenten zu erstellen",
-        "warningNotSaved": "Bist du sicher, dass du gehen willst? Dein Fortschritt geht verloren.",
         "stepLabels": {
             "1": "Datenquelle",
             "2": "Grundlegende Informationen",
@@ -465,7 +464,6 @@
         "rotate": "Erneuern",
         "rotating": "Wird erneuert...",
         "rotateApiKey": "Neuen API-Schlüssel erzeugen und den aktuellen ungültig machen",
-        "rotateApiKeyConfirm": "Das Erneuern des API-Schlüssels macht den aktuellen sofort ungültig. Jede Integration, die ihn verwendet, muss aktualisiert werden. Fortfahren?",
         "rotateApiKeyFailed": "Erneuerung des API-Schlüssels fehlgeschlagen. Bitte erneut versuchen.",
         "apiDocumentation": "API-Dokumentation anzeigen",
         "processingProgress": "Verarbeitung... {{percentage}}%",

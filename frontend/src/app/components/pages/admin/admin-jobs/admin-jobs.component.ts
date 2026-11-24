@@ -98,6 +98,12 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
         </div>
       </div>
 
+      @if (cancelFailed()) {
+      <div class="error-banner" role="alert">
+        {{ 'admin.jobs.cancelFailed' | translate }}
+      </div>
+      }
+
       @if (loading()) {
       <div class="loading-container">
         <div class="loading-spinner"></div>
@@ -186,7 +192,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
                   @if (job.status === 'running' || job.status === 'pending') {
                   <button
                     class="btn-icon"
-                    (click)="cancelJob(job.id)"
+                    (click)="pendingCancelJobId.set(job.id)"
                     title="Cancel"
                   >
                     <img
@@ -204,6 +210,18 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
           </tbody>
         </table>
       </div>
+      }
+
+      @if (pendingCancelJobId(); as jobId) {
+      <app-confirm-dialog
+        [title]="'admin.jobs.cancelConfirm.title' | translate"
+        [message]="'admin.jobs.cancelConfirm.body' | translate"
+        [cancelLabel]="'admin.jobs.cancelConfirm.cancel' | translate"
+        [confirmLabel]="'admin.jobs.cancelConfirm.confirm' | translate"
+        confirmClass="btn-error"
+        (confirmed)="cancelJob(jobId)"
+        (cancelled)="pendingCancelJobId.set(null)"
+      />
       }
     </div>
   `,
@@ -408,6 +426,15 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       }
     }
 
+    .error-banner {
+      padding: 1rem;
+      margin-bottom: 1.5rem;
+      border-radius: 8px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+    }
+
     .loading-container,
     .error-container,
     .empty-state {
@@ -428,6 +455,9 @@ export class AdminJobsComponent implements OnInit {
   loading = signal(false);
   error = signal<string | null>(null);
   jobs = signal<Job[]>([]);
+  // job whose cancel button was clicked, waiting for the admin to confirm
+  pendingCancelJobId = signal<string | null>(null);
+  cancelFailed = signal(false);
 
   filterJobType = signal('');
   filterStatus = signal('');
@@ -490,8 +520,10 @@ export class AdminJobsComponent implements OnInit {
     this.loadJobs();
   }
 
+  // Runs once the admin confirms the cancel dialog.
   cancelJob(jobId: string): void {
-    if (!confirm('Are you sure you want to cancel this job?')) return;
+    this.pendingCancelJobId.set(null);
+    this.cancelFailed.set(false);
 
     this.adminService.cancelJob(jobId).subscribe({
       next: () => {
@@ -499,19 +531,7 @@ export class AdminJobsComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error cancelling job:', err);
-        alert('Failed to cancel job');
-      },
-    });
-  }
-
-  retryJob(jobId: string): void {
-    this.adminService.retryJob(jobId).subscribe({
-      next: () => {
-        this.loadJobs();
-      },
-      error: (err) => {
-        console.error('Error retrying job:', err);
-        alert('Failed to retry job');
+        this.cancelFailed.set(true);
       },
     });
   }

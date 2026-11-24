@@ -7,8 +7,8 @@ import {
 } from '@angular/core';
 
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { BasicInfoStepComponent } from '../steps/basic-info-step/basic-info-step.component';
 import { ChatbotConfigStepComponent } from '../steps/chatbot-config-step/chatbot-config-step.component';
 import { ReviewConfirmStepComponent } from '../steps/review-confirm-step/review-confirm-step.component';
@@ -82,19 +82,21 @@ const WIZARD_STEPS: WizardStep[] = [
     BasicInfoStepComponent,
     ChatbotConfigStepComponent,
     ReviewConfirmStepComponent,
-    SourceTypeStepComponent,
-    FileUploadStepComponent,
+    ConfirmDialogComponent,
     TranslatePipe
 ],
 })
 export class NewChatbotComponent {
   private router = inject(Router);
   private chatbotService = inject(ChatbotService);
-  private translate = inject(TranslateService);
 
   currentStep = signal(1);
   isProcessing = signal(false);
-  reviewConfirmed = signal(false);
+  createFailed = signal(false);
+  // asks before leaving the wizard with unsaved changes
+  showLeaveConfirm = signal(false);
+  // came from a pencil of the review: Next goes straight back to it
+  returnToReview = signal(false);
 
   wizardData = signal<WizardData>({
     name: '',
@@ -210,12 +212,15 @@ export class NewChatbotComponent {
 
   goToDashboard(): void {
     if (this.hasUnsavedChanges()) {
-      if (confirm(this.translate.instant('newChatbot.warningNotSaved'))) {
-        this.router.navigate(['/dashboard']);
-      }
+      this.showLeaveConfirm.set(true);
     } else {
-      this.router.navigate(['/dashboard']);
+      this.leaveToDashboard();
     }
+  }
+
+  leaveToDashboard(): void {
+    this.showLeaveConfirm.set(false);
+    this.router.navigate(['/chatbots']);
   }
 
   updateWizardData(partialData: Partial<WizardData>): void {
@@ -227,6 +232,7 @@ export class NewChatbotComponent {
     if (!this.canProceed() || this.isProcessing()) return;
 
     this.isProcessing.set(true);
+    this.createFailed.set(false);
 
     try {
       const data = this.wizardData();
@@ -252,7 +258,7 @@ export class NewChatbotComponent {
       });
     } catch (error) {
       console.error('Error creating chatbot:', error);
-      alert('Failed to create chatbot. Please try again.');
+      this.createFailed.set(true);
     } finally {
       this.isProcessing.set(false);
     }

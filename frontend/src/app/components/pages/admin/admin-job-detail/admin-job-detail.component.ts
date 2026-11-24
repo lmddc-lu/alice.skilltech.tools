@@ -54,6 +54,11 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       </div>
       } @else if (job()) {
       <div class="detail-content">
+        @if (cancelFailed()) {
+        <div class="error-banner" role="alert">
+          {{ 'admin.jobs.cancelFailed' | translate }}
+        </div>
+        }
         <div class="detail-card overview-card">
           <div class="card-header">
             <div class="job-title">
@@ -202,7 +207,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
           <div class="card-actions">
             <button
               class="btn btn-secondary"
-              (click)="cancelJob()"
+              (click)="showCancelConfirm.set(true)"
               [disabled]="actionLoading()"
             >
               @if (actionLoading()) {
@@ -331,6 +336,18 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
           </div>
         </div>
       </div>
+      }
+
+      @if (showCancelConfirm()) {
+      <app-confirm-dialog
+        [title]="'admin.jobs.cancelConfirm.title' | translate"
+        [message]="'admin.jobs.cancelConfirm.body' | translate"
+        [cancelLabel]="'admin.jobs.cancelConfirm.cancel' | translate"
+        [confirmLabel]="'admin.jobs.cancelConfirm.confirm' | translate"
+        confirmClass="btn-error"
+        (confirmed)="cancelJob()"
+        (cancelled)="showCancelConfirm.set(false)"
+      />
       }
     </div>
   `,
@@ -831,6 +848,14 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
       gap: 1rem;
     }
 
+    .error-banner {
+      padding: 1rem;
+      border-radius: 8px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+    }
+
     .loading-spinner {
       width: 40px;
       height: 40px;
@@ -862,6 +887,8 @@ export class AdminJobDetailComponent implements OnInit, OnDestroy {
   error = signal<string | null>(null);
   job = signal<JobDetail | null>(null);
   actionLoading = signal(false);
+  showCancelConfirm = signal(false);
+  cancelFailed = signal(false);
   filesExpanded = signal(false);
 
   hasFiles = computed(() => {
@@ -948,13 +975,14 @@ export class AdminJobDetailComponent implements OnInit, OnDestroy {
     }
   }
 
+  // Runs once the admin confirms the cancel dialog.
   cancelJob(): void {
+    this.showCancelConfirm.set(false);
     const job = this.job();
     if (!job || this.actionLoading()) return;
 
-    if (!confirm('Are you sure you want to cancel this job?')) return;
-
     this.actionLoading.set(true);
+    this.cancelFailed.set(false);
 
     this.adminService.cancelJob(job.id).subscribe({
       next: () => {
@@ -963,26 +991,7 @@ export class AdminJobDetailComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         console.error('Error cancelling job:', err);
-        alert('Failed to cancel job');
-        this.actionLoading.set(false);
-      },
-    });
-  }
-
-  retryJob(): void {
-    const job = this.job();
-    if (!job || this.actionLoading()) return;
-
-    this.actionLoading.set(true);
-
-    this.adminService.retryJob(job.id).subscribe({
-      next: () => {
-        this.actionLoading.set(false);
-        this.loadJob(job.id);
-      },
-      error: (err) => {
-        console.error('Error retrying job:', err);
-        alert('Failed to retry job');
+        this.cancelFailed.set(true);
         this.actionLoading.set(false);
       },
     });

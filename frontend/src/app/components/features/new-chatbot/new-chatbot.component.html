@@ -283,12 +283,13 @@
           <app-review-confirm-step
           [data]="wizardData()"
           [isProcessing]="isProcessing()"
-          (confirmedChange)="onReviewConfirmedChange($event)"
+          [createFailed]="createFailed()"
+          (editStep)="editStep($event)"
           />
         } }
-        
+
       </div>
-      
+
       <div class="step-actions">
         <div class="actions-left">
           @if (currentStep() === 1) {
@@ -352,3 +353,15 @@
     }
 </div>
 </div>
+
+@if (showLeaveConfirm()) {
+<app-confirm-dialog
+  [title]="'leaveWizardConfirm.title' | translate"
+  [message]="'leaveWizardConfirm.body' | translate"
+  [cancelLabel]="'leaveWizardConfirm.cancel' | translate"
+  [confirmLabel]="'leaveWizardConfirm.confirm' | translate"
+  confirmClass="btn-error"
+  (confirmed)="leaveToDashboard()"
+  (cancelled)="showLeaveConfirm.set(false)"
+/>
+}

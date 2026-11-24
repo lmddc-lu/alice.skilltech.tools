@@ -505,6 +505,176 @@
                   </span>
                 </label>
               </div>
+
+              @let lang = welcomeLanguage();
+              <app-language-tabs
+                [(language)]="welcomeLanguage"
+                [filled]="welcomeFilled()"
+                [disabled]="false"
+                [sameForAll]="welcomeSameForAll()"
+                (sameForAllChange)="setWelcomeSameForAll($event)"
+                [uniform]="welcomeUniform()"
+                [modeLocked]="isEditingOpeningQuestion() || isEditingSuggestions()"
+              >
+                <ng-template #languagePanel>
+                  <div class="edit-field suggestions-field">
+                    <div class="suggestions-header">
+                      <span class="field-label">
+                        {{ "editChatbot.openingQuestion" | translate }}
+                      </span>
+                      <span class="info-tooltip">
+                        <img src="/icons/info.svg" alt="Info" width="14" height="14" />
+                        <span class="tooltip-text">{{ "editChatbot.openingQuestionDescription" | translate }}</span>
+                      </span>
+                    </div>
+                    @if (!isEditingOpeningQuestion()) {
+                    @if (chatbot()?.opening_question?.[lang]; as question) {
+                    <div class="field-display-row">
+                      <div class="field-display opening-question-display">
+                        <p class="field-text" [title]="question">
+                          {{ question }}
+                        </p>
+                      </div>
+                      <button
+                        class="btn-icon"
+                        (click)="startEditingOpeningQuestion()"
+                        [title]="'editChatbot.openingQuestionEdit' | translate"
+                      >
+                        <img src="/icons/edit.svg" alt="Edit" width="16" height="16" />
+                      </button>
+                      @if (justSaved() === 'openingQuestion') {
+                      <span class="save-confirmation" role="status">
+                        <span class="save-check" aria-hidden="true"></span>
+                        {{ "editChatbot.saved" | translate }}
+                      </span>
+                      }
+                    </div>
+                    } @else {
+                    <button class="btn btn-ghost btn-sm" (click)="startEditingOpeningQuestion()">
+                      + {{ "editChatbot.openingQuestionAdd" | translate }}
+                    </button>
+                    }
+                    } @else {
+                    <div class="field-edit">
+                      <textarea
+                        class="form-textarea"
+                        [ngModel]="editOpeningQuestionValue()[lang] ?? ''"
+                        (ngModelChange)="updateOpeningQuestion($event)"
+                        [placeholder]="'editChatbot.openingQuestionPlaceholder' | translate"
+                        rows="2"
+                        [maxlength]="openingQuestionMaxChars"
+                      ></textarea>
+                      <div class="edit-actions">
+                        <button class="btn btn-ghost btn-md" (click)="cancelEditOpeningQuestion()">
+                          {{ "editChatbot.cancel" | translate }}
+                        </button>
+                        <button class="btn btn-primary btn-md" (click)="saveOpeningQuestion()">
+                          {{ "editChatbot.save" | translate }}
+                        </button>
+                      </div>
+                    </div>
+                    }
+                  </div>
+
+                  <div class="edit-field suggestions-field">
+                    <div class="suggestions-header">
+                      <span class="field-label">
+                        {{ "editChatbot.promptSuggestions" | translate }}
+                      </span>
+                      <span class="info-tooltip">
+                        <img src="/icons/info.svg" alt="Info" width="14" height="14" />
+                        <span class="tooltip-text">{{ "editChatbot.promptSuggestionsDescription" | translate }}</span>
+                      </span>
+                    </div>
+                    @if (!isEditingSuggestions()) {
+                    @if (chatbot()?.prompt_suggestions?.[lang]?.length) {
+                    <div class="field-display-row">
+                      <div class="field-display">
+                        <div class="suggestions-list">
+                          @for (suggestion of chatbot()!.prompt_suggestions[lang]; track suggestion) {
+                            <div class="suggestion-item">{{ suggestion }}</div>
+                          }
+                        </div>
+                      </div>
+                      <button
+                        class="btn-icon"
+                        (click)="startEditingSuggestions()"
+                        title="Edit suggestions"
+                      >
+                        <img
+                          src="/icons/edit.svg"
+                          alt="Edit"
+                          width="16"
+                          height="16"
+                        />
+                      </button>
+                      @if (justSaved() === 'suggestions') {
+                      <span class="save-confirmation" role="status">
+                        <span class="save-check" aria-hidden="true"></span>
+                        {{ "editChatbot.saved" | translate }}
+                      </span>
+                      }
+                    </div>
+                    } @else {
+                    <button class="btn btn-ghost btn-sm" (click)="startEditingSuggestionsWithNew()">
+                      + {{ "editChatbot.addSuggestion" | translate }}
+                    </button>
+                    }
+                    } @else {
+                    <div class="field-edit">
+                      @let editedSuggestions = editSuggestionsValue()[lang] ?? [];
+                      <div class="suggestions-edit-list">
+                        @for (suggestion of editedSuggestions; track $index) {
+                        <div class="suggestion-edit-row">
+                          <input
+                            type="text"
+                            class="form-input"
+                            [value]="suggestion"
+                            (input)="updateSuggestion($index, $any($event.target).value)"
+                            [placeholder]="'editChatbot.suggestionPlaceholder' | translate"
+                            maxlength="150"
+                          />
+                          <button
+                            class="btn-icon btn-remove"
+                            (click)="removeSuggestion($index)"
+                            title="Remove"
+                          >
+                            <img
+                              src="/icons/trash_red.svg"
+                              alt="Remove"
+                              width="16"
+                              height="16"
+                            />
+                          </button>
+                        </div>
+                        }
+                      </div>
+                      @if (editedSuggestions.length < maxPromptSuggestions) {
+                      <button class="btn btn-ghost btn-sm" (click)="addSuggestion()">
+                        + {{ "editChatbot.addSuggestion" | translate }}
+                      </button>
+                      } @else {
+                      <span class="field-hint">{{ "editChatbot.maxSuggestions" | translate: { max: maxPromptSuggestions } }}</span>
+                      }
+                      <div class="edit-actions">
+                        <button
+                          class="btn btn-ghost btn-md"
+                          (click)="cancelEditSuggestions()"
+                        >
+                          {{ "editChatbot.cancel" | translate }}
+                        </button>
+                        <button
+                          class="btn btn-primary btn-md"
+                          (click)="saveSuggestions()"
+                        >
+                          {{ "editChatbot.save" | translate }}
+                        </button>
+                      </div>
+                    </div>
+                    }
+                  </div>
+                </ng-template>
+              </app-language-tabs>
             </div>
           </section>
 

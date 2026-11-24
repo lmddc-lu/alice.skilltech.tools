@@ -65,6 +65,9 @@
           </label>
         </div>
       </div>
+      @if (accessSaveFailed()) {
+      <p class="setting-error" role="alert">{{ "editChatbot.settingSaveFailed" | translate }}</p>
+      }
 
       @if (showPasswordInput() && chatbot().access_level ===
       'password') {
@@ -391,19 +394,7 @@
             </span>
             <button
               class="btn btn-ghost btn-sm"
-              (click)="copyApiToken()"
-              title="Copy API key"
-            >
-              <img
-                src="/icons/copy.svg"
-                alt="Copy"
-                width="16"
-                height="16"
-              />
-            </button>
-            <button
-              class="btn btn-ghost btn-sm"
-              (click)="rotateApiToken()"
+              (click)="showRotateConfirm.set(true)"
               [disabled]="isRotatingApiToken()"
               [title]="'editChatbot.rotateApiKey' | translate"
             >
@@ -414,7 +405,21 @@
               }}
             </button>
           </div>
+          @if (rotateFailed()) {
+          <p class="setting-error" role="alert">{{ "editChatbot.rotateApiKeyFailed" | translate }}</p>
+          }
         </div>
+        @if (showRotateConfirm()) {
+        <app-confirm-dialog
+          [title]="'rotateApiKeyConfirm.title' | translate"
+          [message]="'rotateApiKeyConfirm.body' | translate"
+          [cancelLabel]="'rotateApiKeyConfirm.cancel' | translate"
+          [confirmLabel]="'rotateApiKeyConfirm.confirm' | translate"
+          confirmClass="btn-error"
+          (confirmed)="rotateApiToken()"
+          (cancelled)="showRotateConfirm.set(false)"
+        />
+        }
         <a
           class="doc-link"
           href="https://documentation.skilltech.tools/platform/alice.skilltech.tools/guides/api-access/"

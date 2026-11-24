@@ -91,8 +91,19 @@ interface ChatMessage {
           [attr.aria-label]="'chat.clearConversation' | translate"
           [title]="'chat.clearConversation' | translate"
         >
-          <img src="/icons/trash.svg" alt="" width="18" height="18" />
-        </button>
+          <ng-template #extraItems>
+            <div ngMenuItem value="clear" class="has-icon danger" [disabled]="isLoading() || messages().length === 0">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M3 6h18"/>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              </svg>
+              {{ 'chat.clearConversation' | translate }}
+            </div>
+          </ng-template>
+        </app-conversation-menu>
+        <!-- the editor already has the app's language selector -->
+        @if (!compact()) {
         <app-language-selector></app-language-selector>
         }
       </div>
@@ -374,6 +385,14 @@ export class ChatInterfaceComponent {
     } catch (err) {
       console.warn('Failed to save chat history:', err);
     }
+  }
+
+  // Extra item of the conversation menu, after its export ones.
+  onMenuItem(value: string): void {
+    if (value !== 'clear') {
+      throw new Error(`Chat menu: unknown item "${value}"`);
+    }
+    this.onClearMessages();
   }
 
   onClearMessages(): void {

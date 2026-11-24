@@ -140,12 +140,10 @@ import { compactSuggestions, compactText, languageEntries } from '../../../../co
         </div>
         }
 
-        @if (!isProcessing()) {
-        <div class="confirmation-section">
-          <label class="confirmation-checkbox">
-            <input type="checkbox" class="st2" [ngModel]="confirmed" (ngModelChange)="onConfirmedChange($event)" />
-            <span>{{ 'newChatbot.review.confirmationText' | translate }}</span>
-          </label>
+        @if (createFailed()) {
+        <div class="create-error-notice" role="alert">
+          <span class="create-error-icon warning-mask-icon" aria-hidden="true"></span>
+          <p>{{ 'newChatbot.createFailed' | translate }}</p>
         </div>
         }
       </div>
@@ -157,6 +155,8 @@ import { compactSuggestions, compactText, languageEntries } from '../../../../co
 export class ReviewConfirmStepComponent {
   data = input.required<WizardData>();
   isProcessing = input.required<boolean>();
+  // the last create request failed; shown under the sources notice
+  createFailed = input.required<boolean>();
 
   // the pencil of a block: the wizard opens that step (1 or 2)
   editStep = output<number>();
