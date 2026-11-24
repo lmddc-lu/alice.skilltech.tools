@@ -20,6 +20,19 @@
         "fr": "French",
         "lb": "Luxembourgish"
     },
+    "languageTabs": {
+        "title": "Welcome screen",
+        "sameForAll": "Same text for every language",
+        "perLanguage": "A different text per language",
+        "label": "Language of the texts",
+        "filled": "Has text",
+        "hint": "What users see when they open the chat. With the same text for every language, everyone sees it whatever their interface language. With a text per language, each user sees the version in their interface language.",
+        "empty": "Nothing written in this language yet: users with their interface in this language see no opening question or suggestions.",
+        "confirmTitle": "Use one text for every language?",
+        "confirmMessage": "The texts of the \"{{language}}\" tab will be used for every language. The texts written in the other languages will be deleted.",
+        "confirmCancel": "Cancel",
+        "confirmAccept": "Use for every language"
+    },
     "chatbots": {
         "title": "My Chatbots",
         "addNew": "Create New Chatbot",

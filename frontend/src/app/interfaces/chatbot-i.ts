@@ -1,3 +1,5 @@
+import { LocalizedSuggestions, LocalizedText } from '../core/interface-language';
+
 export type ChatbotPersonaType = 'assistant' | 'teacher' | 'studycompanion' | 'custom';
 
 export enum ChatbotStatus {
@@ -192,7 +194,9 @@ export interface ChatbotItem {
   index_upgrade_available: boolean;
   chatbot_url: string;
   datasource_types: DatasourceType[];
-  prompt_suggestions: string[] | null;
+  prompt_suggestions: LocalizedSuggestions;
+  // first message of every conversation, asked by the chatbot
+  opening_question: LocalizedText;
   cite_sources: boolean;
   force_ocr: boolean;
   persist_session: boolean;
@@ -298,9 +302,9 @@ export interface ChatbotPublicInfo {
   status: ChatbotStatus;
   enabled: boolean;
   access_level: ChatbotAccessLevel;
-  personaType: ChatbotPersonaType;
-  prompt_suggestions: string[] | null;
-  avatar_url: string | null;
+  persona_type: ChatbotPersonaType;
+  prompt_suggestions: LocalizedSuggestions;
+  opening_question: LocalizedText;
   persist_session: boolean;
   branding: ChatbotBranding;
 }

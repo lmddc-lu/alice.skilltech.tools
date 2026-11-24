@@ -38,6 +38,33 @@ import {
 } from '../../shared/components/reindex-confirm-dialog/reindex-confirm-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { MlangPipe } from '../../../core/mlang.pipe';
+import { PluralKeyPipe } from '../../../core/plural-key.pipe';
+import {
+  MAX_PROMPT_SUGGESTIONS,
+  OPENING_QUESTION_MAX_CHARS,
+  PERSONA_MAX_CHARS,
+} from '../../../core/chat-limits';
+import { jobFileErrorKey } from '../../../core/job-file-error';
+import { personaAvatarUrl } from '../../../core/persona-avatar';
+import { nowSignal } from '../../../core/clock';
+import { secondsSince } from '../sessions/session-format';
+import {
+  countJobFiles,
+  currentJobFile,
+  durationLabel,
+  sortJobFilesForDisplay,
+} from './job-progress';
+import {
+  INTERFACE_LANGUAGES,
+  LocalizedSuggestions,
+  LocalizedText,
+  compactSuggestions,
+  compactText,
+  injectInterfaceLanguage,
+  sameInEveryLanguage,
+  setInLanguages,
+} from '../../../core/interface-language';
+import { LanguageTabsComponent } from '../../shared/components/language-tabs/language-tabs.component';
 
 interface PersonaCard {
   id: ChatbotPersonaType;
@@ -199,7 +226,28 @@ export class EditChatbotComponent implements OnInit {
   editNameValue = signal('');
   editDescriptionValue = signal('');
   editPersonaValue = signal('');
-  editSuggestionsValue = signal<string[]>([]);
+  // edit buffers cover every language; the tabs pick the one shown
+  editSuggestionsValue = signal<LocalizedSuggestions>({});
+  editOpeningQuestionValue = signal<LocalizedText>({});
+  // the version of the welcome texts shown, edited and previewed
+  welcomeLanguage = signal(injectInterfaceLanguage()());
+  welcomeFilled = computed(() => {
+    const chatbot = this.chatbot();
+    if (!chatbot) return [];
+    return INTERFACE_LANGUAGES.filter(
+      (lang) => !!chatbot.opening_question[lang] || (chatbot.prompt_suggestions[lang]?.length ?? 0) > 0
+    );
+  });
+  // one text for every language; set from the texts when the chatbot loads
+  welcomeSameForAll = signal(true);
+  welcomeUniform = computed(() => {
+    const chatbot = this.chatbot();
+    return !chatbot || sameInEveryLanguage(chatbot.opening_question, chatbot.prompt_suggestions);
+  });
+  // the languages an edit is written to
+  private welcomeEditedLanguages = computed(() =>
+    this.welcomeSameForAll() ? INTERFACE_LANGUAGES : [this.welcomeLanguage()]
+  );
   selectedPersonaCard = signal<ChatbotPersonaType>('assistant');
   private originalPersona = signal<string>('');
   private originalPersonaCardId = signal<ChatbotPersonaType>('assistant');
@@ -645,39 +693,42 @@ export class EditChatbotComponent implements OnInit {
 
   startEditingSuggestions(): void {
     this.isEditingSuggestions.set(true);
-    this.editSuggestionsValue.set([...(this.chatbot()?.prompt_suggestions ?? [])]);
+    this.editSuggestionsValue.set({ ...(this.chatbot()?.prompt_suggestions ?? {}) });
   }
 
   startEditingSuggestionsWithNew(): void {
-    this.isEditingSuggestions.set(true);
-    this.editSuggestionsValue.set([...(this.chatbot()?.prompt_suggestions ?? []), '']);
+    this.startEditingSuggestions();
+    this.addSuggestion();
+  }
+
+  private editedSuggestions(): string[] {
+    return this.editSuggestionsValue()[this.welcomeLanguage()] ?? [];
+  }
+
+  private setEditedSuggestions(list: string[]): void {
+    this.editSuggestionsValue.set(setInLanguages(this.editSuggestionsValue(), this.welcomeEditedLanguages(), list));
   }
 
   addSuggestion(): void {
-    const current = this.editSuggestionsValue();
-    if (current.length < 4) {
-      this.editSuggestionsValue.set([...current, '']);
+    const current = this.editedSuggestions();
+    if (current.length < MAX_PROMPT_SUGGESTIONS) {
+      this.setEditedSuggestions([...current, '']);
     }
   }
 
   removeSuggestion(index: number): void {
-    const current = this.editSuggestionsValue();
-    this.editSuggestionsValue.set(current.filter((_, i) => i !== index));
+    this.setEditedSuggestions(this.editedSuggestions().filter((_, i) => i !== index));
   }
 
   updateSuggestion(index: number, value: string): void {
-    const current = [...this.editSuggestionsValue()];
-    current[index] = value;
-    this.editSuggestionsValue.set(current);
+    this.setEditedSuggestions(this.editedSuggestions().map((s, i) => (i === index ? value : s)));
   }
 
   saveSuggestions(): void {
     const chatbot = this.chatbot();
     if (!chatbot) return;
 
-    const suggestions = this.editSuggestionsValue()
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
+    const suggestions = compactSuggestions(this.editSuggestionsValue());
 
     this.chatbotService
       .updateChatbot(chatbot.id, { prompt_suggestions: suggestions })
@@ -695,8 +746,38 @@ export class EditChatbotComponent implements OnInit {
   }
 
   cancelEditSuggestions(): void {
-    this.editSuggestionsValue.set([...(this.chatbot()?.prompt_suggestions ?? [])]);
+    this.editSuggestionsValue.set(this.chatbot()?.prompt_suggestions ?? {});
     this.isEditingSuggestions.set(false);
+  }
+
+  // One text for every language saves the selected language's texts to all
+  // of them; texts already the same everywhere need no save.
+  setWelcomeSameForAll(sameForAll: boolean): void {
+    const chatbot = this.chatbot();
+    if (!chatbot) return;
+    if (!sameForAll || this.welcomeUniform()) {
+      this.welcomeSameForAll.set(sameForAll);
+      return;
+    }
+    const lang = this.welcomeLanguage();
+    this.chatbotService
+      .updateChatbot(chatbot.id, {
+        opening_question: compactText(setInLanguages({}, INTERFACE_LANGUAGES, chatbot.opening_question[lang] ?? '')),
+        prompt_suggestions: compactSuggestions(
+          setInLanguages({}, INTERFACE_LANGUAGES, chatbot.prompt_suggestions[lang] ?? [])
+        ),
+      })
+      .subscribe({
+        next: (updatedChatbot) => {
+          this.chatbot.set(updatedChatbot);
+          this.editOpeningQuestionValue.set(updatedChatbot.opening_question);
+          this.editSuggestionsValue.set(updatedChatbot.prompt_suggestions);
+          this.welcomeSameForAll.set(true);
+        },
+        error: (err) => {
+          console.error('Error applying one welcome text to every language:', err);
+        },
+      });
   }
 
   toggleCiteSources(citeSources: boolean): void {

@@ -30,10 +30,14 @@ export const appConfig: ApplicationConfig = {
       loader: provideTranslateHttpLoader({
         prefix: './i18n/',
         suffix: '.json',
-        enforceLoading: true
+        enforceLoading: true,
+        // A failed fetch errors instead of loading the language as empty, so
+        // the service-level retry below can try again.
+        failOnError: true,
       }),
       fallbackLang: 'en',
       lang: 'en',
+      retry: { count: 3, delay: 1000 },
     }),
     provideMarkdown({
       // DOMPurify keeps KaTeX's inline styles; Angular's default sanitizer drops them.

@@ -20,6 +20,19 @@
         "fr": "Franséisch",
         "lb": "Lëtzebuergesch"
     },
+    "languageTabs": {
+        "title": "Wëllkommsecran",
+        "sameForAll": "Deeselwechten Text fir all Sproochen",
+        "perLanguage": "En aneren Text pro Sprooch",
+        "label": "Sprooch vun den Texter",
+        "filled": "Huet Text",
+        "hint": "Wat d'Benotzer gesinn, wann se de Chat opmaachen. Mat engem Text fir all Sproochen gesäit jidderee deeselwechten, egal a wéi enger Sprooch seng Interface ass. Mat engem Text pro Sprooch gesäit jidderee d'Versioun an der Sprooch vu senger Interface.",
+        "empty": "An dëser Sprooch ass nach näischt geschriwwen: Benotzer mat hirer Interface an dëser Sprooch gesinn weder Ufanksfro nach Virschléi.",
+        "confirmTitle": "Een Text fir all Sproochen notzen?",
+        "confirmMessage": "D'Texter vum Tab „{{language}}“ ginn fir all Sproochen benotzt. D'Texter, déi an den anere Sprooche geschriwwe sinn, ginn geläscht.",
+        "confirmCancel": "Ofbriechen",
+        "confirmAccept": "Fir all Sproochen notzen"
+    },
     "chatbots": {
         "title": "Meng Chatbots",
         "addNew": "Neie Chatbot erstellen",

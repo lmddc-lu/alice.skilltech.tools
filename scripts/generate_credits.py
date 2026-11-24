@@ -55,6 +55,11 @@ DOCKER_IMAGES: list[dict[str, str]] = [
         "license": "Apache-2.0",
         "url": "https://github.com/deepset-ai/hayhooks",
     },
+    {
+        "image": "ghcr.io/astral-sh/uv:0.13.7",
+        "license": "MIT OR Apache-2.0",
+        "url": "https://github.com/astral-sh/uv",
+    },
     # Runtime service images (docker-compose)
     {
         "image": "postgres:17",

@@ -71,6 +71,51 @@ import { compactSuggestions, compactText, languageEntries } from '../../../../co
                   }
                 </div>
               </div>
+              <!-- everything set on step 2, not just the personality -->
+              <div class="review-item">
+                <span class="item-label">{{ 'editChatbot.openingQuestion' | translate }}</span>
+                @if (openingQuestions().length > 0) {
+                <ul class="item-value review-list">
+                  @for (entry of openingQuestions(); track entry.lang) {
+                  <li>
+                    @if (entry.lang) {
+                    <span class="review-language">{{ 'languages.' + entry.lang | translate }}</span>
+                    }
+                    {{ entry.value }}
+                  </li>
+                  }
+                </ul>
+                } @else {
+                <span class="item-value is-empty">{{ 'newChatbot.review.none' | translate }}</span>
+                }
+              </div>
+              <div class="review-item">
+                <span class="item-label">{{ 'editChatbot.promptSuggestions' | translate }}</span>
+                @if (suggestions().length > 0) {
+                <ul class="item-value review-list">
+                  @for (entry of suggestions(); track entry.lang) {
+                  <li>
+                    @if (entry.lang) {
+                    <span class="review-language">{{ 'languages.' + entry.lang | translate }}</span>
+                    }
+                    <ul class="review-list">
+                      @for (suggestion of entry.value; track $index) {
+                      <li>{{ suggestion }}</li>
+                      }
+                    </ul>
+                  </li>
+                  }
+                </ul>
+                } @else {
+                <span class="item-value is-empty">{{ 'newChatbot.review.none' | translate }}</span>
+                }
+              </div>
+              <div class="review-item">
+                <span class="item-label">{{ 'newChatbot.review.citations' | translate }}</span>
+                <span class="item-value">
+                  {{ (data().citeSources ? 'newChatbot.review.on' : 'newChatbot.review.off') | translate }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -116,93 +161,8 @@ export class ReviewConfirmStepComponent {
   // the pencil of a block: the wizard opens that step (1 or 2)
   editStep = output<number>();
 
-  confirmed = false;
-
-  onConfirmedChange(value: boolean): void {
-    this.confirmed = value;
-    this.confirmedChange.emit(value);
-  }
-
-  selectedCourses = computed(() => {
-    const data = this.data();
-    return data.courses.filter((course) =>{
-      return data.selectedCourses.includes(course.id.toString());
-    }
-    );
-  });
-
-  selectedCoursesCount = computed(() => this.selectedCourses().length);
-
-  selectedContentTypes = computed(() => {
-    const types = this.data().contentTypes;
-    const selected: string[] = [];
-
-    if (types.pdf) selected.push('PDF');
-    if (types.presentations) selected.push('Presentations');
-    if (types.web) selected.push('Web Content');
-    if (types.forums) selected.push('Forums');
-    if (types.scorm) selected.push('SCORM');
-    if (types.glossaries) selected.push('Glossaries');
-    if (types.books) selected.push('Books');
-    if (types.wiki) selected.push('Wiki');
-
-    return selected;
-  });
-
-  totalSelectedItems = computed(() => {
-    return this.data().selectedContent.reduce(
-      (total, course) =>
-        total + course.items.filter((item) => item.selected).length,
-      0
-    );
-  });
-
-  totalContentSize = computed(() => {
-    return this.data().selectedContent.reduce(
-      (total, course) =>
-        total +
-        course.items
-          .filter((item) => item.selected)
-          .reduce((sum, item) => sum + (item.size || 0), 0),
-      0
-    );
-  });
-
-  uploadedFilesSize = computed(() => {
-    const filesSize = this.data().uploadedFiles.reduce(
-      (total, file) => total + file.size,
-      0
-    );
-    // Approximate text bytes as char count (UTF-8 downstream).
-    const textSize = (this.data().textEntries || []).reduce(
-      (total, entry) => total + entry.content.length,
-      0
-    );
-    return filesSize + textSize;
-  });
-
-  reviewItemsTotal = computed(
-    () =>
-      this.data().uploadedFiles.length + (this.data().textEntries || []).length
-  );
-
-  totalContentItems = computed(() => {
-    return this.totalSelectedItems() + this.reviewItemsTotal();
-  });
-
-  formatSize(bytes: number): string {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
-  }
-
-  getFileIcon(type: string): string {
-    if (type.includes('pdf')) return '/icons/file.svg';
-    if (type.includes('word')) return '/icons/file.svg';
-    if (type.includes('powerpoint') || type.includes('presentation'))
-      return '/icons/monitor.svg';
-    return '/icons/file.svg';
-  }
+  avatar = computed(() => personaAvatarUrl(this.data().chatbotType));
+  // blank rows and languages are dropped on creation, so they are not shown either
+  openingQuestions = computed(() => languageEntries(compactText(this.data().openingQuestion)));
+  suggestions = computed(() => languageEntries(compactSuggestions(this.data().promptSuggestions)));
 }

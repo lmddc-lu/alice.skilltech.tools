@@ -43,4 +43,17 @@ describe('ChatbotConfigStepComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('writes an edit to every language with one text, to the selected one per language', () => {
+    const emitted: Partial<WizardData>[] = [];
+    component.dataChange.subscribe((change) => emitted.push(change));
+    component.language.set('de');
+
+    component.updateOpeningQuestion('Hallo?');
+    expect(emitted.at(-1)?.openingQuestion).toEqual({ fr: 'Hallo?', de: 'Hallo?', en: 'Hallo?', lb: 'Hallo?' });
+
+    fixture.componentRef.setInput('data', { ...WIZARD_DATA, welcomeSameForAll: false });
+    component.updateOpeningQuestion('Hallo?');
+    expect(emitted.at(-1)?.openingQuestion).toEqual({ de: 'Hallo?' });
+  });
 });

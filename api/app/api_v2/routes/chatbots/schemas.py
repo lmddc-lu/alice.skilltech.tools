@@ -150,7 +150,9 @@ class ChatbotUpdate(BaseModel):
     enabled: bool | None = None
     access_level: str | None = None
     api_enabled: bool | None = None
-    prompt_suggestions: list[str] | None = None
+    prompt_suggestions: LocalizedPromptSuggestions | None = None
+    # null or {} clears it
+    opening_question: LocalizedOpeningQuestion | None = None
     cite_sources: bool | None = None
     force_ocr: bool | None = None
     persist_session: bool | None = None

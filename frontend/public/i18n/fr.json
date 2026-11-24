@@ -20,6 +20,19 @@
         "fr": "Français",
         "lb": "Luxembourgeois"
     },
+    "languageTabs": {
+        "title": "Écran d'accueil",
+        "sameForAll": "Même texte pour toutes les langues",
+        "perLanguage": "Un texte différent par langue",
+        "label": "Langue des textes",
+        "filled": "Contient du texte",
+        "hint": "Ce que les utilisateurs voient en ouvrant le chat. Avec un seul texte, tout le monde voit le même, quelle que soit la langue de son interface. Avec un texte par langue, chacun voit la version dans la langue de son interface.",
+        "empty": "Rien n'est encore écrit dans cette langue : les utilisateurs dont l'interface est dans cette langue ne voient ni question d'ouverture ni suggestions.",
+        "confirmTitle": "Utiliser un seul texte pour toutes les langues ?",
+        "confirmMessage": "Les textes de l'onglet « {{language}} » seront utilisés pour toutes les langues. Les textes écrits dans les autres langues seront supprimés.",
+        "confirmCancel": "Annuler",
+        "confirmAccept": "Utiliser pour toutes les langues"
+    },
     "chatbots": {
         "title": "Mes Chatbots",
         "addNew": "Créer un nouveau chatbot",

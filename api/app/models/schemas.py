@@ -10,6 +10,7 @@ from app.models.enums import (
     ChatbotPersonaType,
     DataSourceSyncStatus,
     FileStatus,
+    InterfaceLanguage,
     KnowledgeBaseStatus,
     ReindexFrequency,
     SourceType,

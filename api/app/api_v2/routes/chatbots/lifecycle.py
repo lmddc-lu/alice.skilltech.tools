@@ -10,7 +10,7 @@ from app.models.enums import ChatbotAccessLevel
 from app.models.schemas import DetailedChatbotResponse
 from app.repositories.chatbot import ChatbotRepository
 from app.services.access_service import AccessService
-from app.services.scheduler_service import scheduler_service
+from app.services.chatbot_service import dump_opening_question, dump_prompt_suggestions
 
 from .router import router
 from .schemas import ChatbotUpdate

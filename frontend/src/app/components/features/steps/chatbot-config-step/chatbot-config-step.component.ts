@@ -1,7 +1,9 @@
 import {
   Component,
+  computed,
   input,
   output,
+  signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
 
@@ -138,7 +140,7 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
   `,
   styleUrl: './chatbot-config-step.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe, LanguageTabsComponent],
 })
 export class ChatbotConfigStepComponent {
   readonly personaOptions: { id: WizardData['chatbotType']; titleKey: string; descriptionKey: string; avatar: string }[] = [
@@ -155,6 +157,17 @@ export class ChatbotConfigStepComponent {
   data = input.required<WizardData>();
   dataChange = output<Partial<WizardData>>();
 
+  // the version of the welcome texts shown and edited
+  language = signal(injectInterfaceLanguage()());
+  filled = computed(() =>
+    INTERFACE_LANGUAGES.filter(
+      (lang) => !!this.data().openingQuestion[lang]?.trim() || (this.data().promptSuggestions[lang] ?? []).some((s) => s.trim())
+    )
+  );
+  uniform = computed(() => sameInEveryLanguage(this.data().openingQuestion, this.data().promptSuggestions));
+  // the languages an edit is written to
+  private editedLanguages = computed(() => (this.data().welcomeSameForAll ? INTERFACE_LANGUAGES : [this.language()]));
+
   updateChatbotType(chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom'): void {
     this.dataChange.emit({ chatbotType });
   }
@@ -163,25 +176,48 @@ export class ChatbotConfigStepComponent {
     this.dataChange.emit({ customPersona });
   }
 
+  updateOpeningQuestion(value: string): void {
+    this.dataChange.emit({ openingQuestion: setInLanguages(this.data().openingQuestion, this.editedLanguages(), value) });
+  }
+
+  // One text for every language starts from the selected language's texts.
+  updateSameForAll(sameForAll: boolean): void {
+    if (!sameForAll) {
+      this.dataChange.emit({ welcomeSameForAll: false });
+      return;
+    }
+    const lang = this.language();
+    this.dataChange.emit({
+      welcomeSameForAll: true,
+      openingQuestion: setInLanguages({}, INTERFACE_LANGUAGES, this.data().openingQuestion[lang] ?? ''),
+      promptSuggestions: setInLanguages({}, INTERFACE_LANGUAGES, this.data().promptSuggestions[lang] ?? []),
+    });
+  }
+
   updateCiteSources(citeSources: boolean): void {
     this.dataChange.emit({ citeSources });
   }
 
+  private currentSuggestions(): string[] {
+    return this.data().promptSuggestions[this.language()] ?? [];
+  }
+
+  private emitSuggestions(list: string[]): void {
+    this.dataChange.emit({ promptSuggestions: setInLanguages(this.data().promptSuggestions, this.editedLanguages(), list) });
+  }
+
   addSuggestion(): void {
-    const current = this.data().promptSuggestions;
-    if (current.length < 4) {
-      this.dataChange.emit({ promptSuggestions: [...current, ''] });
+    const current = this.currentSuggestions();
+    if (current.length < MAX_PROMPT_SUGGESTIONS) {
+      this.emitSuggestions([...current, '']);
     }
   }
 
   removeSuggestion(index: number): void {
-    const current = this.data().promptSuggestions;
-    this.dataChange.emit({ promptSuggestions: current.filter((_, i) => i !== index) });
+    this.emitSuggestions(this.currentSuggestions().filter((_, i) => i !== index));
   }
 
   updateSuggestion(index: number, value: string): void {
-    const current = [...this.data().promptSuggestions];
-    current[index] = value;
-    this.dataChange.emit({ promptSuggestions: current });
+    this.emitSuggestions(this.currentSuggestions().map((s, i) => (i === index ? value : s)));
   }
 }

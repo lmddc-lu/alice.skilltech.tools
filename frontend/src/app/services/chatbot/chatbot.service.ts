@@ -18,13 +18,15 @@ import {
   UrlFetchStatus,
 } from '../../interfaces/library-i';
 import { environment } from '../../../environments/environment';
+import { LocalizedSuggestions, LocalizedText } from '../../core/interface-language';
 
 export interface CreateChatbotData {
   name: string;
   description?: string;
   chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom';
   customPersona?: string;
-  promptSuggestions?: string[];
+  promptSuggestions: LocalizedSuggestions;
+  openingQuestion: LocalizedText;
   citeSources?: boolean;
 }
 

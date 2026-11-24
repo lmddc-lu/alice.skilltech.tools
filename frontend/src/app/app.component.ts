@@ -3,6 +3,7 @@ import { NgComponentOutlet } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { DEV_PANEL_COMPONENT } from './core/dev-panel.token';
+import { browserInterfaceLanguage } from './core/interface-language';
 
 @Component({
   selector: 'app-root',
@@ -21,6 +22,10 @@ export class AppComponent {
     this.initializeLanguage();
   }
 
+  // The language picked in the language selector wins. Without one, the
+  // interface follows the browser's preferred languages, and is in French
+  // when it exists in none of them. Only the selector stores a language, so
+  // a browser preference keeps applying until the user picks one.
   private initializeLanguage(): void {
     const supportedLanguages = ['de', 'en', 'fr', 'lb'];
     const fallbackLanguage = 'en';
@@ -33,8 +38,7 @@ export class AppComponent {
     if (savedLanguage && supportedLanguages.includes(savedLanguage)) {
       this.translate.use(savedLanguage);
     } else {
-      this.translate.use('fr');
-      localStorage.setItem('selectedLanguage', 'fr');
+      this.translate.use(browserInterfaceLanguage(navigator.languages) ?? 'fr');
     }
   }
 }

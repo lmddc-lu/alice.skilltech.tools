@@ -65,7 +65,8 @@ function newChatbot(
   customPersona: string | null,
   citeSources: boolean,
   forceOcr: boolean,
-  promptSuggestions: string[] | null,
+  promptSuggestions: LocalizedSuggestions,
+  openingQuestion: LocalizedText,
   datasourceTypes: ('FILE' | 'MOODLE')[]
 ): ChatbotItem {
   const id = uid('cb');
@@ -259,7 +260,8 @@ export const chatbotHandlers = [
       body.custom_persona ?? null,
       body.cite_sources ?? true,
       body.force_ocr ?? false,
-      body.prompt_suggestions ?? null,
+      body.prompt_suggestions ?? {},
+      body.opening_question ?? {},
       ['FILE']
     );
     chatbot.status = ChatbotStatus.READY;

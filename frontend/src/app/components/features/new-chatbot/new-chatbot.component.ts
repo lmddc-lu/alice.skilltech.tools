@@ -19,6 +19,12 @@ import {
   ImportProblem,
 } from '../../../services/chatbot/chatbot.service';
 import { firstValueFrom } from 'rxjs';
+import {
+  LocalizedSuggestions,
+  LocalizedText,
+  compactSuggestions,
+  compactText,
+} from '../../../core/interface-language';
 
 export interface WizardData {
   name: string;
@@ -26,7 +32,11 @@ export interface WizardData {
 
   chatbotType: 'assistant' | 'teacher' | 'studycompanion' | 'custom';
   customPersona: string;
-  promptSuggestions: string[];
+  // per interface language; blank rows and languages are dropped on create
+  promptSuggestions: LocalizedSuggestions;
+  openingQuestion: LocalizedText;
+  // one text for every language: edits are written to all of them
+  welcomeSameForAll: boolean;
   citeSources: boolean;
 }
 
@@ -91,7 +101,9 @@ export class NewChatbotComponent {
     description: '',
     chatbotType: 'assistant',
     customPersona: '',
-    promptSuggestions: [],
+    promptSuggestions: {},
+    openingQuestion: {},
+    welcomeSameForAll: true,
     citeSources: true,
   });
 
@@ -367,11 +379,9 @@ export class NewChatbotComponent {
     const data = this.wizardData();
     return (
       data.name.trim() !== '' ||
-      data.moodleUrl.trim() !== '' ||
-      data.moodleToken.trim() !== '' ||
-      data.selectedCourses.length > 0 ||
-      data.uploadedFiles.length > 0 ||
-      (data.textEntries || []).length > 0
+      data.description.trim() !== '' ||
+      Object.keys(compactText(data.openingQuestion)).length > 0 ||
+      Object.values(data.promptSuggestions).some((list) => list.length > 0)
     );
   }
 }

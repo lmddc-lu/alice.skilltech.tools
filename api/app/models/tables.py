@@ -268,6 +268,10 @@ class ChatbotFields(SQLModel):
     # JSON object of starter questions per interface language
     # (chatbot_service.parse_prompt_suggestions)
     prompt_suggestions: str | None = None
+    # JSON object of the first message of every conversation per interface
+    # language (chatbot_service.parse_opening_question), shown as the chatbot's
+    # own turn and kept in the LLM history so the answer to it has context.
+    opening_question: str | None = None
     cite_sources: bool = Field(default=True)
     force_ocr: bool = Field(default=False)
     persist_session: bool = Field(default=False)

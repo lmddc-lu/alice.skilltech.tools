@@ -15,6 +15,8 @@ import {
 } from '../../shared/components/chat-access-dialog/chat-access-dialog.component';
 import { ChatbotService } from '../../../services/chatbot/chatbot.service';
 import { AuthService } from '../../../services/core/auth.service';
+import { injectInterfaceLanguage } from '../../../core/interface-language';
+import { isPasswordRefusal } from '../../../core/chat-password';
 import {
   ChatbotAccessLevel,
   ChatbotInfoResponse,
@@ -64,6 +66,8 @@ export class ChatComponent implements OnInit {
   private router = inject(Router);
   private chatbotService = inject(ChatbotService);
   private authService = inject(AuthService);
+  // the suggestions and opening question shown are those of this language
+  language = injectInterfaceLanguage();
 
   chatbotId = signal<string>('');
   chatbotName = signal<string>('');

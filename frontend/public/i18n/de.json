@@ -20,6 +20,19 @@
         "fr": "Französisch",
         "lb": "Luxemburgisch"
     },
+    "languageTabs": {
+        "title": "Begrüßungsbildschirm",
+        "sameForAll": "Gleicher Text für alle Sprachen",
+        "perLanguage": "Ein eigener Text pro Sprache",
+        "label": "Sprache der Texte",
+        "filled": "Enthält Text",
+        "hint": "Was Nutzer beim Öffnen des Chats sehen. Mit einem Text für alle Sprachen sehen alle denselben, unabhängig von der Sprache ihrer Oberfläche. Mit einem Text pro Sprache sieht jede:r die Version in der Sprache der eigenen Oberfläche.",
+        "empty": "In dieser Sprache ist noch nichts geschrieben: Nutzer mit dieser Oberflächensprache sehen weder Eröffnungsfrage noch Vorschläge.",
+        "confirmTitle": "Einen Text für alle Sprachen verwenden?",
+        "confirmMessage": "Die Texte des Tabs „{{language}}“ werden für alle Sprachen verwendet. Die in den anderen Sprachen geschriebenen Texte werden gelöscht.",
+        "confirmCancel": "Abbrechen",
+        "confirmAccept": "Für alle Sprachen verwenden"
+    },
     "chatbots": {
         "title": "Meine Chatbots",
         "addNew": "Neuen Chatbot erstellen",
