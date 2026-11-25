@@ -2,6 +2,8 @@ __pycache__
 .mypy_cache
 .ruff_cache
 .pytest_cache
+# mutmut working copy and results
+mutants/
 .env
 .garage_conf/data
 .garage_conf/meta

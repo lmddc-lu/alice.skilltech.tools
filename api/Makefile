@@ -1,4 +1,4 @@
-.PHONY: help install lint format typecheck test test-cov check clean
+.PHONY: help install lint format typecheck test test-cov mutmut check clean
 
 help:
 	@echo "Available targets:"
@@ -8,6 +8,7 @@ help:
 	@echo "  typecheck  - Run mypy only"
 	@echo "  test       - Run pytest"
 	@echo "  test-cov   - Run pytest with coverage report"
+	@echo "  mutmut     - Run mutation testing on [tool.mutmut] only_mutate, list survivors"
 	@echo "  check      - Run lint + test (CI equivalent)"
 	@echo "  clean      - Remove caches and build artifacts"
 
@@ -31,6 +32,10 @@ test:
 test-cov:
 	uv run coverage run --source=app -m pytest
 	uv run coverage report --show-missing
+
+mutmut:
+	uv run mutmut run
+	uv run mutmut results
 
 check: lint test
 

@@ -1,4 +1,16 @@
-from app.services.citation_service import build_citations, build_debug_chunks
+import json
+from typing import Any
+
+import pytest
+
+from app.services import citation_service
+from app.services.citation_service import (
+    build_citations,
+    build_debug_chunks,
+    fetch_and_encode_citations,
+)
+
+_ChunkMeta = dict[str, str | int | list[str] | None]
 
 
 def _source(
@@ -12,7 +24,7 @@ def _source(
         "meta": {
             "filename": f"file-{idx}.pdf",
             "file_id": f"f-{idx}",
-            "source_url": None,
+            "source_url": f"https://moodle.example/mod/{idx}",
             "chunk_index": idx,
             "total_chunks": 5,
             "headings": ["Section", f"Sub {idx}"],

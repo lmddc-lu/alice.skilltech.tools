@@ -135,7 +135,13 @@ class TestValidateMoodleUrl:
             with pytest.raises(UrlValidationError, match="private/reserved"):
                 validate_moodle_url("http://aws-metadata.test")
 
-    def test_literal_ip_rejected_without_networks(self):
+    def test_multicast_blocked(self) -> None:
+        # 224.0.0.1 is not is_private, so only the multicast check stops it
+        with patch("socket.getaddrinfo", return_value=_gai("224.0.0.1")):
+            with pytest.raises(UrlValidationError, match="private/reserved"):
+                validate_moodle_url("http://multicast.test")
+
+    def test_literal_ip_rejected_without_networks(self) -> None:
         with pytest.raises(UrlValidationError, match="literal IP"):
             validate_moodle_url("http://10.42.0.42")
 
@@ -203,7 +209,12 @@ class TestMakePinnedSession:
             is_literal_ip=False,
         )
 
-    def test_http_request_rewrites_host_to_ip(self):
+    def test_verifies_tls_by_default(self) -> None:
+        # Moodle callers rely on the default, so it must keep certificate checks on
+        session = make_pinned_session(self._validated(scheme="https"))
+        assert session.verify is True
+
+    def test_http_request_rewrites_host_to_ip(self) -> None:
         validated = self._validated()
         sent: dict[str, str | None] = {}
 

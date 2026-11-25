@@ -97,5 +97,29 @@ ignore = [
 keep-runtime-typing = true
 
 [tool.pytest.ini_options]
+testpaths = ["app/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.mutmut]
+source_paths = ["app/"]
+# Contract tests read sibling services via a repo-relative path that does not resolve from mutants/
+pytest_add_cli_args_test_selection = [
+    "app/tests/",
+    "--ignore=app/tests/repositories/test_jobfilestate_contract.py",
+    "--ignore=app/tests/services/test_chatbot_archive_contract.py",
+    "--ignore=app/tests/services/test_url_validation_contract.py",
+]
+do_not_mutate = ["app/tests/*", "app/alembic/*"]
+also_copy = ["scripts/"]
+# Modules where a silent behaviour change is dangerous (SSRF, access, PII, streaming, citations)
+only_mutate = [
+    "app/services/url_validation.py",
+    "app/services/access_service.py",
+    "app/services/room_auth.py",
+    "app/services/pii_filter_service.py",
+    "app/services/sse_format.py",
+    "app/services/citation_service.py",
+]
+# Log statements are not behaviour worth testing
+do_not_mutate_patterns = ['^\s*logger\.\w+\(']
