@@ -325,6 +325,7 @@
         "daySaturday": "Samedi",
         "daySunday": "Dimanche",
         "scheduleSaveFailed": "Échec de l'enregistrement de la programmation. Veuillez réessayer.",
+        "settingSaveFailed": "Impossible d'enregistrer ce paramètre, il n'a pas été modifié. Veuillez réessayer.",
         "closePreview": "Fermer l'aperçu",
         "viewParsedContent": "Voir le texte extrait",
         "parsedContent": "Contenu extrait",
@@ -387,7 +388,13 @@
         "addSuggestion": "Ajouter une suggestion",
         "noSuggestions": "Aucune suggestion configurée",
         "suggestionPlaceholder": "ex. Quels sont les concepts clés de ce cours ?",
-        "maxSuggestions": "Maximum 4 suggestions",
+        "maxSuggestions": "Maximum {{max}} suggestions",
+        "openingQuestion": "Question d'ouverture",
+        "openingQuestionOptional": "Question d'ouverture (optionnel)",
+        "openingQuestionDescription": "Une question que le chatbot pose au début de chaque conversation. Elle s'affiche comme premier message du chatbot, avant que l'utilisateur n'écrive.",
+        "openingQuestionPlaceholder": "ex. Qu'avez-vous retenu du cours d'hier ?",
+        "openingQuestionAdd": "Ajouter une question d'ouverture",
+        "openingQuestionEdit": "Modifier la question d'ouverture",
         "avatarSection": "Avatar",
         "avatarChoose": "Choisir une image",
         "avatarChange": "Changer d'image",
@@ -568,8 +575,10 @@
         "cancel": "Annuler",
         "checking": "Vérification...",
         "retry": "Réessayer",
-        "aiDisclaimer": "Ces informations sont générées par une IA et peuvent contenir des erreurs ou des informations obsolètes. Veuillez vérifier les faits importants auprès de sources fiables.",
+        "retryIn": "Réessayer dans {{seconds}} s",
+        "aiDisclaimer": "Ces informations sont générées par une IA et peuvent contenir des erreurs ou des informations obsolètes. Vérifiez les faits importants auprès de sources fiables.",
         "clearConversation": "Effacer la conversation",
+        "moreActions": "Plus d'actions",
         "clearConfirm": "Effacer cette conversation ? Cette action est irréversible.",
         "errorProcessing": "Désolé, une erreur s'est produite. Veuillez réessayer.",
         "errorRateLimited": "Trop de requêtes. Patientez un instant avant de réessayer.",
@@ -588,7 +597,23 @@
         "copyResponse": "Copier la réponse",
         "aiAvatarAlt": "Assistant IA",
         "copied": "Copié",
-        "enlargedDiagram": "Diagramme agrandi"
+        "enlargedDiagram": "Diagramme agrandi",
+        "openSource": "Ouvrir la source",
+        "teacher": "Enseignant·e",
+        "export": {
+            "markdown": "Exporter en Markdown",
+            "pdf": "Exporter en PDF (impression)",
+            "you": "Vous",
+            "sources": "Sources",
+            "exportedAt": "Exporté le"
+        },
+        "webPageSource": "Page web",
+        "send": "Envoyer le message",
+        "stopAnswer": "Arrêter la réponse",
+        "answerStopped": "Réponse arrêtée.",
+        "errorInterrupted": "La réponse a été interrompue avant la fin. Veuillez réessayer.",
+        "errorSessionExpired": "Votre connexion a expiré. Veuillez vous reconnecter.",
+        "errorAccessDenied": "Vous n'avez pas accès à ce chatbot pour le moment. Il est peut-être désactivé, privé, ou son mot de passe a changé."
     },
     "moodleModal": {
         "title": "Gérer les cours Moodle",
@@ -670,8 +695,13 @@
             "noId": "Aucun identifiant de chatbot fourni.",
             "loadFailed": "Impossible de charger le chatbot. Contactez son administrateur ou réessayez plus tard.",
             "accessDenied": "Accès refusé.",
-            "accessFailed": "Impossible d'accéder au chatbot. Veuillez contacter son administrateur ou réessayer plus tard.",
-            "chatbotError": "Ce chatbot n'est pas disponible pour le moment. Veuillez contacter son administrateur ou réessayer plus tard."
+            "accessFailed": "Impossible d'accéder au chatbot. Contactez son administrateur ou réessayez plus tard.",
+            "chatbotError": "Ce chatbot n'est pas disponible pour le moment. Contactez son administrateur ou réessayez plus tard."
+        },
+        "empty": {
+            "title": "Pas encore de contenu",
+            "description": "Ce chatbot n'a pas encore de contenu et ne peut pas répondre. Contactez son auteur ou réessayez plus tard.",
+            "ownerDescription": "Ajoutez des fichiers, un cours Moodle ou une page web pour que ce chatbot puisse répondre."
         },
         "actions": {
             "goBack": "Retour",
@@ -679,6 +709,7 @@
             "submit": "Valider",
             "checking": "Vérification...",
             "retry": "Réessayer",
+            "addSources": "Ajouter des sources",
             "login": "Se connecter"
         }
     },

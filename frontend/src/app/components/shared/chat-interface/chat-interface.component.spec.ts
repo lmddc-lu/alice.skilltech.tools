@@ -22,6 +22,7 @@ describe('ChatInterfaceComponent', () => {
     fixture = TestBed.createComponent(ChatInterfaceComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('chatbotId', 'test-bot');
+    fixture.componentRef.setInput('openingQuestion', null);
     fixture.detectChanges();
   });
 
@@ -46,20 +47,25 @@ describe('ChatInterfaceComponent', () => {
     expect(link.getAttribute('href')).toContain('/chatbots/test-bot/files/f-3/preview');
   });
 
-    svg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  it('opens with the opening question and sends it as the first turn', () => {
+    fixture.componentRef.setInput('openingQuestion', 'What did you learn yesterday?');
+    fixture.componentRef.setInput('promptSuggestions', ['Summarize the lesson']);
     fixture.detectChanges();
 
-    const overlay: HTMLElement =
-      fixture.nativeElement.querySelector('.diagram-zoom');
-    expect(overlay).toBeTruthy();
-    expect(overlay.querySelector('.diagram-zoom-content svg#diagram-1')).toBeTruthy();
-    // The diagram stays in the message, only a clone is enlarged.
-    expect(fixture.nativeElement.querySelector('.mermaid svg')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.message-assistant')).toBeTruthy();
+    expect(component.displayMessages()[0].content).toBe('What did you learn yesterday?');
+    expect(fixture.nativeElement.querySelector('.suggestion-chip')).toBeTruthy();
 
-    overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    fixture.detectChanges();
+    // the request stays pending: only its body matters here
+    const fetchSpy = spyOn(window, 'fetch').and.returnValue(new Promise<Response>(() => undefined));
+    component.userInput.set('The French Revolution');
+    component.sendMessage();
 
-    expect(fixture.nativeElement.querySelector('.diagram-zoom')).toBeNull();
+    const body = JSON.parse(fetchSpy.calls.mostRecent().args[1]!.body as string);
+    expect(body.messages).toEqual([
+      { role: 'assistant', content: 'What did you learn yesterday?', pii_choice: null },
+      { role: 'user', content: 'The French Revolution', pii_choice: null },
+    ]);
   });
 
   it('marks the last assistant message as streaming while an answer is loading', () => {

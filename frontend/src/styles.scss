@@ -18,7 +18,8 @@ VARIABLES & MIXINS
   --secondary-color: #64748b;
   --success-color: #1f7640;
   --warning-color: #f59e0b;
-  --error-color: #ef4444;
+  // #dc2626: white on it and it on white are both 4.83:1 (WCAG AA text)
+  --error-color: #dc2626;
   --gray-50: #f9fafb;
   --gray-100: #f3f4f6;
   --gray-200: #e5e7eb;
@@ -69,6 +70,31 @@ RESET & BASE STYLES
   margin: 0;
   padding: 0;
   font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+// One focus ring for every keyboard-focusable control, at zero specificity
+// so a component can still style its own. --gray-700 on white is 10.3:1;
+// the yellow --primary-color (1.69:1) is too faint for a focus ring.
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--gray-700);
+  outline-offset: 2px;
+}
+
+// On the dark surfaces (app header, the welcome page, user and teacher
+// bubbles) the ring is white.
+:where(.app-header, .welcome-page, .create_chatbot, .message-user .message-text, .message-teacher .message-text) :focus-visible {
+  outline-color: var(--white);
+}
+
+// The chat header ring takes the header's text colour.
+:where(.chat-header) :focus-visible {
+  outline-color: var(--on-header);
+}
+
+// Search boxes draw their input without an outline; the box shows the ring.
+:is(.chatbot-search, .library-search, .sessions-search, .session-chatbot-search, .room-rail-search, .room-links-url):has(input:focus-visible) {
+  outline: 2px solid var(--gray-700);
+  outline-offset: 2px;
 }
 
 body {
@@ -560,7 +586,6 @@ FORM ELEMENTS
     font-size: 0.875rem;
     
     &:focus {
-      outline: none;
       border-color: var(--primary-color);
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
     }
@@ -582,7 +607,7 @@ FORM ELEMENTS
   }
   
   &::placeholder {
-    color: var(--gray-400);
+    color: var(--gray-500);
   }
   
   &.ng-invalid.ng-touched {
@@ -1196,7 +1221,7 @@ OVERVIEW & CHATBOT LIST
             
             &.status-waiting {
               background-color: #fef3c7;
-              color: #d97706;
+              color: #b45309;
             }
             
             .loading-spinner.small {
@@ -1436,6 +1461,35 @@ GENERIC MODAL (used outside .edit-chatbot)
   padding: 1rem;
 }
 
+// Native modal dialogs opened by the appModalDialog directive
+// (core/modal-dialog.directive.ts). The <dialog> is the visible box and
+// carries the box classes (e.g. .modal-container); ::backdrop dims the page.
+// These rules undo the user-agent dialog box and keep a 1rem gap to the
+// viewport edges, as .modal-overlay's padding did.
+dialog.app-modal {
+  // centers the modal; the global * reset would otherwise set margin: 0
+  margin: auto;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  width: calc(100% - 2rem);
+  // stop scroll gestures inside the dialog from scrolling the page
+  overscroll-behavior: contain;
+
+  // box classes such as .modal-container set display: flex, which would
+  // show the dialog before showModal() runs
+  &:not([open]) {
+    display: none;
+  }
+
+  &::backdrop {
+    background-color: rgba(0, 0, 0, 0.5);
+    // a scroll container, so overscroll-behavior also stops scrolling over it
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
 .modal-container {
   background-color: var(--white, #fff);
   border-radius: var(--border-radius-lg, 16px);
@@ -1611,7 +1665,7 @@ EDIT CHATBOT
         .warning-icon {
           width: 18px;
           height: 18px;
-          color: #d97706;
+          color: #b45309;
         }
       }
     }
@@ -2004,7 +2058,7 @@ EDIT CHATBOT
         .warning-icon {
           width: 12px;
           height: 12px;
-          color: #d97706;
+          color: #b45309;
         }
       }
     }
@@ -2341,7 +2395,7 @@ EDIT CHATBOT
       flex-shrink: 0;
       width: 20px;
       height: 20px;
-      color: #d97706;
+      color: #b45309;
     }
     
     p {
@@ -2381,7 +2435,7 @@ EDIT CHATBOT
   // Responsive Design
   @media (max-width: 768px) {
     .modal-container {
-      margin: 0;
+      margin: auto;
       max-height: 100dvh;
       border-radius: 0;
       
@@ -2799,7 +2853,6 @@ MOODLE COURSES MODAL
       transition: all 0.2s;
       
       &:focus {
-        outline: none;
         border-color: var(--primary-color);
         box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
       }
@@ -3750,14 +3803,14 @@ MOODLE COURSES MODAL
       
       &.status-waiting {
         background-color: #fef3c7;
-        color: #d97706;
+        color: #b45309;
       }
       
       .status-warning-icon {
         margin-left: 0.375rem;
         width: 14px;
         height: 14px;
-        color: #d97706;
+        color: #b45309;
       }
     }
     
@@ -4595,7 +4648,7 @@ MOODLE COURSES MODAL
               .files-failed-icon {
                 width: 14px;
                 height: 14px;
-                color: #d97706;
+                color: #b45309;
               }
               
               .files-failed-text {
@@ -5766,7 +5819,7 @@ NEW CHATBOT WIZARD
       }
       
       .upload-text strong {
-        color: #d97706;
+        color: #b45309;
       }
     }
   }
@@ -5812,7 +5865,7 @@ NEW CHATBOT WIZARD
     flex-shrink: 0;
     width: 20px;
     height: 20px;
-    color: #d97706;
+    color: #b45309;
   }
   
   p {
@@ -6604,10 +6657,6 @@ RESPONSIVE - COURSE SELECTION
       background-color: var(--gray-50);
     }
     
-    &:focus {
-      outline: none;
-      /* box-shadow: inset 0 0 0 2px var(--primary-color); */
-    }
     
     .header-content {
       display: flex;
@@ -7223,7 +7272,7 @@ RESPONSIVE - COURSE SELECTION
   
   .notice-icon {
     flex-shrink: 0;
-    color: #d97706;
+    color: #b45309;
     
     img {
       width: 20px;
@@ -7964,6 +8013,7 @@ CHAT PAGE
     p.disclaimer{
       padding: 0 1.5rem;
     }
+
   }
 }
 
@@ -7992,9 +8042,11 @@ CHAT PAGE
     margin-left: auto;
     color: var(--on-header);
   }
-
-  .clear-chat-btn + .language-selector {
-    margin-left: 0;
+  
+  // the menu button and the language select share one height
+  app-conversation-menu .conversation-menu-trigger {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
   }
   
   .language-selector {
@@ -8010,6 +8062,7 @@ CHAT PAGE
       font-size: 0.875rem;
       cursor: pointer;
       min-width: 120px;
+      min-height: 2.25rem;
       -moz-appearance: none;
       -webkit-appearance: none;
       
@@ -8131,6 +8184,12 @@ CHAT PAGE
     }
   }
   
+  // Starter questions shown under the chatbot's opening question.
+  .chat-empty-state.opener-suggestions {
+    height: auto;
+    padding-top: 1rem;
+  }
+  
   .messages-list {
     display: flex;
     flex-direction: column;
@@ -8216,6 +8275,16 @@ CHAT PAGE
           max-width: 100%;
           overflow-x: auto;
         }
+
+        // A display formula wider than the bubble scrolls on its own, not
+        // the whole message. The vertical padding keeps tall symbols
+        // (fractions, superscripts) from being clipped by overflow-y.
+        .katex-display {
+          max-width: 100%;
+          overflow-x: auto;
+          overflow-y: hidden;
+          padding-block: 0.25em;
+        }
         
         code {
           word-break: break-word;
@@ -8240,7 +8309,7 @@ CHAT PAGE
           font-weight: 700;
           vertical-align: super;
           line-height: 1;
-          cursor: default;
+          cursor: help;
           margin-right: 3px;
         }
       }
@@ -8621,6 +8690,15 @@ CHAT PAGE
   }
 }
 
+// Notice under an answer that failed or was stopped (ChatMessage.notice)
+.message-notice {
+  // the message column's gap spaces it; the side padding lines it up with
+  // the text of the bubble above
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  color: #b42318;
+}
+
 .chat-input-container {
   padding: .5rem .5rem;
   /*   border-top: 1px solid var(--gray-200);
@@ -8635,6 +8713,12 @@ CHAT PAGE
   border: 1px solid #00000014;
   &:hover{
     border: 1px solid rgba(0,0,0,.2);
+  }
+  // The textarea draws no focus ring of its own; the whole pill shows it.
+  // --gray-700 rather than --on-primary, which a chatbot accent can turn white.
+  &:has(.chat-input:focus-visible) {
+    outline: 2px solid var(--gray-700);
+    outline-offset: 2px;
   }
   @media (max-width: 480px){
     width: calc(100% - 2rem);
@@ -8664,7 +8748,7 @@ CHAT PAGE
       border-color: var(--primary-color);
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); */
       outline: none;
-      box-shadow: transparent;
+      box-shadow: none;
       border-color: transparent;
     }
     
@@ -8674,7 +8758,7 @@ CHAT PAGE
     }
     
     &::placeholder {
-      color: var(--gray-400);
+      color: var(--gray-500);
     }
   }
   
@@ -8769,6 +8853,178 @@ p.disclaimer{
 
 // Full-screen view of a clicked mermaid diagram. Holds a clone of the SVG, so
 // the diagram in the message keeps its place.
+// Hover card with the retrieved chunk behind an inline citation marker.
+// Fixed to the viewport: the message bubble has overflow-x: auto and would
+// clip an absolutely positioned card. Anchored at the marker's center, the
+// transform pulls it fully above (default) or below (.below) the marker.
+.citation-tooltip {
+  // Space the body reserves at its bottom for the fade: the mask always fades
+  // this band, so it only hides text while more is left to scroll to.
+  --citation-tooltip-fade: 1.5rem;
+  
+  position: fixed;
+  z-index: 1000;
+  transform: translate(-50%, calc(-100% - 8px));
+  width: 400px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--border-radius-lg);
+  background: var(--white);
+  color: var(--gray-700);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  text-align: left;
+  box-shadow: var(--shadow-lg);
+  
+  &.below {
+    transform: translate(-50%, 8px);
+  }
+  
+  .citation-tooltip-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.6rem 0.15rem 0.75rem;
+  }
+  
+  .citation-tooltip-id {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: var(--primary-color);
+    color: var(--on-primary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  
+  .citation-tooltip-source-icon {
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+  
+  .citation-tooltip-file {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--gray-800);
+  }
+  
+  .citation-tooltip-open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    opacity: 0.6;
+    transition: background-color 0.15s, opacity 0.15s;
+    
+    &:hover,
+    &:focus-visible {
+      background: var(--gray-100);
+      opacity: 1;
+    }
+  }
+  
+  // Indented past the number badge.
+  .citation-tooltip-headings {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding: 0 0.75rem 0.55rem 2.45rem;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--gray-500);
+  }
+  
+  .citation-tooltip-text {
+    display: block;
+    max-height: min(220px, calc(50vh - 6rem));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gray-300) transparent;
+    overflow-wrap: break-word;
+    padding: 0.65rem 0.75rem var(--citation-tooltip-fade);
+    border-top: 1px solid var(--gray-100);
+    mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--citation-tooltip-fade)),
+    transparent
+    );
+    
+    > :first-child {
+      margin-top: 0;
+    }
+    
+    > :last-child {
+      margin-bottom: 0;
+    }
+    
+    // Global paragraph and heading rules set their own sizes and colours.
+    p,
+    li {
+      color: inherit;
+      font-size: inherit;
+      line-height: inherit;
+    }
+    
+    p {
+      margin: 0 0 0.6em;
+    }
+    
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      margin: 0.8em 0 0.3em;
+      font-size: inherit;
+      font-weight: 700;
+      color: var(--gray-800);
+    }
+    
+    ul,
+    ol {
+      margin: 0 0 0.6em;
+      padding-left: 1.1rem;
+    }
+    
+    li {
+      margin: 0 0 0.15em;
+    }
+    
+    a {
+      color: var(--gray-800);
+      text-decoration: underline;
+      text-decoration-color: var(--gray-300);
+      text-underline-offset: 2px;
+    }
+    
+    // Images from web page chunks would not fit the card.
+    img {
+      display: none;
+    }
+    
+    table,
+    pre {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+  }
+}
+
 .diagram-zoom {
   position: fixed;
   inset: 0;
@@ -9038,7 +9294,6 @@ LANGUAGE SELECTOR
     }
     
     &:focus {
-      outline: none;
       border-color: var(--primary-color);
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
     }

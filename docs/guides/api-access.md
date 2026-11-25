@@ -81,20 +81,22 @@ You get back JSON shaped like an OpenAI completion, with an extra `citations` fi
       "file_name": "article alice.pdf",
       "file_id": "af4ca477-1afe-4415-b912-390b0a21afef",
       "source_url": null,
-      "score": 0.5948779
+      "score": 0.5948779,
+      "content": "We're releasing Alice under the AGPL licence, a tool that lets educators build AI chatbots grounded in their own teaching materials, free for any institution to run, adapt,..."
     },
     {
       "id": 3,
       "file_name": "article alice.pdf",
       "file_id": "af4ca477-1afe-4415-b912-390b0a21afef",
       "source_url": null,
-      "score": 0.58045
+      "score": 0.58045,
+      "content": "For educators, setup takes minutes. You log in, name your chatbot, choose a persona (a tutor, a conversational study buddy, or your own custom description)..."
     }
   ]
 }
 ```
 
-The `[1]`, `[3]` markers in the assistant message correspond to the `id` field of each citation. Only citations actually referenced in the answer are returned, so the ids are not necessarily contiguous (here `[2]` was retrieved but not cited, so it is omitted). `source_url` is `null` for documents you uploaded directly; it is populated for synced sources that have a canonical URL. The `usage` token counts are placeholders and not currently populated.
+The `[1]`, `[3]` markers in the assistant message correspond to the `id` field of each citation. Only citations actually referenced in the answer are returned, so the ids are not necessarily contiguous (here `[2]` was retrieved but not cited, so it is omitted). `source_url` is `null` for documents you uploaded directly; it is populated for synced sources that have a canonical URL. `content` is the retrieved passage (chunk) the model saw for that citation. The `usage` token counts are placeholders and not currently populated.
 
 ### Example: using the OpenAI Python SDK
 
@@ -142,7 +144,7 @@ data: {"id":"chatcmpl-…","object":"chat.completion.chunk","created":1781080141
 
 data: [DONE]
 
-data: {"citations": [{"id": 1, "file_name": "article alice.pdf", "file_id": "af4ca477-1afe-4415-b912-390b0a21afef", "source_url": null, "score": 0.5948779}, {"id": 3, "file_name": "article alice.pdf", "file_id": "af4ca477-1afe-4415-b912-390b0a21afef", "source_url": null, "score": 0.58045}]}
+data: {"citations": [{"id": 1, "file_name": "article alice.pdf", "file_id": "af4ca477-1afe-4415-b912-390b0a21afef", "source_url": null, "score": 0.5948779, "content": "We're releasing Alice under the AGPL licence, a tool that lets educators build AI chatbots grounded in their own teaching materials, free for any institution to run, adapt,..."}, {"id": 3, "file_name": "article alice.pdf", "file_id": "af4ca477-1afe-4415-b912-390b0a21afef", "source_url": null, "score": 0.58045, "content": "For educators, setup takes minutes. You log in, name your chatbot, choose a persona (a tutor, a conversational study buddy, or your own custom description)..."}]}
 ```
 
 Differences with OpenAI spec:

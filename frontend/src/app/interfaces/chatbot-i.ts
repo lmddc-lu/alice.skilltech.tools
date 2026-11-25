@@ -293,6 +293,10 @@ export interface ChatbotInfoResponse {
   access_level: ChatbotAccessLevel;
   enabled: boolean;
   status: ChatbotStatus;
+  // false until a source is linked: chat is refused
+  has_content: boolean;
+  // the current user owns the chatbot and can add its sources
+  can_edit: boolean;
 }
 
 export interface ChatbotPublicInfo {

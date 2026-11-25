@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 from config import CHAT_SYSTEM_TEMPLATE, RAG_USER_TEMPLATE
@@ -7,6 +8,50 @@ from haystack.hooks.compaction import Compactor
 from haystack.token_counters import TokenCounter
 from history_window import fit_messages_to_budget
 from jinja2 import Template
+
+# Bracketed numbers in source text, like a paper's own reference numbers
+# ([12], [3, 5], [2-4], 【7】), use the syntax the LLM cites source ids with.
+# Not after a word character, so indexing like arr[1] stays as written.
+_ITEM = r"\d+(?:\s*[-–]\s*\d+)?"
+_LIST = rf"{_ITEM}(?:\s*[,;]\s*{_ITEM})*"
+_SOURCE_MARKER_RE = re.compile(rf"(?<!\w)(?:\[\s*({_LIST})\s*\]|【\s*({_LIST})\s*】)")
+# Code blocks (an unclosed fence runs to the end) and inline code, kept as written.
+_CODE_SPAN_RE = re.compile(r"(```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]+`)", re.DOTALL)
+
+
+def rewrite_source_markers(text: str) -> str:
+    """Rewrite bracketed numbers outside code to parentheses, "[12]" to "(12)",
+    so the LLM cannot copy them as source ids."""
+    parts = _CODE_SPAN_RE.split(text)
+    return "".join(
+        part
+        if i % 2 == 1
+        else _SOURCE_MARKER_RE.sub(lambda m: f"({m.group(1) or m.group(2)})", part)
+        for i, part in enumerate(parts)
+    )
+
+
+def with_rewritten_markers(documents: list[Any]) -> list[Document]:
+    """Copies of ``documents`` whose text went through
+    :func:`rewrite_source_markers`, for the prompt only: stored session
+    sources keep the original text.
+
+    :raises ValueError: when a document has no text, which a chunk read from
+        the index always has.
+    """
+    copies = []
+    for doc in documents:
+        if doc.content is None:
+            raise ValueError(f"Retrieved document {doc.id} has no content")
+        copies.append(
+            Document(
+                id=doc.id,
+                content=rewrite_source_markers(doc.content),
+                meta=doc.meta,
+                score=doc.score,
+            )
+        )
+    return copies
 
 
 @component

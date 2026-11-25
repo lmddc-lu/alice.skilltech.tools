@@ -10,6 +10,14 @@ import {
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { WizardData } from '../../new-chatbot/new-chatbot.component';
+import { personaAvatarUrl } from '../../../../core/persona-avatar';
+import {
+  MAX_PROMPT_SUGGESTIONS,
+  OPENING_QUESTION_MAX_CHARS,
+  PERSONA_MAX_CHARS,
+} from '../../../../core/chat-limits';
+import { INTERFACE_LANGUAGES, injectInterfaceLanguage, sameInEveryLanguage, setInLanguages } from '../../../../core/interface-language';
+import { LanguageTabsComponent } from '../../../shared/components/language-tabs/language-tabs.component';
 
 @Component({
   selector: 'app-chatbot-config-step',
@@ -69,52 +77,6 @@ import { WizardData } from '../../new-chatbot/new-chatbot.component';
               <img src="/icons/external-link.svg" alt="" width="14" height="14" />
             </a>
           </div>
-          }
-        </div>
-
-        <div class="config-section">
-          <div class="section-title-row">
-            <h3 class="section-title">
-              {{ 'editChatbot.promptSuggestions' | translate }}
-            </h3>
-            <span class="info-tooltip">
-              <img src="/icons/info.svg" alt="Info" width="14" height="14" />
-              <span class="tooltip-text">{{ 'editChatbot.promptSuggestionsDescription' | translate }}</span>
-            </span>
-          </div>
-
-          <div class="suggestions-edit-list">
-            @for (suggestion of data().promptSuggestions; track $index) {
-            <div class="suggestion-edit-row">
-              <input
-                type="text"
-                class="form-input"
-                [value]="suggestion"
-                (input)="updateSuggestion($index, $any($event.target).value)"
-                [placeholder]="'editChatbot.suggestionPlaceholder' | translate"
-                maxlength="150"
-              />
-              <button
-                class="btn-icon btn-remove"
-                (click)="removeSuggestion($index)"
-                title="Remove"
-              >
-                <img
-                  src="/icons/x-circle.svg"
-                  alt="Remove"
-                  width="16"
-                  height="16"
-                />
-              </button>
-            </div>
-            }
-          </div>
-          @if (data().promptSuggestions.length < 4) {
-          <button class="btn btn-ghost btn-sm" (click)="addSuggestion()">
-            + {{ 'editChatbot.addSuggestion' | translate }}
-          </button>
-          } @else {
-          <span class="field-hint">{{ 'editChatbot.maxSuggestions' | translate }}</span>
           }
         </div>
 

@@ -6,10 +6,13 @@ import {
   input,
   output,
   effect,
+  inject,
 } from '@angular/core';
+import { _IdGenerator } from '@angular/cdk/a11y';
 
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ModalDialogDirective } from '../../../../core/modal-dialog.directive';
 
 export interface TextEntrySaveEvent {
   title: string;
@@ -18,98 +21,104 @@ export interface TextEntrySaveEvent {
 
 @Component({
   selector: 'app-text-entry-dialog',
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe, ModalDialogDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './text-entry-dialog.component.scss',
   template: `
-    <div
-      class="modal-overlay"
-      tabindex="-1"
-      (click)="onOverlayClick($event)"
-      (keydown.escape)="cancel()"
+    <dialog
+      appModalDialog
+      class="modal-container text-entry-dialog"
+      [attr.aria-labelledby]="titleId"
+      (dismissed)="cancel()"
     >
-      <div class="modal-container text-entry-dialog">
-        <div class="modal-header">
-          <h2>
-            {{
-              (mode() === 'edit'
-                ? 'textEntry.editTitle'
-                : 'textEntry.createTitle') | translate
-            }}
-          </h2>
-          <button
-            type="button"
-            class="close-button"
-            [attr.aria-label]="'textEntry.close' | translate"
-            (click)="cancel()"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="modal-content text-entry-content">
-          @if (isLoading()) {
-            <div class="loading-state" role="status" aria-live="polite">
-              <div class="spinner" aria-hidden="true"></div>
-              <p>{{ 'textEntry.loading' | translate }}</p>
-            </div>
-          } @else {
-            <label class="field">
-              <span class="field-label">{{ 'textEntry.titleLabel' | translate }}</span>
-              <input
-                type="text"
-                class="field-input"
-                [placeholder]="'textEntry.titlePlaceholder' | translate"
-                [ngModel]="title()"
-                (ngModelChange)="title.set($event)"
-                maxlength="120"
-                [disabled]="isSaving()"
-              />
-            </label>
-
-            <label class="field field-grow">
-              <span class="field-label">{{ 'textEntry.contentLabel' | translate }}</span>
-              <textarea
-                class="field-textarea"
-                [placeholder]="'textEntry.contentPlaceholder' | translate"
-                [ngModel]="content()"
-                (ngModelChange)="content.set($event)"
-                [disabled]="isSaving()"
-              ></textarea>
-            </label>
-
-            <p class="field-hint">{{ 'textEntry.hint' | translate }}</p>
-          }
-        </div>
-
-        <div class="modal-footer">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            (click)="cancel()"
-            [disabled]="isSaving()"
-          >
-            {{ 'textEntry.cancel' | translate }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            (click)="submit()"
-            [disabled]="!canSave() || isSaving() || isLoading()"
-          >
-            @if (isSaving()) {
-              <span class="button-spinner" aria-hidden="true"></span>
-              {{ 'textEntry.saving' | translate }}
-            } @else {
-              {{ 'textEntry.save' | translate }}
-            }
-          </button>
-        </div>
+      <div class="modal-header">
+        <h2 [id]="titleId">
+          {{
+            (mode() === 'edit'
+              ? 'textEntry.editTitle'
+              : 'textEntry.createTitle') | translate
+          }}
+        </h2>
+        <button
+          type="button"
+          class="close-button"
+          [attr.aria-label]="'textEntry.close' | translate"
+          (click)="cancel()"
+        >
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
       </div>
-    </div>
+
+      <div class="modal-content text-entry-content">
+        @if (isLoading()) {
+          <div class="loading-state" role="status" aria-live="polite">
+            <div class="spinner" aria-hidden="true"></div>
+            <p>{{ 'textEntry.loading' | translate }}</p>
+          </div>
+        } @else {
+          <label class="field">
+            <span class="field-label">{{ 'textEntry.titleLabel' | translate }}</span>
+            <input
+              type="text"
+              class="field-input"
+              autofocus
+              [placeholder]="'textEntry.titlePlaceholder' | translate"
+              [ngModel]="title()"
+              (ngModelChange)="title.set($event)"
+              maxlength="120"
+              [disabled]="isSaving()"
+            />
+          </label>
+
+          <label class="field field-grow">
+            <span class="field-label">{{ 'textEntry.contentLabel' | translate }}</span>
+            <textarea
+              class="field-textarea"
+              [placeholder]="'textEntry.contentPlaceholder' | translate"
+              [ngModel]="content()"
+              (ngModelChange)="content.set($event)"
+              [disabled]="isSaving()"
+            ></textarea>
+          </label>
+
+          <p class="field-hint">{{ 'textEntry.hint' | translate }}</p>
+
+          @if (errorMessage(); as message) {
+            <div class="dialog-error" role="alert">
+              <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+              <span>{{ message }}</span>
+            </div>
+          }
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="cancel()"
+          [disabled]="isSaving()"
+        >
+          {{ 'textEntry.cancel' | translate }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="submit()"
+          [disabled]="!canSave() || isSaving() || isLoading()"
+        >
+          @if (isSaving()) {
+            <span class="button-spinner" aria-hidden="true"></span>
+            {{ 'textEntry.saving' | translate }}
+          } @else {
+            {{ 'textEntry.save' | translate }}
+          }
+        </button>
+      </div>
+    </dialog>
   `,
 })
 export class TextEntryDialogComponent {
@@ -133,18 +142,14 @@ export class TextEntryDialogComponent {
 
   canSave = computed(() => this.content().trim().length > 0);
 
+  titleId = inject(_IdGenerator).getId('text-entry-dialog-title-');
+
   constructor() {
     effect(() => {
       this.resetToken();
       this.title.set(this.initialTitle());
       this.content.set(this.initialContent());
     });
-  }
-
-  onOverlayClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget && !this.isSaving()) {
-      this.cancel();
-    }
   }
 
   cancel(): void {

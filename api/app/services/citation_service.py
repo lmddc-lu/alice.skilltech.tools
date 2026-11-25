@@ -9,20 +9,68 @@ from app.services.rag_service import get_session_sources
 
 logger = logging.getLogger(__name__)
 
+# A marker names one source id, a list or a range, in [] or 【】: [3], [3, 5],
+# [2-4], 【3】. A [n](...) markdown link is not a marker. Same grammar as the
+# chat frontend (frontend/src/app/core/citations.ts).
+_ITEM = r"\d+(?:\s*[-–]\s*\d+)?"
+_LIST = rf"{_ITEM}(?:\s*[,;]\s*{_ITEM})*"
+_MARKER_RE = re.compile(rf"\[\s*({_LIST})\s*\](?!\()|【\s*({_LIST})\s*】")
+_ITEM_RE = re.compile(r"(\d+)(?:\s*[-–]\s*(\d+))?")
+# Spans that never hold citations: code blocks (an unclosed fence runs to the
+# end), inline code, and math ($$...$$, $...$). Brackets there are code (a
+# Python list, arr[1]) or LaTeX (\sqrt[3]{x}).
+_NON_PROSE_SPAN_RE = re.compile(
+    r"```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]+`|\$\$.*?\$\$|\$(?:\\.|[^$\\\n])*?\$",
+    re.DOTALL,
+)
+
+
+def _cited_id_ranges(response_text: str) -> list[tuple[int, int]]:
+    """Inclusive source id ranges the citation markers in ``response_text``
+    name, outside code and math. A single id is a range of one."""
+    prose = _NON_PROSE_SPAN_RE.sub(" ", response_text)
+    ranges: list[tuple[int, int]] = []
+    for marker in _MARKER_RE.finditer(prose):
+        for item in _ITEM_RE.finditer(marker.group(1) or marker.group(2)):
+            first = int(item.group(1))
+            last = int(item.group(2) or item.group(1))
+            ranges.append((first, last))
+    return ranges
+
+
+def _strip_heading_prefix(content: str, headings: list[str]) -> str:
+    """Remove the section headings docling prepends to a chunk's text.
+
+    Chunks are stored as ``chunker.contextualize(chunk)``, which joins the
+    headings and the chunk text with newlines. Clients show the headings on
+    their own, so the passage itself starts after them.
+    """
+    prefix = "".join(f"{heading}\n" for heading in headings)
+    if prefix and content.startswith(prefix):
+        return content[len(prefix) :]
+    return content
+
 
 def build_citations(
     sources: list[dict[str, Any]], response_text: str = ""
 ) -> list[dict[str, Any]]:
     """Build citation list from hayhooks sources.
 
-    Each [N] in the LLM response maps to one citation. Only citations
-    actually referenced in response_text are returned.
+    Each source id a citation marker names (see :func:`_cited_id_ranges`) maps
+    to one citation. Only citations actually referenced in response_text are
+    returned. Knowledge-only sources
+    are never returned: the pipeline gave them no id, so their position is
+    skipped and the other ids keep matching the prompt. ``content`` is the
+    retrieved chunk text the LLM saw without its heading prefix, and
+    ``headings`` its section path, so clients can show the original passage
+    next to the citation marker.
     """
     citations: list[dict[str, Any]] = []
     for idx, source in enumerate(sources):
         if source["knowledge_only"]:
             continue
         meta = source.get("meta", {})
+        headings = meta.get("headings", [])
         citations.append(
             {
                 "id": idx + 1,
@@ -30,14 +78,18 @@ def build_citations(
                 "file_id": meta.get("file_id"),
                 "source_url": meta.get("source_url"),
                 "score": source.get("score"),
+                "headings": headings,
+                "content": _strip_heading_prefix(source.get("content", ""), headings),
             }
         )
 
     if response_text:
-        referenced_ids = {
-            int(m) for m in re.findall(r"[\[【](\d+)[\]】]", response_text)
-        }
-        citations = [c for c in citations if c["id"] in referenced_ids]
+        ranges = _cited_id_ranges(response_text)
+        citations = [
+            c
+            for c in citations
+            if any(first <= c["id"] <= last for first, last in ranges)
+        ]
 
     return citations
 

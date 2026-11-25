@@ -9,6 +9,11 @@ from app.models.tables import Chatbot, User
 # bcrypt block size limit
 BCRYPT_MAX_PASSWORD_BYTES = 72
 
+# Code of the 403 refusing a missing or wrong chatbot password, so the chat
+# page can open its password dialog. Mirrors
+# frontend/src/app/core/chat-password.ts:CHATBOT_PASSWORD_REQUIRED.
+CHATBOT_PASSWORD_REQUIRED = "chatbot_password_required"
+
 
 class AccessService:
     """Ownership verification and access control for chatbots."""
@@ -74,12 +79,18 @@ class AccessService:
             if not password:
                 raise HTTPException(
                     status_code=403,
-                    detail="This chatbot requires a password",
+                    detail={
+                        "code": CHATBOT_PASSWORD_REQUIRED,
+                        "message": "This chatbot requires a password",
+                    },
                 )
             if not AccessService.verify_password(password, chatbot.password_hash):
                 raise HTTPException(
                     status_code=403,
-                    detail="Incorrect chatbot password",
+                    detail={
+                        "code": CHATBOT_PASSWORD_REQUIRED,
+                        "message": "Incorrect chatbot password",
+                    },
                 )
 
     @staticmethod

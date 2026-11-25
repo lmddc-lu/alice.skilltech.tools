@@ -222,6 +222,7 @@ export class EditChatbotComponent implements OnInit {
   isEditingPersona = signal(false);
 
   isEditingSuggestions = signal(false);
+  isEditingOpeningQuestion = signal(false);
 
   editNameValue = signal('');
   editDescriptionValue = signal('');
@@ -689,6 +690,42 @@ export class EditChatbotComponent implements OnInit {
     this.editPersonaValue.set(this.originalPersona());
     this.selectedPersonaCard.set(this.originalPersonaCardId());
     this.isEditingPersona.set(false);
+  }
+
+  startEditingOpeningQuestion(): void {
+    this.isEditingOpeningQuestion.set(true);
+    this.editOpeningQuestionValue.set({ ...(this.chatbot()?.opening_question ?? {}) });
+  }
+
+  updateOpeningQuestion(value: string): void {
+    this.editOpeningQuestionValue.set(
+      setInLanguages(this.editOpeningQuestionValue(), this.welcomeEditedLanguages(), value)
+    );
+  }
+
+  saveOpeningQuestion(): void {
+    const chatbot = this.chatbot();
+    if (!chatbot) return;
+
+    this.chatbotService
+      .updateChatbot(chatbot.id, {
+        opening_question: compactText(this.editOpeningQuestionValue()),
+      })
+      .subscribe({
+        next: (updatedChatbot) => {
+          this.chatbot.set(updatedChatbot);
+          this.isEditingOpeningQuestion.set(false);
+          this.flashSaved('openingQuestion');
+        },
+        error: (err) => {
+          console.error('Error updating opening question:', err);
+        },
+      });
+  }
+
+  cancelEditOpeningQuestion(): void {
+    this.editOpeningQuestionValue.set(this.chatbot()?.opening_question ?? {});
+    this.isEditingOpeningQuestion.set(false);
   }
 
   startEditingSuggestions(): void {

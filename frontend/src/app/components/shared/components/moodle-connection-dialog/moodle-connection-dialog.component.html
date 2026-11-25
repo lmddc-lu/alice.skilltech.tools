@@ -1,0 +1,113 @@
+<dialog
+  appModalDialog
+  class="modal-container connection-dialog"
+  [attr.aria-labelledby]="titleId"
+  (dismissed)="closed.emit()"
+>
+  <div class="modal-header">
+    <h2 [id]="titleId">{{ (connection() ? 'library.editConnection' : 'library.addConnection') | translate }}</h2>
+    <button
+      type="button"
+      class="close-button"
+      aria-label="Close modal"
+      (click)="closed.emit()"
+    >
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M18 6L6 18M6 6l12 12" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="modal-content connection-form">
+    <div class="form-group">
+      <label class="form-label required" for="connection-name">
+        {{ 'library.connectionName' | translate }}
+      </label>
+      <input
+        id="connection-name"
+        type="text"
+        autofocus
+        class="form-control"
+        maxlength="100"
+        [ngModel]="name()"
+        (ngModelChange)="name.set($event)"
+        [placeholder]="'library.connectionNamePlaceholder' | translate"
+      />
+    </div>
+    <div class="form-group">
+      <label class="form-label" [class.required]="connection() === null" for="connection-url">
+        {{ 'newChatbot.basicInfo.moodleUrl' | translate }}
+      </label>
+      <input
+        id="connection-url"
+        type="url"
+        class="form-control"
+        [disabled]="connection() !== null"
+        [ngModel]="url()"
+        (ngModelChange)="url.set($event)"
+        [placeholder]="'newChatbot.basicInfo.moodleUrlPlaceholder' | translate"
+      />
+    </div>
+    <div class="form-group">
+      <label class="form-label" [class.required]="connection() === null" for="connection-token">
+        {{ 'newChatbot.basicInfo.moodleToken' | translate }}
+      </label>
+      <input
+        id="connection-token"
+        type="password"
+        class="form-control"
+        [ngModel]="token()"
+        (ngModelChange)="token.set($event)"
+        [placeholder]="
+          (connection()
+            ? 'library.connectionTokenKeepPlaceholder'
+            : 'newChatbot.basicInfo.moodleTokenPlaceholder'
+          ) | translate
+        "
+      />
+    </div>
+
+    @if (error()) {
+    <div class="connection-error" role="alert">
+      <span class="warning-icon warning-mask-icon" aria-hidden="true"></span>
+      <span>{{ error() }}</span>
+    </div>
+    }
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" (click)="closed.emit()">
+      {{ 'moodleModal.cancel' | translate }}
+    </button>
+    @if (connection()) {
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="!canUpdate() || saving()"
+      (click)="update()"
+    >
+      @if (saving()) {
+      <span class="button-spinner" aria-hidden="true"></span>
+      {{ 'moodleModal.saving' | translate }}
+      } @else {
+      {{ 'moodleModal.saveChanges' | translate }}
+      }
+    </button>
+    } @else {
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="!canCreate() || saving()"
+      (click)="create()"
+    >
+      @if (saving()) {
+      <span class="button-spinner" aria-hidden="true"></span>
+      {{ 'newChatbot.basicInfo.verifying' | translate }}
+      } @else {
+      {{ 'library.createConnection' | translate }}
+      <img src="/icons/icon_check.svg" alt="" width="16" height="16" />
+      }
+    </button>
+    }
+  </div>
+</dialog>

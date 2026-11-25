@@ -276,7 +276,6 @@ import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialo
           font-size: 0.875rem;
 
           &:focus {
-            outline: none;
             border-color: #3b82f6;
           }
         }

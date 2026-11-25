@@ -2,12 +2,12 @@ import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { catchError, switchMap, throwError, Subject, filter, take } from 'rxjs';
+import { Observable, catchError, finalize, map, shareReplay, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/core/auth.service';
 import { environment } from '../../environments/environment';
 
-let isRefreshing = false;
-let refreshResult$ = new Subject<boolean>();
+// The refresh in flight, shared by every request that got a 401 meanwhile.
+let refresh$: Observable<void> | null = null;
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
@@ -36,53 +36,53 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => err);
       }
 
-      // Skip refresh on the refresh/user_info endpoints to avoid infinite loops.
-      const isRefreshReq = req.url.includes('/oauth/refresh');
-      const isUserInfoReq = req.url.includes('/oauth/user_info');
-
-      if (isRefreshReq || isUserInfoReq) {
-        handleLogout(authService, router);
+      // A refused refresh must not refresh again, or it would loop. The
+      // shared refresh below handles the logout.
+      if (req.url.includes('/oauth/refresh')) {
         return throwError(() => err);
       }
 
-      if (isRefreshing) {
-        return refreshResult$.pipe(
-          filter((success) => success !== null),
-          take(1),
-          switchMap((success) => {
-            if (success) {
-              return next(authReq);
-            }
-            return throwError(() => err);
-          })
-        );
-      }
-
-      isRefreshing = true;
-      refreshResult$ = new Subject<boolean>();
-
-      return http
-        .post(`${environment.apiBaseUrl}/oauth/refresh`, null, {
-          withCredentials: true,
-        })
-        .pipe(
-          switchMap(() => {
-            isRefreshing = false;
-            refreshResult$.next(true);
-            refreshResult$.complete();
-            return next(authReq);
-          }),
-          catchError((refreshErr) => {
-            isRefreshing = false;
-            refreshResult$.next(false);
-            refreshResult$.complete();
-            handleLogout(authService, router);
-            return throwError(() => refreshErr);
-          })
-        );
+      // Every other endpoint, user_info included, refreshes then retries
+      // once. When the refresh fails, each request fails with its own error.
+      return refreshSession(http, authService, router).pipe(
+        catchError(() => throwError(() => err)),
+        switchMap(() => next(authReq))
+      );
     })
   );
 };
+
+// Starts a refresh, or joins the one in flight. The POST is not tied to the
+// request that started it: shareReplay without refCount keeps it running
+// when that request is cancelled (navigation, component destroy), so the
+// shared state is always reset when the POST ends. Also used by the chat
+// stream, which calls fetch() and so bypasses this interceptor.
+export function refreshSession(
+  http: HttpClient,
+  authService: AuthService,
+  router: Router
+): Observable<void> {
+  refresh$ ??= http
+    .post(`${environment.apiBaseUrl}/oauth/refresh`, null, {
+      withCredentials: true,
+    })
+    .pipe(
+      map(() => undefined),
+      catchError((refreshErr) => {
+        handleLogout(authService, router);
+        return throwError(() => refreshErr);
+      }),
+      finalize(() => {
+        refresh$ = null;
+      }),
+      shareReplay({ bufferSize: 1, refCount: false })
+    );
+  return refresh$;
+}
+
+// Teacher pages (the dashboard layout routes): the login lands there anyway,
+// so no return URL is kept for them.
+const TEACHER_URL = /^\/(chatbots|library|sessions)(?=[/?#]|$)/;
 
 function handleLogout(authService: AuthService, router: Router): void {
   const currentUrl = router.url;

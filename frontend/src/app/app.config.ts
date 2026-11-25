@@ -8,7 +8,13 @@ import {
 } from '@ngx-translate/core';
 import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { authInterceptor } from './interceptors/auth.interceptor';
-import { provideMarkdown, KATEX_OPTIONS, MERMAID_OPTIONS, SANITIZE } from 'ngx-markdown';
+import {
+  provideMarkdown,
+  KATEX_OPTIONS,
+  MARKED_EXTENSIONS,
+  MERMAID_OPTIONS,
+  SANITIZE,
+} from 'ngx-markdown';
 import { LOCALE_ID } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeDe from '@angular/common/locales/de';
@@ -40,6 +46,10 @@ export const appConfig: ApplicationConfig = {
       retry: { count: 3, delay: 1000 },
     }),
     provideMarkdown({
+      // Raw HTML in message text renders as text (see core/markdown-safety.ts).
+      markedExtensions: [
+        { provide: MARKED_EXTENSIONS, useValue: escapeRawHtml, multi: true },
+      ],
       // DOMPurify keeps KaTeX's inline styles; Angular's default sanitizer drops them.
       sanitize: {
         provide: SANITIZE,

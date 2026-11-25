@@ -325,6 +325,7 @@
         "daySaturday": "Samstag",
         "daySunday": "Sonntag",
         "scheduleSaveFailed": "Speichern des Zeitplans fehlgeschlagen. Bitte erneut versuchen.",
+        "settingSaveFailed": "Diese Einstellung konnte nicht gespeichert werden und bleibt unverändert. Bitte erneut versuchen.",
         "closePreview": "Vorschau schließen",
         "viewParsedContent": "Extrahierten Text anzeigen",
         "parsedContent": "Extrahierter Inhalt",
@@ -387,7 +388,13 @@
         "addSuggestion": "Vorschlag hinzufügen",
         "noSuggestions": "Keine Vorschläge konfiguriert",
         "suggestionPlaceholder": "z.B. Was sind die Schlüsselkonzepte dieses Kurses?",
-        "maxSuggestions": "Maximal 4 Vorschläge",
+        "maxSuggestions": "Maximal {{max}} Vorschläge",
+        "openingQuestion": "Eröffnungsfrage",
+        "openingQuestionOptional": "Eröffnungsfrage (optional)",
+        "openingQuestionDescription": "Eine Frage, die der Chatbot zu Beginn jedes Gesprächs stellt. Sie erscheint als erste Nachricht des Chatbots, bevor der Nutzer etwas schreibt.",
+        "openingQuestionPlaceholder": "z. B. Was hast du in der gestrigen Stunde gelernt?",
+        "openingQuestionAdd": "Eröffnungsfrage hinzufügen",
+        "openingQuestionEdit": "Eröffnungsfrage bearbeiten",
         "avatarSection": "Avatar",
         "avatarChoose": "Bild auswählen",
         "avatarChange": "Bild ändern",
@@ -568,11 +575,14 @@
         "cancel": "Abbrechen",
         "checking": "Überprüfung...",
         "retry": "Erneut versuchen",
+        "retryIn": "Erneut versuchen in {{seconds}} s",
         "aiDisclaimer": "Diese Informationen werden von einer KI generiert und können Fehler oder veraltete Details enthalten. Bitte überprüfen Sie wichtige Fakten anhand verlässlicher Quellen.",
         "clearConversation": "Unterhaltung löschen",
+        "moreActions": "Weitere Aktionen",
         "clearConfirm": "Diese Unterhaltung löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
         "errorProcessing": "Entschuldigung, ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
         "errorRateLimited": "Zu viele Anfragen. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+        "errorNoContent": "Dieser Chatbot hat noch keine Inhalte und kann nicht antworten.",
         "piiFilterWarning": "Personenbezogene Daten wurden erkannt und aus Ihrer Nachricht entfernt, bevor sie die KI erreichte. Bitte teilen Sie vorsichtshalber keine persönlichen Informationen in diesem Chat.",
         "piiConfirm": {
             "title": "Persönliche Informationen erkannt",
@@ -587,7 +597,23 @@
         "copyResponse": "Antwort kopieren",
         "aiAvatarAlt": "KI-Assistent",
         "copied": "Kopiert",
-        "enlargedDiagram": "Vergrößertes Diagramm"
+        "enlargedDiagram": "Vergrößertes Diagramm",
+        "openSource": "Quelle öffnen",
+        "teacher": "Lehrkraft",
+        "export": {
+            "markdown": "Als Markdown exportieren",
+            "pdf": "Als PDF exportieren (Drucken)",
+            "you": "Sie",
+            "sources": "Quellen",
+            "exportedAt": "Exportiert am"
+        },
+        "webPageSource": "Webseite",
+        "send": "Nachricht senden",
+        "stopAnswer": "Antwort stoppen",
+        "answerStopped": "Antwort gestoppt.",
+        "errorInterrupted": "Die Antwort wurde vor dem Ende abgebrochen. Bitte erneut versuchen.",
+        "errorSessionExpired": "Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an.",
+        "errorAccessDenied": "Sie haben derzeit keinen Zugriff auf diesen Chatbot. Er ist eventuell deaktiviert, privat, oder sein Passwort wurde geändert."
     },
     "moodleModal": {
         "title": "Moodle-Kurse verwalten",
@@ -672,12 +698,18 @@
             "accessFailed": "Zugriff auf den Chatbot fehlgeschlagen. Bitte kontaktieren Sie den Administrator oder versuchen Sie es später erneut.",
             "chatbotError": "Dieser Chatbot ist derzeit nicht verfügbar. Bitte kontaktieren Sie den Administrator oder versuchen Sie es später erneut."
         },
+        "empty": {
+            "title": "Noch keine Inhalte",
+            "description": "Dieser Chatbot hat noch keine Inhalte und kann nicht antworten. Bitte kontaktieren Sie die Person, die ihn erstellt hat, oder versuchen Sie es später erneut.",
+            "ownerDescription": "Fügen Sie Dateien, einen Moodle-Kurs oder eine Webseite hinzu, damit dieser Chatbot antworten kann."
+        },
         "actions": {
             "goBack": "Zurück",
             "cancel": "Abbrechen",
             "submit": "Absenden",
             "checking": "Überprüfung...",
             "retry": "Erneut versuchen",
+            "addSources": "Quellen hinzufügen",
             "login": "Anmelden"
         }
     },

@@ -244,74 +244,35 @@ export class ChatbotSettingsComponent {
     }
   }
 
-  toggleChatbotStatus(): void {
+  // Switch whose save is in flight. Every switch is disabled meanwhile, so a
+  // double click cannot send conflicting values.
+  savingToggle = signal<ChatbotToggle | null>(null);
+  // Switch whose last save failed; its group shows an error.
+  failedToggle = signal<ChatbotToggle | null>(null);
+
+  // Saves the value the switch now shows. The parent gets the chatbot the API
+  // returns, never a copy patched locally, so concurrent saves and the status
+  // poll cannot overwrite each other. On failure the switch moves back to the
+  // saved value and its group shows an error.
+  saveToggle(field: ChatbotToggle, checkbox: HTMLInputElement): void {
     const chatbot = this.chatbot();
-    const newStatus = !chatbot.enabled;
+    const requested = checkbox.checked;
+    const updates: Partial<Record<ChatbotToggle, boolean>> = { [field]: requested };
 
-    this.chatbotService
-      .updateChatbot(chatbot.id, { enabled: newStatus })
-      .subscribe({
-        next: (updatedChatbot) => {
-          this.chatbotChange.emit({ ...chatbot, enabled: updatedChatbot.enabled });
-        },
-        error: (err) => {
-          console.error('Error toggling chatbot status:', err);
-        },
-      });
-  }
-
-  toggleApiEnabled(): void {
-    const chatbot = this.chatbot();
-    const newValue = !chatbot.api_enabled;
-
-    this.chatbotService
-      .updateChatbot(chatbot.id, { api_enabled: newValue })
-      .subscribe({
-        next: (updatedChatbot) => {
-          this.chatbotChange.emit({ ...chatbot, api_enabled: updatedChatbot.api_enabled });
-        },
-        error: (err) => {
-          console.error('Error toggling API access:', err);
-        },
-      });
-  }
-
-  togglePersistSession(): void {
-    const chatbot = this.chatbot();
-    const newValue = !chatbot.persist_session;
-
-    this.chatbotService
-      .updateChatbot(chatbot.id, { persist_session: newValue })
-      .subscribe({
-        next: (updatedChatbot) => {
-          this.chatbotChange.emit({
-            ...chatbot,
-            persist_session: updatedChatbot.persist_session,
-          });
-        },
-        error: (err) => {
-          console.error('Error toggling session persistence:', err);
-        },
-      });
-  }
-
-  togglePiiFilter(): void {
-    const chatbot = this.chatbot();
-    const newValue = !chatbot.pii_filter_enabled;
-
-    this.chatbotService
-      .updateChatbot(chatbot.id, { pii_filter_enabled: newValue })
-      .subscribe({
-        next: (updatedChatbot) => {
-          this.chatbotChange.emit({
-            ...chatbot,
-            pii_filter_enabled: updatedChatbot.pii_filter_enabled,
-          });
-        },
-        error: (err) => {
-          console.error('Error toggling PII filter:', err);
-        },
-      });
+    this.savingToggle.set(field);
+    this.failedToggle.set(null);
+    this.chatbotService.updateChatbot(chatbot.id, updates).subscribe({
+      next: (updatedChatbot) => {
+        this.savingToggle.set(null);
+        this.chatbotChange.emit(updatedChatbot);
+      },
+      error: (err) => {
+        console.error('Error saving chatbot setting:', { field, requested, err });
+        checkbox.checked = this.chatbot()[field];
+        this.savingToggle.set(null);
+        this.failedToggle.set(field);
+      },
+    });
   }
 
   // Backend rejects reindex scheduling for file-only KBs since file edits

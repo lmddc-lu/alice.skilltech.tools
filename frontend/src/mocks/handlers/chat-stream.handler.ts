@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { environment } from '../../environments/environment';
 import { mockStore } from '../store/mock-store';
 import { pickReplyFromFixture } from '../fixtures/chat-responses.fixture';
+import { chatbotHasSources } from '../fixtures/library.fixture';
 
 const api = environment.apiBaseUrl;
 
@@ -28,6 +29,13 @@ export const chatStreamHandler = http.post(
   async ({ params, request }) => {
     const body = (await request.json()) as ChatStreamRequest;
     const chatbot = mockStore.getChatbot(params['id'] as string);
+    // Mirror the backend: a chatbot with no linked source cannot answer.
+    if (!chatbotHasSources()) {
+      return HttpResponse.json(
+        { detail: { code: 'chatbot_no_content', message: 'This chatbot has no content sources linked yet' } },
+        { status: 400 }
+      );
+    }
     const citeSources = chatbot?.cite_sources ?? false;
     const last = body.messages[body.messages.length - 1];
     const lastMessage = last?.content ?? '';

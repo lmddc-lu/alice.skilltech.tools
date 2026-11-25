@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   Component,
   signal,
   input,
@@ -12,11 +13,23 @@ import {
   inject,
   viewChild,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
+import { MenuItem } from '@angular/aria/menu';
+import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { ChatbotPersonaType } from '../../../interfaces/chatbot-i';
+import { ChatMessage } from '../../../interfaces/chat-i';
+import { isFinishFrame, readSseStream } from '../../../core/sse-stream';
+import { FOLLOW_THRESHOLD_PX, isNearBottom } from '../../../core/scroll-follow';
+import { refreshSession } from '../../../interceptors/auth.interceptor';
+import { AuthService } from '../../../services/core/auth.service';
+import { PiiChoice, readPiiConfirmation } from '../../../core/pii-confirmation';
+import { isNoContentRefusal } from '../../../core/chat-no-content';
+import { personaAvatarUrl } from '../../../core/persona-avatar';
+import { brandingColorStyle, defaultHeaderLogoUrl } from '../../../core/branding-colors';
 import { LanguageSelectorComponent } from '../components/language-selector/language-selector.component';
 import { ConversationMenuComponent } from '../components/conversation-menu/conversation-menu.component';
 import {
@@ -24,48 +37,30 @@ import {
   StreamIndicator,
 } from '../chat-message-list/chat-message-list.component';
 
-interface Citation {
-  id: number;
-  file_name: string;
-  file_id: string | null;
-  source_url?: string | null;
-  score: number | null;
-}
+// Notices of failed answers that a retry may fix.
+const RETRYABLE_NOTICES: ReadonlySet<string> = new Set([
+  'chat.errorProcessing',
+  'chat.errorInterrupted',
+  'chat.errorRateLimited',
+]);
 
-interface GroupedCitation {
-  ids: number[];
-  file_name: string;
-  file_id: string | null;
-  source_url?: string | null;
-}
-
-// Full retrieved chunk, only sent to chatbot owners / platform admins for
-// debugging retrieval quality. Shown in a collapsible per-message panel.
-interface DebugChunk {
-  id: number;
+// One conversation turn as the chat stream endpoint takes it.
+interface ApiChatMessage {
+  role: string;
   content: string;
-  score: number | null;
-  document_id?: string | null;
-  file_name: string;
-  file_id: string | null;
-  source_url?: string | null;
-  chunk_index?: number | null;
-  total_chunks?: number | null;
-  headings?: string[];
-}
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
-  citations?: Citation[];
-  debugChunks?: DebugChunk[];
+  pii_choice: PiiChoice | null;
 }
 
 @Component({
   selector: 'app-chat-interface',
-  imports: [CommonModule, FormsModule, TranslatePipe, MarkdownComponent, LanguageSelectorComponent, MlangPipe],
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    LanguageSelectorComponent,
+    ChatMessageListComponent,
+    ConversationMenuComponent,
+    MenuItem,
+  ],
   template: `
     <div
       class="chat-interface"
@@ -83,13 +78,14 @@ interface ChatMessage {
         <div class="chat-header-info">
           <h1 class="chat-title">{{ chatbotName() }}</h1>
         </div>
-        <button
-          type="button"
-          class="clear-chat-btn"
-          (click)="onClearMessages()"
-          [disabled]="isLoading() || messages().length === 0"
-          [attr.aria-label]="'chat.clearConversation' | translate"
-          [title]="'chat.clearConversation' | translate"
+        <app-conversation-menu
+          [title]="chatbotName()"
+          [assistantLabel]="chatbotName()"
+          [userLabel]="'chat.export.you' | translate"
+          [messages]="displayMessages()"
+          [printSource]="messagesContainer"
+          [exportDisabled]="isLoading() || messages().length === 0"
+          (itemSelected)="onMenuItem($event)"
         >
           <ng-template #extraItems>
             <div ngMenuItem value="clear" class="has-icon danger" [disabled]="isLoading() || messages().length === 0">
@@ -129,125 +125,31 @@ interface ChatMessage {
           }
         </div>
         } @else {
-        <div class="messages-list">
-          @for (message of messages(); track message.id) {
-          <div class="message" [class]="'message-' + message.role">
-            @if (message.role === 'assistant') {
-            <div class="message-avatar" [class.has-custom-avatar]="hasCustomAvatar()">
-              <img
-                [src]="effectiveAvatarUrl()"
-                alt="Assistant"
-                width="24"
-                height="24"
-              />
-            </div>
-            }
-            <div class="message-content">
-              <markdown
-                class="variable-binding message-text"
-                katex
-                [mermaid]="renderMermaidFor(message)"
-                [data]="formatCitations(message.content)"
-                (click)="onMessageTextClick($event)"
-              ></markdown>
-              @if (message.citations?.length) {
-              <div class="citations-list">
-                @for (group of groupCitations(message.citations!, message.content); track group.file_name) {
-                <a
-                  class="citation-item"
-                  [href]="getCitationUrl(group)"
-                  [attr.target]="citationTarget()"
-                  rel="noopener"
-                  [title]="group.file_name | mlang"
-                >
-                  @for (id of group.ids; track id) {
-                  <span class="citation-number">{{ id }}</span>
-                  }
-                  <span class="citation-filename">{{ group.file_name | mlang }}</span>
-                </a>
-                }
-              </div>
-              }
-              @if (message.debugChunks?.length) {
-              <div class="debug-chunks" [class.open]="isDebugChunksOpen(message.id)">
-                <button
-                  type="button"
-                  class="debug-chunks-toggle"
-                  (click)="toggleDebugChunks(message.id)"
-                  [title]="'chat.retrievedChunks' | translate"
-                  [attr.aria-label]="'chat.retrievedChunks' | translate"
-                  [attr.aria-expanded]="isDebugChunksOpen(message.id)"
-                >
-                  <span class="debug-chunks-caret">{{
-                    isDebugChunksOpen(message.id) ? '▾' : '▸'
-                  }}</span>
-                  {{ message.debugChunks!.length }}
-                </button>
-                @if (isDebugChunksOpen(message.id)) {
-                <div class="debug-chunks-list">
-                  @for (chunk of message.debugChunks!; track chunk.id) {
-                  <div class="debug-chunk">
-                    <div class="debug-chunk-header">
-                      <span class="debug-chunk-id">#{{ chunk.id }}</span>
-                      <span class="debug-chunk-file">{{ chunk.file_name | mlang }}</span>
-                      @if (chunk.chunk_index !== null && chunk.chunk_index !== undefined) {
-                      <span class="debug-chunk-pos"
-                        >chunk {{ chunk.chunk_index
-                        }}@if (chunk.total_chunks !== null && chunk.total_chunks !== undefined) {/{{ chunk.total_chunks }}}</span
-                      >
-                      }
-                      @if (chunk.score !== null) {
-                      <span class="debug-chunk-score"
-                        >score {{ chunk.score | number : '1.3-3' }}</span
-                      >
-                      }
-                    </div>
-                    @if (chunk.headings?.length) {
-                    <div class="debug-chunk-headings">
-                      {{ chunk.headings!.join(' › ') }}
-                    </div>
-                    }
-                    <pre class="debug-chunk-content">{{ chunk.content }}</pre>
-                  </div>
-                  }
-                </div>
-                }
-              </div>
-              }
-              <div class="message-footer">
-                <span class="message-timestamp">
-                  {{ message.timestamp | date : timestampFormat() }}
-                </span>
-                @if (message.role === 'assistant' && !isMessageStreaming(message)) {
-                <button
-                  type="button"
-                  class="message-copy-btn"
-                  [class.copied]="copiedMessageId() === message.id"
-                  (click)="copyMessage(message)"
-                  [title]="copyLabel(message.id) | translate"
-                  [attr.aria-label]="copyLabel(message.id) | translate"
-                >
-                  <img
-                    [src]="
-                      copiedMessageId() === message.id
-                        ? '/icons/check.svg'
-                        : '/icons/copy.svg'
-                    "
-                    alt=""
-                    width="14"
-                    height="14"
-                  />
-                </button>
-                }
-              </div>
-            </div>
-            @if (message.role === 'user') {
-            <div class="message-avatar user">
-              <img src="/icons/user_yellow.png" alt="User" />
-            </div>
+        <app-chat-message-list
+          [messages]="displayMessages()"
+          [streamingMessageId]="streamingMessageId()"
+          [avatarUrl]="effectiveAvatarUrl()"
+          [hasCustomAvatar]="hasCustomAvatar()"
+          [citationTarget]="citationTarget()"
+          [previewUrl]="previewUrlBuilder"
+          [indicator]="indicator()"
+          (piiMask)="sendWithPiiChoice($event, 'mask')"
+          (piiKeep)="sendWithPiiChoice($event, 'keep')"
+          (piiEdit)="editHeldMessage($event)"
+          [retryMessageId]="retryMessageId()"
+          (retry)="retryAnswer($event)"
+        />
+        @if (messages().length === 0 && promptSuggestions().length) {
+        <div class="chat-empty-state opener-suggestions">
+          <div class="prompt-suggestions">
+            @for (suggestion of promptSuggestions(); track suggestion) {
+            <button class="suggestion-chip" (click)="useSuggestion(suggestion)">
+              {{ suggestion }}
+            </button>
             }
           </div>
         </div>
+        }
         }
       </div>
 
@@ -269,24 +171,39 @@ interface ChatMessage {
       <div class="chat-input-container" [class.focus]="isInputFocused()">
         <div class="chat-input-wrapper">
           <textarea
+            #composer
             class="chat-input"
             [(ngModel)]="userInput"
             (keypress)="handleKeyPress($event)"
             (focus)="isInputFocused.set(true)"
             (blur)="isInputFocused.set(false)"
             [placeholder]="'chat.typeMessage' | translate"
+            [attr.aria-label]="'chat.typeMessage' | translate"
             rows="1"
             enterkeyhint="send"
           ></textarea>
+          <!-- While an answer streams, Send becomes Stop -->
+          @if (isLoading()) {
+          <button
+            class="btn btn-primary btn-send"
+            (click)="stopAnswer()"
+            type="button"
+            [attr.aria-label]="'chat.stopAnswer' | translate"
+            [title]="'chat.stopAnswer' | translate"
+          >
+            <span class="stop-icon" aria-hidden="true"></span>
+          </button>
+          } @else {
           <button
             class="btn btn-primary btn-send"
             (click)="sendMessage()"
-            [disabled]="!userInput().trim() || isLoading()"
+            [disabled]="!userInput().trim() || hasHeldMessage()"
             type="button"
-            aria-label="Send message"
+            [attr.aria-label]="'chat.send' | translate"
           >
             <span class="send-icon" aria-hidden="true"></span>
           </button>
+          }
         </div>
       </div>
       <p class="disclaimer">
@@ -299,15 +216,34 @@ interface ChatMessage {
 })
 export class ChatInterfaceComponent {
   private cdr = inject(ChangeDetectorRef);
-  private translate = inject(TranslateService);
-  private destroyRef = inject(DestroyRef);
+  private http = inject(HttpClient);
+  private authService = inject(AuthService);
+  private router = inject(Router);
   @ViewChild('messagesContainer') private messagesContainer!: ElementRef;
+  messageList = viewChild(ChatMessageListComponent);
+  private composer = viewChild<ElementRef<HTMLTextAreaElement>>('composer');
+
+  // The answer request in flight; Stop and leaving the page abort it, so the
+  // server stops generating.
+  private activeRequest: AbortController | null = null;
+  // One follow-scroll per animation frame, however many chunks arrive.
+  private followPending = false;
 
   // Bumps when the on-disk message schema changes, discard older payloads.
   private static readonly STORAGE_VERSION = 1;
   private historyLoaded = false;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.activeRequest?.abort());
+
+    // The chat page opens with the composer focused so the user can type
+    // right away. The editor preview (compact) leaves focus on the edit form.
+    // preventScroll keeps a host page from jumping to an embedded chat.
+    afterNextRender(() => {
+      if (this.compact()) return;
+      this.composer()?.nativeElement.focus({ preventScroll: true });
+    });
+
     effect(() => {
       const id = this.chatbotId();
       if (!id) return;
@@ -378,6 +314,9 @@ export class ChatInterfaceComponent {
             sentContent: msg.sentContent,
             timestamp: msg.timestamp,
             citations: msg.citations,
+            piiDetected: msg.piiDetected,
+            piiChoice: msg.piiChoice,
+            notice: msg.notice,
           })
         ),
       };
@@ -397,7 +336,6 @@ export class ChatInterfaceComponent {
 
   onClearMessages(): void {
     this.messages.set([]);
-    this.currentAssistantMessageId = null;
     this.piiFiltered.set(false);
     this.piiWarningDismissed.set(false);
     // the preview keeps no history: leave the public chat's saved one alone
@@ -415,6 +353,8 @@ export class ChatInterfaceComponent {
   chatbotPassword = input<string | null>(null);
   personaType = input<ChatbotPersonaType>('assistant');
   promptSuggestions = input<string[]>([]);
+  // Asked by the chatbot before the user writes anything; null for none.
+  openingQuestion = input.required<string | null>();
   // Falls back to the persona's bundled avatar when null/undefined.
   avatarUrl = input<string | null>(null);
   // Owner-set branding. Null values fall back to the default look.
@@ -448,6 +388,32 @@ export class ChatInterfaceComponent {
   hasCustomAvatar = computed(() => !!this.avatarUrl());
 
   messages = signal<ChatMessage[]>([]);
+
+  // The opening question is derived from the chatbot, never stored with the
+  // conversation, so clearing or reloading always starts with it again.
+  private readonly openedAt = new Date();
+  displayMessages = computed<ChatMessage[]>(() => {
+    const question = this.openingQuestion();
+    if (!question) return this.messages();
+    const opener: ChatMessage = {
+      id: 'opening-question',
+      role: 'assistant',
+      content: question,
+      timestamp: this.openedAt,
+    };
+    return [opener, ...this.messages()];
+  });
+
+  // The last answer, when it failed for a reason worth retrying (a server
+  // error, a cut stream, the rate limit). Refusals a retry cannot fix (login,
+  // access, no content) and a stopped answer offer none.
+  retryMessageId = computed<string | null>(() => {
+    if (this.isLoading()) return null;
+    const last = this.messages().at(-1);
+    if (last?.role !== 'assistant' || !last.notice) return null;
+    return RETRYABLE_NOTICES.has(last.notice) ? last.id : null;
+  });
+
   userInput = signal<string>('');
   isLoading = signal<boolean>(false);
   // Flips true once the first stream chunk arrives (even an empty content
@@ -529,6 +495,19 @@ export class ChatInterfaceComponent {
     });
   }
 
+  // Keeps the newest line of the answer in view, but only while the reader is
+  // at the bottom: someone who scrolled up to reread is left where they are.
+  private followAnswer(): void {
+    const container: HTMLElement | undefined = this.messagesContainer?.nativeElement;
+    if (!container || this.followPending || !isNearBottom(container, FOLLOW_THRESHOLD_PX)) return;
+    this.followPending = true;
+    requestAnimationFrame(() => {
+      this.followPending = false;
+      this.cdr.detectChanges();
+      container.scrollTop = container.scrollHeight;
+    });
+  }
+
   useSuggestion(text: string): void {
     this.userInput.set(text);
     this.sendMessage();
@@ -590,37 +569,78 @@ export class ChatInterfaceComponent {
     this.streamStarted.set(false);
     this.scrollToBottom();
 
-    const apiMessages = this.messages().map((msg) => ({
-      role: msg.role,
-      content: msg.content,
-    }));
+    // The opening question travels as the chatbot's first turn so the LLM
+    // knows what the user is answering. Each user message carries its PII
+    // choice so earlier answers keep applying. A failed answer with no text
+    // (only a notice) is not a turn the AI took, so it is left out.
+    const apiMessages: ApiChatMessage[] = this.displayMessages()
+      .filter((msg) => !(msg.role === 'assistant' && msg.notice && !msg.content))
+      .map((msg) => ({
+        role: msg.role,
+        content: msg.content,
+        pii_choice: msg.piiChoice ?? null,
+      }));
 
-    this.currentAssistantMessageId = `assistant-${Date.now()}`;
-    this.streamChatResponse(apiMessages);
+    const request = new AbortController();
+    this.activeRequest = request;
+    this.streamChatResponse(apiMessages, userMessage, `assistant-${Date.now()}`, request);
   }
 
+  private postChat(messages: ApiChatMessage[], signal: AbortSignal): Promise<Response> {
+    const url = `${environment.apiBaseUrl}/chatbots/${this.chatbotId()}/chat/stream`;
+    const password = this.chatbotPassword();
+    const requestBody: {
+      messages: ApiChatMessage[];
+      password?: string;
+      debug?: boolean;
+    } = { messages };
+    if (password) requestBody.password = password;
+    if (this.showDebugChunks()) requestBody.debug = true;
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(requestBody),
+      signal,
+    });
+  }
+
+  // Streams one answer into the message `assistantId`. Everything about the
+  // request is local to this call, so a late frame can never land on another
+  // answer. Loading ends when this request's body ends: the citations frame
+  // comes after the model's last token.
   private async streamChatResponse(
-    messages: { role: string; content: string }[]
+    messages: ApiChatMessage[],
+    userMessage: ChatMessage,
+    assistantId: string,
+    request: AbortController
   ): Promise<void> {
+    let finished = false;
     try {
-      const chatbotId = this.chatbotId();
-      const url = `${environment.apiBaseUrl}/chatbots/${chatbotId}/chat/stream`;
-      const password = this.chatbotPassword();
-      const requestBody: {
-        messages: { role: string; content: string }[];
-        password?: string;
-        debug?: boolean;
-      } = { messages };
-      if (password) requestBody.password = password;
-      if (this.showDebugChunks()) requestBody.debug = true;
+      let response = await this.postChat(messages, request.signal);
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(requestBody),
-      });
+      // The stream uses fetch(), which the HTTP interceptor does not see: an
+      // expired login is refreshed here, once, then the request retried.
+      if (response.status === 401) {
+        try {
+          await firstValueFrom(refreshSession(this.http, this.authService, this.router));
+        } catch (refreshError) {
+          console.error('Chat stream: login refresh failed', { chatbotId: this.chatbotId(), refreshError });
+          this.failAssistantMessage(assistantId, 'chat.errorSessionExpired');
+          return;
+        }
+        response = await this.postChat(messages, request.signal);
+      }
 
+      if (response.status === 401) {
+        this.failAssistantMessage(assistantId, 'chat.errorSessionExpired');
+        return;
+      }
+      // private chatbot without access, chatbot disabled, wrong password
+      if (response.status === 403) {
+        this.failAssistantMessage(assistantId, 'chat.errorAccessDenied');
+        return;
+      }
       if (response.status === 429) {
         this.failAssistantMessage(assistantId, 'chat.errorRateLimited');
         return;
@@ -643,7 +663,7 @@ export class ChatInterfaceComponent {
       }
 
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        throw new Error(`Chat stream refused with HTTP ${response.status}`);
       }
 
       let failed = false;
@@ -704,97 +724,59 @@ export class ChatInterfaceComponent {
       }
       this.isLoading.set(false);
     } catch (error) {
+      if (request.signal.aborted) {
+        // Stop pressed (or the page left) after the last token only drops
+        // the trailing citations; the answer itself is complete.
+        if (finished) {
+          this.isLoading.set(false);
+        } else {
+          this.failAssistantMessage(assistantId, 'chat.answerStopped');
+        }
+        return;
+      }
       console.error('Error streaming chat response:', error);
-      this.failAssistantMessage('chat.errorProcessing');
+      this.failAssistantMessage(assistantId, 'chat.errorProcessing');
+    } finally {
+      if (this.activeRequest === request) this.activeRequest = null;
     }
   }
 
-  // Ends the exchange on an error. A partial answer is kept and the notice
-  // appended: replacing it would discard text the user has already read.
-  private failAssistantMessage(translationKey: string): void {
+  // Ends the exchange with a notice under the answer. A partial answer is
+  // kept: replacing it would discard text the user has already read.
+  private failAssistantMessage(assistantId: string, noticeKey: string): void {
     this.isLoading.set(false);
-    if (!this.currentAssistantMessageId) return;
-
-    const notice = this.translate.instant(translationKey);
-    const streamed = this.messages().find(
-      (msg) => msg.id === this.currentAssistantMessageId
-    )?.content;
-
-    this.updateAssistantMessage(streamed ? `${streamed}\n\n${notice}` : notice);
-  }
-
-  private setCitationsOnAssistantMessage(citations: Citation[]): void {
-    if (!this.currentAssistantMessageId) return;
-
-    this.messages.update((msgs) =>
-      msgs.map((msg) =>
-        msg.id === this.currentAssistantMessageId
-          ? { ...msg, citations }
-          : msg
-      )
-    );
-  }
-
-  private setDebugChunksOnAssistantMessage(debugChunks: DebugChunk[]): void {
-    if (!this.currentAssistantMessageId) return;
-
-    this.messages.update((msgs) =>
-      msgs.map((msg) =>
-        msg.id === this.currentAssistantMessageId
-          ? { ...msg, debugChunks }
-          : msg
-      )
-    );
-  }
-
-  private updateAssistantMessage(content: string): void {
-    if (!this.currentAssistantMessageId) return;
-
-    const existingMessageIndex = this.messages().findIndex(
-      (msg) => msg.id === this.currentAssistantMessageId
-    );
-
-    if (existingMessageIndex >= 0) {
-      this.messages.update((msgs) =>
-        msgs.map((msg) =>
-          msg.id === this.currentAssistantMessageId ? { ...msg, content } : msg
-        )
-      );
+    if (this.messages().some((msg) => msg.id === assistantId)) {
+      this.updateAssistantMessage(assistantId, { notice: noticeKey });
     } else {
-      const assistantMessage: ChatMessage = {
-        id: this.currentAssistantMessageId,
-        role: 'assistant',
-        content,
-        timestamp: new Date(),
-      };
-      this.messages.update((msgs) => [...msgs, assistantMessage]);
+      this.messages.update((msgs) => [
+        ...msgs,
+        { id: assistantId, role: 'assistant', content: '', timestamp: new Date(), notice: noticeKey },
+      ]);
     }
     this.scrollToBottom();
   }
 
-  private appendToAssistantMessage(contentChunk: string): void {
-    if (!this.currentAssistantMessageId) return;
-
-    const existingMessage = this.messages().find(
-      (msg) => msg.id === this.currentAssistantMessageId
+  private updateAssistantMessage(
+    assistantId: string,
+    changes: Pick<ChatMessage, 'citations'> | Pick<ChatMessage, 'debugChunks'> | Pick<ChatMessage, 'notice'>
+  ): void {
+    this.messages.update((msgs) =>
+      msgs.map((msg) => (msg.id === assistantId ? { ...msg, ...changes } : msg))
     );
+  }
 
-    if (existingMessage) {
+  private appendToAssistantMessage(assistantId: string, contentChunk: string): void {
+    if (this.messages().some((msg) => msg.id === assistantId)) {
       this.messages.update((msgs) =>
         msgs.map((msg) =>
-          msg.id === this.currentAssistantMessageId
-            ? { ...msg, content: msg.content + contentChunk }
-            : msg
+          msg.id === assistantId ? { ...msg, content: msg.content + contentChunk } : msg
         )
       );
     } else {
-      const assistantMessage: ChatMessage = {
-        id: this.currentAssistantMessageId,
-        role: 'assistant',
-        content: contentChunk,
-        timestamp: new Date(),
-      };
-      this.messages.update((msgs) => [...msgs, assistantMessage]);
+      this.messages.update((msgs) => [
+        ...msgs,
+        { id: assistantId, role: 'assistant', content: contentChunk, timestamp: new Date() },
+      ]);
     }
   }
 

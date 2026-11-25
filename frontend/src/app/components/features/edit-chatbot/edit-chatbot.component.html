@@ -322,9 +322,6 @@
                   />
                   <span class="field-count">{{ editNameValue().length }} / 100</span>
                   <div class="edit-actions">
-                    <button class="btn btn-primary btn-md" (click)="saveName()">
-                      {{ "editChatbot.save" | translate }}
-                    </button>
                     <button
                       class="btn btn-ghost btn-md"
                       (click)="cancelEditName()"
@@ -391,12 +388,6 @@
                       (click)="saveDescription()"
                     >
                       {{ "editChatbot.save" | translate }}
-                    </button>
-                    <button
-                      class="btn btn-ghost btn-md"
-                      (click)="cancelEditDescription()"
-                    >
-                      {{ "editChatbot.cancel" | translate }}
                     </button>
                   </div>
                 </div>

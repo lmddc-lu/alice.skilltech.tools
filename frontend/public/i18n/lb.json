@@ -325,6 +325,7 @@
         "daySaturday": "Samschdeg",
         "daySunday": "Sonndeg",
         "scheduleSaveFailed": "Späicheren vum Plang feelgeschloen. Wgl. nei probéieren.",
+        "settingSaveFailed": "Dës Astellung konnt net gespäichert ginn a bleift onverännert. Wgl. nei probéieren.",
         "closePreview": "Preview zoumaachen",
         "viewParsedContent": "Extrahéierten Text weisen",
         "parsedContent": "Extrahéierten Inhalt",
@@ -387,7 +388,13 @@
         "addSuggestion": "Virschlag derbäisetzen",
         "noSuggestions": "Keng Virschléi konfiguréiert",
         "suggestionPlaceholder": "z.B. Wat sinn d'Schlësselkonzepter vun dësem Cours?",
-        "maxSuggestions": "Maximal 4 Virschléi",
+        "maxSuggestions": "Maximal {{max}} Virschléi",
+        "openingQuestion": "Ufanksfro",
+        "openingQuestionOptional": "Ufanksfro (optional)",
+        "openingQuestionDescription": "Eng Fro, déi de Chatbot um Ufank vun all Gespréich stellt. Si erschéngt als éischte Message vum Chatbot, ier de Benotzer eppes schreift.",
+        "openingQuestionPlaceholder": "z. B. Wat hues du an der Course vu gëschter geléiert?",
+        "openingQuestionAdd": "Ufanksfro derbäisetzen",
+        "openingQuestionEdit": "Ufanksfro änneren",
         "avatarSection": "Avatar",
         "avatarChoose": "Bild auswielen",
         "avatarChange": "Bild änneren",
@@ -568,11 +575,14 @@
         "cancel": "Ofbriechen",
         "checking": "Iwwerpréifung...",
         "retry": "Nach emol probéieren",
+        "retryIn": "An {{seconds}} s nach eng Kéier probéieren",
         "aiDisclaimer": "Dës Informatioune goufe vun enger KI generéiert a kënne Feeler oder verouderten Inhalt enthalen. Iwwerpréift wichteg Fakten bei zouverléissege Quellen.",
         "clearConversation": "Gespréich läschen",
+        "moreActions": "Méi Aktiounen",
         "clearConfirm": "Dëst Gespréich läschen? Dës Aktioun kann net réckgängeg gemaach ginn.",
         "errorProcessing": "Pardon, et ass e Feeler opgetrueden. Probéiert w.e.g. nach emol.",
         "errorRateLimited": "Ze vill Ufroen. Waart e Moment a probéiert nach emol.",
+        "errorNoContent": "Dëse Chatbot huet nach keen Inhalt a kann net äntweren.",
         "piiFilterWarning": "Perséinlech Donnéeë goufen erkannt an aus Ärer Noriicht ewechgeholl, ier se bei d'KI komm ass. Als Virsiichtsmoossnam deelt w.e.g. keng perséinlech Informatiounen an dësem Chat.",
         "piiConfirm": {
             "title": "Perséinlech Informatiounen erkannt",
@@ -587,7 +597,23 @@
         "copyResponse": "Äntwert kopéieren",
         "aiAvatarAlt": "KI-Assistent",
         "copied": "Kopéiert",
-        "enlargedDiagram": "Vergréissert Diagramm"
+        "enlargedDiagram": "Vergréissert Diagramm",
+        "openSource": "Quell opmaachen",
+        "teacher": "Enseignant",
+        "export": {
+            "markdown": "Als Markdown exportéieren",
+            "pdf": "Als PDF exportéieren (drécken)",
+            "you": "Dir",
+            "sources": "Quellen",
+            "exportedAt": "Exportéiert den"
+        },
+        "webPageSource": "Websäit",
+        "send": "Message schécken",
+        "stopAnswer": "Äntwert stoppen",
+        "answerStopped": "Äntwert gestoppt.",
+        "errorInterrupted": "D'Äntwert gouf virum Enn ofgebrach. Wgl. nei probéieren.",
+        "errorSessionExpired": "Är Umeldung ass ofgelaf. Wgl. mellt Iech nei un.",
+        "errorAccessDenied": "Dir hutt de Moment keen Zougang zu dësem Chatbot. Hien ass eventuell deaktivéiert, privat, oder säi Passwuert gouf geännert."
     },
     "moodleModal": {
         "title": "Moodle-Coursen verwalten",
@@ -672,12 +698,18 @@
             "accessFailed": "Zougang zum Chatbot ass feelgeschloen. Kontaktéiert w.e.g. den Administrateur oder probéiert méi spéit nach eng Kéier.",
             "chatbotError": "Dëse Chatbot ass am Moment net verfügbar. Kontaktéiert w.e.g. den Administrateur oder probéiert méi spéit nach eng Kéier."
         },
+        "empty": {
+            "title": "Nach keen Inhalt",
+            "description": "Dëse Chatbot huet nach keen Inhalt a kann net äntweren. Kontaktéiert w.e.g. d'Persoun, déi en erstallt huet, oder probéiert méi spéit nach eng Kéier.",
+            "ownerDescription": "Setzt Fichieren, e Moodle-Cours oder eng Websäit derbäi, fir datt dëse Chatbot äntwere kann."
+        },
         "actions": {
             "goBack": "Zréck",
             "cancel": "Ofbriechen",
             "submit": "Ofschécken",
             "checking": "Iwwerpréifung...",
             "retry": "Nach eng Kéier probéieren",
+            "addSources": "Quelle derbäisetzen",
             "login": "Umellen"
         }
     },

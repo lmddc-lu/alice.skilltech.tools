@@ -549,7 +549,7 @@ const ERROR_WINDOW_HOURS = 24;
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #ef4444;
+        color: var(--error-color);
       }
 
       .failure-info {

@@ -5,10 +5,13 @@ import {
   input,
   output,
   computed,
+  inject,
 } from '@angular/core';
+import { _IdGenerator } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import { Tree, TreeItem, TreeItemGroup } from '@angular/aria/tree';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ModalDialogDirective } from '../../../../core/modal-dialog.directive';
 
 export interface TreeNode {
   name: string;
@@ -34,7 +37,7 @@ export type PreviewState =
 
 @Component({
   selector: 'app-content-browser',
-  imports: [TranslatePipe, NgTemplateOutlet, Tree, TreeItem, TreeItemGroup],
+  imports: [TranslatePipe, NgTemplateOutlet, Tree, TreeItem, TreeItemGroup, ModalDialogDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './content-browser.component.html',
   styleUrl: './content-browser.component.scss',
@@ -52,6 +55,8 @@ export class ContentBrowserComponent {
   nodeClick = output<TreeNode>();
 
   selectedValue = signal<string[]>([]);
+
+  titleId = inject(_IdGenerator).getId('content-browser-title-');
 
   previewLoading = computed(() => this.preview().type === 'loading');
   previewError = computed(() => this.preview().type === 'error');
@@ -76,12 +81,6 @@ export class ContentBrowserComponent {
     const p = this.preview();
     return p.type === 'content' ? (p.externalUrl ?? null) : null;
   });
-
-  onOverlayClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closed.emit();
-    }
-  }
 
   onNodeSelect(node: TreeNode): void {
     this.nodeClick.emit(node);

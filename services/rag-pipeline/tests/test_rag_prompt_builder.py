@@ -113,6 +113,40 @@ class TestRAGPromptBuilder:
         assert 'section="Intro > Goals"' in user_content
         assert "What is X?" in user_content
 
+    def test_bracketed_numbers_in_sources_are_rewritten_outside_code(self, builder_cls):
+        # A paper's own reference numbers would read as source ids to cite.
+        builder = builder_cls()
+        doc = _doc(
+            "As shown [12], [3, 5] and 【7】. Code arr[1], `x[2]`.\n"
+            "```python\ny = [4]\n```",
+            file_name="paper.pdf",
+        )
+        result = builder.run(knowledge_only_file_ids=[], query="q", documents=[doc])
+
+        user_content = result["prompt"][-1].content
+        assert "As shown (12), (3, 5) and (7)." in user_content
+        assert "Code arr[1], `x[2]`." in user_content
+        assert "y = [4]" in user_content
+        # the stored source keeps its text, citations show the original passage
+        assert doc.content.startswith("As shown [12]")
+
+    def test_knowledge_only_sources_have_no_id_and_no_file(self, builder_cls):
+        builder = builder_cls()
+        docs = [
+            _doc("secret chunk", file_name="secret.pdf", file_id="f-secret"),
+            _doc("open chunk", file_name="open.pdf", file_id="f-open"),
+        ]
+        result = builder.run(
+            knowledge_only_file_ids=["f-secret"], query="q", documents=docs
+        )
+
+        user_content = result["prompt"][-1].content
+        assert "<source>\nsecret chunk" in user_content
+        assert "secret.pdf" not in user_content
+        # the citable source keeps its position as id
+        assert '<source id="2" file="open.pdf"' in user_content
+        assert [c["id"] for c in result["citations"]] == [2]
+
     def test_no_documents_renders_no_context_message(self, builder_cls):
         builder = builder_cls()
         result = builder.run(knowledge_only_file_ids=[], query="hi", documents=[])

@@ -211,14 +211,19 @@
         </div>
         <label class="toggle-switch">
           <input
+            #enabledSwitch
             type="checkbox"
             [checked]="chatbot().enabled"
-            (change)="toggleChatbotStatus()"
+            [disabled]="savingToggle() !== null"
+            (change)="saveToggle('enabled', enabledSwitch)"
             [attr.aria-label]="'Toggle chatbot status'"
           />
           <span class="toggle-slider"></span>
         </label>
       </div>
+      @if (failedToggle() === 'enabled') {
+      <p class="setting-error" role="alert">{{ "editChatbot.settingSaveFailed" | translate }}</p>
+      }
     </div>
 
     <div class="settings-group">
@@ -240,14 +245,19 @@
         </div>
         <label class="toggle-switch">
           <input
+            #persistSessionSwitch
             type="checkbox"
             [checked]="chatbot().persist_session"
-            (change)="togglePersistSession()"
+            [disabled]="savingToggle() !== null"
+            (change)="saveToggle('persist_session', persistSessionSwitch)"
             [attr.aria-label]="'Toggle session persistence'"
           />
           <span class="toggle-slider"></span>
         </label>
       </div>
+      @if (failedToggle() === 'persist_session') {
+      <p class="setting-error" role="alert">{{ "editChatbot.settingSaveFailed" | translate }}</p>
+      }
     </div>
 
     <div class="settings-group">
@@ -272,14 +282,19 @@
         </div>
         <label class="toggle-switch">
           <input
+            #piiFilterSwitch
             type="checkbox"
             [checked]="chatbot().pii_filter_enabled"
-            (change)="togglePiiFilter()"
+            [disabled]="savingToggle() !== null"
+            (change)="saveToggle('pii_filter_enabled', piiFilterSwitch)"
             [attr.aria-label]="'Toggle PII filter'"
           />
           <span class="toggle-slider"></span>
         </label>
       </div>
+      @if (failedToggle() === 'pii_filter_enabled') {
+      <p class="setting-error" role="alert">{{ "editChatbot.settingSaveFailed" | translate }}</p>
+      }
       <a
         class="doc-link"
         href="https://documentation.skilltech.tools/platform/alice.skilltech.tools/guides/pii-filter/"
@@ -315,14 +330,19 @@
         </div>
         <label class="toggle-switch">
           <input
+            #apiSwitch
             type="checkbox"
             [checked]="chatbot().api_enabled"
-            (change)="toggleApiEnabled()"
+            [disabled]="savingToggle() !== null"
+            (change)="saveToggle('api_enabled', apiSwitch)"
             [attr.aria-label]="'Toggle API access'"
           />
           <span class="toggle-slider"></span>
         </label>
       </div>
+      @if (failedToggle() === 'api_enabled') {
+      <p class="setting-error" role="alert">{{ "editChatbot.settingSaveFailed" | translate }}</p>
+      }
 
       @if (chatbot().api_enabled) {
       <div class="fields-list">

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Type, inject } from '@angular/core';
-import { NgComponentOutlet } from '@angular/common';
+import { DOCUMENT, NgComponentOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { DEV_PANEL_COMPONENT } from './core/dev-panel.token';
@@ -17,8 +18,15 @@ export class AppComponent {
   title = 'frontend';
   readonly devPanel: Type<unknown> | null = inject(DEV_PANEL_COMPONENT, { optional: true });
   private translate = inject(TranslateService);
+  private document = inject(DOCUMENT);
 
   constructor() {
+    // <html lang> follows the UI language, so screen readers pronounce the
+    // page in the language it is shown in (the build stamps the source
+    // locale, fr, into index.html).
+    this.translate.onLangChange
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => (this.document.documentElement.lang = event.lang));
     this.initializeLanguage();
   }
 

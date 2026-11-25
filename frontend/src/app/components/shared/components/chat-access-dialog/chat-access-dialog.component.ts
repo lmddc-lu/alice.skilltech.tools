@@ -18,7 +18,9 @@ export type AccessDialogType =
   | 'error'
   | 'private'
   | 'loading'
-  | 'processing';
+  | 'processing'
+  // no content linked yet: the chatbot cannot answer
+  | 'empty';
 
 @Component({
   selector: 'app-chat-access-dialog',
@@ -49,6 +51,8 @@ export type AccessDialogType =
           {{ 'chatAccess.private.title' | translate }}
           } @case ('error') {
           {{ 'chatAccess.error.title' | translate }}
+          } @case ('empty') {
+          {{ 'chatAccess.empty.title' | translate }}
           } }
         </h2>
 
@@ -66,6 +70,8 @@ export type AccessDialogType =
           {{ 'chatAccess.private.description' | translate }}
           } @case ('error') {
           {{ (errorMessage() || 'chatAccess.error.description') | translate }}
+          } @case ('empty') {
+          {{ (canEdit() ? 'chatAccess.empty.ownerDescription' : 'chatAccess.empty.description') | translate }}
           } }
         </p>
 
@@ -135,10 +141,13 @@ export class ChatAccessDialogComponent {
   errorMessage = input<string | null>(null);
   passwordError = input<string | null>(null);
   isSubmitting = input<boolean>(false);
+  // The viewer owns the chatbot: the empty state offers to add sources.
+  canEdit = input<boolean>(false);
 
   submitPassword = output<string>();
   cancelled = output<void>();
   login = output<void>();
+  addSources = output<void>();
 
   passwordValue = signal('');
 

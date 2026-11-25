@@ -88,6 +88,7 @@ function newChatbot(
     chatbot_url: `https://example.com/chat/${id}`,
     datasource_types: datasourceTypes,
     prompt_suggestions: promptSuggestions,
+    opening_question: openingQuestion,
     cite_sources: citeSources,
     force_ocr: forceOcr,
     persist_session: false,
@@ -208,21 +209,9 @@ export const chatbotHandlers = [
       access_level: chatbot.access_level,
       persona_type: chatbot.persona_type,
       prompt_suggestions: chatbot.prompt_suggestions,
-    });
-  }),
-
-  http.get(`${base}/:id`, ({ params }) => {
-    const chatbot = mockStore.getChatbot(params['id'] as string);
-    if (!chatbot) return new HttpResponse(null, { status: 404 });
-    return HttpResponse.json({
-      id: chatbot.id,
-      name: chatbot.name,
-      description: chatbot.description,
-      status: chatbot.status,
-      enabled: chatbot.enabled,
-      access_level: chatbot.access_level,
-      personaType: chatbot.personaType,
-      prompt_suggestions: chatbot.prompt_suggestions,
+      has_content: chatbotHasSources(),
+      // the mock user owns every chatbot
+      can_edit: true,
     });
   }),
 
@@ -230,11 +219,11 @@ export const chatbotHandlers = [
     const chatbot = mockStore.getChatbot(params['id'] as string);
     if (!chatbot) return new HttpResponse(null, { status: 404 });
     const body = (await request.json().catch(() => ({}))) as { password?: string };
-    if (chatbot.access_level === 'password' && body.password !== chatbot.password) {
-      return new HttpResponse(JSON.stringify({ detail: 'Invalid password' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    if (chatbot.access_level === 'password' && body.password !== MOCK_CHATBOT_PASSWORD) {
+      return HttpResponse.json(
+        { detail: { code: CHATBOT_PASSWORD_REQUIRED, message: 'Incorrect chatbot password' } },
+        { status: 403 }
+      );
     }
     return HttpResponse.json({
       id: chatbot.id,
@@ -245,7 +234,7 @@ export const chatbotHandlers = [
       access_level: chatbot.access_level,
       persona_type: chatbot.persona_type,
       prompt_suggestions: chatbot.prompt_suggestions,
-      avatar_url: chatbot.avatar_url,
+      opening_question: chatbot.opening_question,
       persist_session: chatbot.persist_session,
       branding: chatbot.branding,
     });

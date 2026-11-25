@@ -4,6 +4,8 @@ export interface ChatCitationFixture {
   file_id: string | null;
   source_url?: string | null;
   score: number | null;
+  headings: string[];
+  content: string;
 }
 
 export interface ChatReplyFixture {
@@ -59,13 +61,21 @@ export const chatResponses: Record<string, ChatReplyFixture> = {
         file_id: 'file-ready-pdf',
         source_url: null,
         score: 0.92,
+        headings: ['Chapitre 1', 'Les origines de la Révolution'],
+        // PDF extraction keeps the layout's line breaks and justified spacing.
+        content:
+          'La Révolution française est une période de bouleversements\npolitiques et sociaux en France qui débute en 1789 avec la\nconvocation des  États  généraux.\n\nLa crise financière de la monarchie, les mauvaises récoltes\nde 1788 et la diffusion des idées des Lumières créent un\nclimat favorable à la contestation. Le roi Louis XVI convoque\nles États généraux pour trouver de nouvelles ressources, mais\nles députés du tiers état réclament un vote par tête plutôt\nque par ordre.\n\nLe 20 juin 1789, les députés prêtent le serment du Jeu de\npaume et s\'engagent à ne pas se séparer avant d\'avoir donné\nune constitution à la France.',
       },
       {
         id: 2,
-        file_name: 'notes-de-cours.docx',
-        file_id: 'file-ready-docx',
-        source_url: null,
+        file_name: 'Les États généraux de 1789',
+        file_id: 'url-etats-generaux',
+        source_url: 'https://example.org/etats-generaux-1789',
         score: 0.84,
+        headings: ['Histoire', 'Les États généraux'],
+        // Web page chunks are markdown.
+        content:
+          'Les **États généraux** réunissent les trois ordres du royaume :\n\n- le clergé\n- la noblesse\n- le tiers état\n\nLe tiers état se proclame [Assemblée nationale](https://example.org/assemblee) le 17 juin 1789.',
       },
     ],
   },

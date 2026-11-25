@@ -36,9 +36,11 @@ import {
         [errorMessage]="errorMessage()"
         [passwordError]="passwordError()"
         [isSubmitting]="submittingPassword()"
+        [canEdit]="canEdit()"
         (submitPassword)="onSubmitPassword($event)"
         (cancelled)="onCancel()"
         (login)="onLogin()"
+        (addSources)="onAddSources()"
       />
       } @else if (chatbotId() && chatbotData()) {
       <app-chat-interface
@@ -81,6 +83,8 @@ export class ChatComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   passwordError = signal<string | null>(null);
   submittingPassword = signal<boolean>(false);
+  // The viewer owns the chatbot, so the empty state links to its sources.
+  canEdit = signal<boolean>(false);
 
   // Tracks stored-password usage so we can surface a specific error if it fails.
   private usingStoredPassword = false;
@@ -125,6 +129,13 @@ export class ChatComponent implements OnInit {
               ? 'chatAccess.error.chatbotError'
               : null
           );
+          return;
+        }
+
+        // Checked before any password or login: no one can chat with it yet.
+        if (!info.has_content) {
+          this.canEdit.set(info.can_edit);
+          this.accessDialogType.set('empty');
           return;
         }
 
@@ -208,22 +219,19 @@ export class ChatComponent implements OnInit {
         if (err.status === 401) {
 
           this.accessDialogType.set('private');
-        } else if (err.status === 403) {
-          const errorDetail = err.error?.detail || '';
-          if (errorDetail.toLowerCase().includes('password')) {
-            sessionStorage.removeItem(`chatbot_${this.chatbotId()}_password`);
-            this.accessDialogType.set('password');
-            if (this.usingStoredPassword) {
-              this.passwordError.set('chatAccess.password.changed');
-            } else if (this.submittingPassword()) {
-              this.passwordError.set('chatAccess.password.incorrect');
-            }
-            this.submittingPassword.set(false);
-            this.usingStoredPassword = false;
-          } else {
-            this.accessDialogType.set('error');
-            this.errorMessage.set(errorDetail || 'chatAccess.error.accessDenied');
+        } else if (isPasswordRefusal(err)) {
+          sessionStorage.removeItem(`chatbot_${this.chatbotId()}_password`);
+          this.accessDialogType.set('password');
+          if (this.usingStoredPassword) {
+            this.passwordError.set('chatAccess.password.changed');
+          } else if (this.submittingPassword()) {
+            this.passwordError.set('chatAccess.password.incorrect');
           }
+          this.submittingPassword.set(false);
+          this.usingStoredPassword = false;
+        } else if (err.status === 403) {
+          this.accessDialogType.set('error');
+          this.errorMessage.set(err.error?.detail || 'chatAccess.error.accessDenied');
         } else {
           this.accessDialogType.set('error');
           this.errorMessage.set('chatAccess.error.accessFailed');
@@ -244,5 +252,9 @@ export class ChatComponent implements OnInit {
 
   onLogin(): void {
     this.authService.login();
+  }
+
+  onAddSources(): void {
+    this.router.navigate(['/chatbots', this.chatbotId()], { fragment: 'sources' });
   }
 }
