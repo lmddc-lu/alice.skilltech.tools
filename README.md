@@ -1,37 +1,48 @@
 # Alice
 
 Alice is a tool to create educational chatbots grounded in knowledge bases
-assembled from course materials: uploaded documents (PDF, DOCX, PPTX, H5P,
-SCORM, images, plain text) and content synced from Moodle. 
+assembled from course materials: uploaded documents (PDF, Office documents,
+H5P, SCORM and cmi5 packages, images, plain text), web pages, and content
+synced from Moodle.
 
 ## How it works
 
-**Educators** log in via OIDC, create a chatbot, pick a persona, and attach
-a knowledge base by uploading files or syncing a Moodle course. They then
-share the chatbot via a URL (public, password-protected, or SSO-only).
+**Educators** log in via OIDC, create a chatbot, and pick a persona. Files,
+web pages and Moodle connections live in a personal library, so the same
+content can be linked to several chatbots. They then share the chatbot via
+a URL or a QR code (public, password-protected, or SSO-only).
 
-**Learners** open the URL and chat. Each answer is grounded in the
-knowledge base and returned with citations to the source documents.
+**Learners** scan the QR code to chat on their phone, or open the URL on a
+laptop or tablet. Each answer is grounded in the knowledge base and returned
+with citations to the source documents.
 
 ![Educator dashboard listing chatbots](docs/images/my-chatbots.png)
 *Educators manage all their chatbots from a single dashboard.*
 
+![Chatbot creation wizard on the persona step](docs/images/chatbot-creation-wizard.png)
+*A short wizard creates the chatbot: name, persona, opening question and prompt suggestions.*
+
+![Library listing web pages linked to several chatbots](docs/images/library.png)
+*Files, web pages and Moodle connections are added once to the library and linked to any chatbot.*
+
 ![Learner chat interface with cited answers](docs/images/chat-interface.png)
 *Learners chat with the bot and get answers grounded in the course materials, with citations.*
 
-## Architecture
+![Chat interface on a phone](docs/images/mobile-chat.png)
+*The chat also works on phones: learners scan the chatbot's QR code, or open the same link on a laptop or tablet.*
 
-Four services:
+![Supervised session dashboard with four rooms, one of them flagged](docs/images/session-dashboard.png)
+*In a [supervised session](docs/guides/supervised-sessions.md), each student or group gets a room and the teacher follows every conversation live.*
 
-- **`frontend/`**: Angular UI: dashboard for managing chatbots and
-  knowledge bases, plus the learner-facing chat interface.
-- **`api/`**: FastAPI backend. Owns chatbots, knowledge bases, users,
-  jobs, and Moodle integrations. Persists to PostgreSQL, stores uploads in S3 (Garage), publishes ingestion jobs to RabbitMQ.
-- **`services/rag-pipeline/`**: Haystack-based AI service. Parses documents via
-  a Docling Serve instance, embeds and indexes chunks, and answers queries
-  against an OpenAI-compatible LLM endpoint.
-- **`sync/`**: Background worker. Consumes RabbitMQ jobs, pulls files
-  from S3 or Moodle, and drives the RAG pipeline ingestion.
+## Features
+
+- [Custom personas](docs/guides/custom-persona.md) on top of the Assistant, Teacher and Study Companion presets
+- [Moodle synchronisation](docs/guides/moodle-sync.md) of course content
+- [Web pages as sources](docs/guides/url-sources.md), fetched again on every synchronisation
+- [Supervised sessions](docs/guides/supervised-sessions.md) giving teachers live oversight of a chatbot used in class
+- [PII filter](docs/guides/pii-filter.md) that checks messages for personal data before they reach the LLM
+- [OpenAI-compatible API](docs/guides/api-access.md) to query a chatbot from your own application
+- [Export and import](docs/guides/chatbot-export.md) of a chatbot as a zip archive
 
 ## Stack
 
@@ -50,11 +61,13 @@ Four services:
     - Pika for the Python client
 - Haystack for RAG pipeline management
     - Docling Serve for file parsing
+- Firecrawl for fetching web pages
+- Presidio with GLiNER for the PII filter
 - An OpenAI compatible endpoint for LLM/Embeddings inference
 
 ## Documentation
 
-Documentation is available [Here](https://documentation.skilltech.tools/platform/alice.skilltech.tools/) or locally in the docs/ folder. 
+Documentation is available [here](https://documentation.skilltech.tools/platform/alice.skilltech.tools/) or locally in the [docs/](docs/index.md) folder. To run Alice yourself, see the [installation guide](docs/guides/installation.md).
 
 ## License
 
@@ -63,5 +76,3 @@ This project is licensed under the GNU AFFERO GENERAL PUBLIC LICENSE Version 3, 
 ---
 
 Created by [LMDDC](https://lmddc.lu).
-
-

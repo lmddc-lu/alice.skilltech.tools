@@ -21,7 +21,7 @@ The API key is tied to a single chatbot. If you want multiple chatbots, you enab
     - **API endpoint**: the full URL you will POST to, for example `https://alice.skilltech.tools/api/v1/chat/completions`.
     - **API key**: a long token unique to this chatbot. Click the eye icon to reveal it and the copy icon to copy it.
 
-Treat the API key like a password. Anyone who has it can send messages to your chatbot, which counts against your usage. If you think it has leaked, disable API access and re-enable it to rotate the underlying chatbot token, then ask an administrator if you need a more controlled rotation.
+Treat the API key like a password. Anyone who has it can send messages to your chatbot, which counts against your usage. If you think it has leaked, click **Rotate** next to the API key and confirm with **Rotate key**. A new key is generated and the current one stops working immediately, so update every integration that uses it.
 
 ## 2. Send a request
 

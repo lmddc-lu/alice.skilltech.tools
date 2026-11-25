@@ -12,4 +12,6 @@ nav:
     - Web page sources: 'guides/url-sources.md'
     - API access: 'guides/api-access.md'
     - PII filter: 'guides/pii-filter.md'
+    - Supervised sessions: 'guides/supervised-sessions.md'
+    - Chatbot export and import: 'guides/chatbot-export.md'
 ...
