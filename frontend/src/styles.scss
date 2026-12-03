@@ -4001,8 +4001,6 @@ MOODLE COURSES MODAL
         .chevron {
           flex-shrink: 0;
           transition: transform 0.2s;
-          font-size: 0.75rem;
-          line-height: 1;
           
           &.chevron-open {
             transform: rotate(180deg);

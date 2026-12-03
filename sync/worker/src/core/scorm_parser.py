@@ -722,7 +722,8 @@ class RiseArticulateParser:
         # l10nId -> HTML string, for localized Rise exports (empty otherwise).
         self.l10n_map: dict[str, str] = {}
 
-    def is_rise_package(self, package) -> bool:
+    def is_rise_package(self, files: list[str]) -> bool:
+        """True if the package file list contains Rise player files."""
         rise_indicators = [
             "scormcontent/lib/rise/",
             "scormcontent/lib/mondrian/",
@@ -730,15 +731,18 @@ class RiseArticulateParser:
             "scormcontent/lib/lzwcompress.js",
         ]
 
-        for resource in package.resources:
-            for file_path in resource.files:
-                if any(indicator in file_path for indicator in rise_indicators):
-                    return True
+        return any(
+            indicator in file_path
+            for file_path in files
+            for indicator in rise_indicators
+        )
 
-        return False
+    def extract_rise_content(self, files: list[str]) -> RiseCourse | None:
+        """Decode the Rise course payload found among the package files.
 
-    def extract_rise_content(self, package) -> RiseCourse | None:
-        encoded_data = self._find_encoded_course_data(package)
+        ``files`` are package-relative paths, resolved under ``base_path``.
+        """
+        encoded_data = self._find_encoded_course_data(files)
         if not encoded_data:
             return None
 
@@ -788,39 +792,37 @@ class RiseArticulateParser:
                 return self.l10n_map.get(l10n_id, "")
         return ""
 
-    def _find_encoded_course_data(self, package) -> str | None:
+    def _find_encoded_course_data(self, files: list[str]) -> str | None:
         """Locate the base64-encoded course payload.
 
         Rise exports carry it in one of three places: a locales/*.js file
         (``__resolveJsonp``), a runtime-data.js file (``__jsonp``), or inline in
         scormcontent/index.html (``deserialize``).
         """
-        locale_file = self._find_locale_file(package)
+        locale_file = self._find_locale_file(files)
         if locale_file:
             data = self._extract_compressed_data(locale_file)
             if data:
                 return data
 
-        runtime_file = self._find_runtime_data_file(package)
+        runtime_file = self._find_runtime_data_file(files)
         if runtime_file:
             data = self._extract_runtime_data(runtime_file)
             if data:
                 return data
 
-        return self._extract_embedded_data(package)
+        return self._extract_embedded_data(files)
 
-    def _find_locale_file(self, package) -> str | None:
-        for resource in package.resources:
-            for file_path in resource.files:
-                if "locales/" in file_path and file_path.endswith(".js"):
-                    return file_path
+    def _find_locale_file(self, files: list[str]) -> str | None:
+        for file_path in files:
+            if "locales/" in file_path and file_path.endswith(".js"):
+                return file_path
         return None
 
-    def _find_runtime_data_file(self, package) -> str | None:
-        for resource in package.resources:
-            for file_path in resource.files:
-                if file_path.endswith("runtime-data.js"):
-                    return file_path
+    def _find_runtime_data_file(self, files: list[str]) -> str | None:
+        for file_path in files:
+            if file_path.endswith("runtime-data.js"):
+                return file_path
         return None
 
     def _extract_runtime_data(self, runtime_file: str) -> str | None:
@@ -843,15 +845,14 @@ class RiseArticulateParser:
 
         return None
 
-    def _find_index_html(self, package) -> str | None:
-        for resource in package.resources:
-            for file_path in resource.files:
-                if file_path.endswith("scormcontent/index.html"):
-                    return file_path
+    def _find_index_html(self, files: list[str]) -> str | None:
+        for file_path in files:
+            if file_path.endswith("scormcontent/index.html"):
+                return file_path
         return None
 
-    def _extract_embedded_data(self, package) -> str | None:
-        index_file = self._find_index_html(package)
+    def _extract_embedded_data(self, files: list[str]) -> str | None:
+        index_file = self._find_index_html(files)
         if not index_file:
             return None
 
@@ -1283,10 +1284,11 @@ class ScormParser:
         return content_list
 
     def _extract_rise_content_if_available(self, package) -> dict[str, Any]:
-        if not self.rise_parser or not self.rise_parser.is_rise_package(package):
+        files = [path for resource in package.resources for path in resource.files]
+        if not self.rise_parser or not self.rise_parser.is_rise_package(files):
             return {}
 
-        rise_course = self.rise_parser.extract_rise_content(package)
+        rise_course = self.rise_parser.extract_rise_content(files)
         if not rise_course:
             return {}
 

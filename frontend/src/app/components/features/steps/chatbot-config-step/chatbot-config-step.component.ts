@@ -65,7 +65,7 @@ import { LanguageTabsComponent } from '../../../shared/components/language-tabs/
               [placeholder]="'editChatbot.personaCustomPlaceholder' | translate"
               [attr.aria-label]="'editChatbot.personaCustom' | translate"
               rows="6"
-              maxlength="5000"
+              [maxlength]="personaMaxChars"
             ></textarea>
             <a
               class="doc-link"

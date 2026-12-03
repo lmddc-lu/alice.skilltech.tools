@@ -188,11 +188,12 @@ class JobFileErrorCode(StrEnum):
     EMPTY_CONTENT = "empty_content"
     # worker could not fetch the file from object storage
     DOWNLOAD_FAILED = "download_failed"
-    # H5P/SCORM preprocessing failed or produced no output
+    # H5P/SCORM/cmi5 preprocessing failed or produced no output
     PROCESSOR_FAILED = "processor_failed"
     # rag-pipeline reported failure or the call raised
     INGESTION_FAILED = "ingestion_failed"
-    # rag-pipeline went stale or exceeded the absolute time budget
+    # rag-pipeline went stale, exceeded the absolute time budget, or docling
+    # did not finish converting the file in time
     INGESTION_TIMEOUT = "ingestion_timeout"
     # a format the pipeline cannot read (video, svg, a zip that is not a
     # SCORM/cmi5/H5P package); never sent to the rag-pipeline

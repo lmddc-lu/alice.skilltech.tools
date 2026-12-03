@@ -100,9 +100,58 @@ DOCLING_TABLE_MODE = _get_env_from_colab_or_os("DOCLING_TABLE_MODE") or "accurat
 DOCLING_DO_FORMULA_ENRICHMENT = (
     _get_env_from_colab_or_os("DOCLING_DO_FORMULA_ENRICHMENT") or "false"
 ).lower() in ("true", "1", "yes")
+# seconds docling spends building pages before it stops and returns only the
+# pages done so far; docling-serve rejects values above its
+# DOCLING_SERVE_MAX_DOCUMENT_TIMEOUT (600)
 DOCLING_DOCUMENT_TIMEOUT = float(
-    _get_env_from_colab_or_os("DOCLING_DOCUMENT_TIMEOUT") or "240"
+    _get_env_from_colab_or_os("DOCLING_DOCUMENT_TIMEOUT") or "600"
 )
+# how long the converter waits for docling-serve to start one file, and then
+# again for docling to finish converting it. docling's DOCLING_DOCUMENT_TIMEOUT
+# does not cover its enrichment pass (formula decoding), so this is the real
+# per-file conversion ceiling. Keep it below the worker's
+# HAYSTACK_STALE_TIMEOUT: the job stage only changes when docling starts or
+# finishes the file.
+DOCLING_MAX_WAIT_TIME = float(
+    _get_env_from_colab_or_os("DOCLING_MAX_WAIT_TIME") or "600"
+)
+# describes each picture (charts, figures) with a vision model behind
+# LLM_API_BASE; the chunker puts the description into the picture's chunk
+# text so it is embedded and searchable. docling-serve only calls the API when
+# it runs with DOCLING_SERVE_ENABLE_REMOTE_SERVICES=true, and skips pictures
+# under 5% of the page area (logos, icons). A standalone image file is
+# described whole by DoclingServeConverter itself, with the same API and prompt.
+DOCLING_DO_PICTURE_DESCRIPTION = (
+    _get_env_from_colab_or_os("DOCLING_DO_PICTURE_DESCRIPTION") or "false"
+).lower() in ("true", "1", "yes")
+# must accept image input; GENERATION_MODEL_ID is not necessarily multimodal
+PICTURE_DESCRIPTION_MODEL = (
+    _get_env_from_colab_or_os("PICTURE_DESCRIPTION_MODEL") or GENERATION_MODEL_ID
+)
+# the description is written in the language of the image's text, so it
+# matches the document whatever the chatbot's language. Gemma only follows
+# that when it names the language first; a plain "answer in the image's
+# language" instruction still gets English answers. The "Language: ..." line
+# gives that step a fixed form, which DoclingServeConverter removes before
+# indexing. "Only copy text that is visible" keeps Gemma from quoting this
+# prompt or inventing a title for photos without text.
+PICTURE_DESCRIPTION_PROMPT = (
+    "Describe this image for a search index. Reply with exactly two lines.\n"
+    'Line 1: "Language: " followed by the language of the text visible in the '
+    'image, or "Language: none" if the image has no text.\n'
+    "Line 2: one short paragraph (no lists, no markdown) written entirely in "
+    "the language named on line 1, or in English if it is none. Give the type "
+    "of image, the title and labels copied exactly from the image, key "
+    "numbers, and what it shows. Only copy text that is visible in the image. "
+    "If the image has no title, do not mention a title."
+)
+# seconds per picture request; docling retries failed requests itself. This
+# bounds the request instead of max_tokens: reasoning tokens count against
+# max_tokens, so a cap sized for the ~150-token answer returns an empty
+# description whenever the model thinks (~1,700 tokens, 15-17s on gemma4)
+PICTURE_DESCRIPTION_TIMEOUT = 60.0
+# parallel requests per document; docling sends one picture per request
+PICTURE_DESCRIPTION_CONCURRENCY = 4
 
 TOP_K = 8
 # The retriever fetches TOP_K times this many chunks so that, once chunks with

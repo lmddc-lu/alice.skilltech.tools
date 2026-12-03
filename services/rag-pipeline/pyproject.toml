@@ -9,8 +9,9 @@ dependencies = [
     "fastembed-haystack==3.0.1",
     "redis==8.1.0",
     "httpx==0.28.1",
-    "docling-core==2.91.0",
-    "docling==2.120.1",
+    "docling-core[chunking]==2.108.0",
+    "pillow==13.0.0",
+    "pydantic==2.14.3",
 ]
 
 [dependency-groups]

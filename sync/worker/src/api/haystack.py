@@ -27,6 +27,11 @@ ProgressCallback = Callable[[str, int, dict], None]
 # between status ticks, not only at file boundaries
 CancelCheck = Callable[[], bool]
 
+# error_code the rag-pipeline converter puts on a failed_files entry when
+# docling-serve did not finish in time. Mirrors CONVERSION_TIMEOUT_ERROR_CODE
+# in services/rag-pipeline DoclingServeConverter.py.
+CONVERSION_TIMEOUT_ERROR_CODE = "conversion_timeout"
+
 
 def _safe_cancelled(cancel_check: CancelCheck) -> bool:
     try:
@@ -56,7 +61,8 @@ class IngestionResult:
     # distinct from a regular failure so the caller raises JobCancelledException
     # instead of recording a file failure
     cancelled: bool = False
-    # stale/absolute timeout, so the caller can classify without string-matching
+    # stale/absolute timeout, or a docling conversion that hit the converter's
+    # wait limit, so the caller can classify without string-matching
     timed_out: bool = False
     # rag-pipeline's own job id, for correlating with hayhooks logs/Redis
     haystack_job_id: str | None = None
@@ -353,6 +359,7 @@ class HaystackClient:
                 # pipeline wrapper stores per-file converter errors via
                 # set_result before set_failed, so fetch them here
                 error_detail = None
+                conversion_timed_out = False
                 try:
                     result_data = self.get_ingestion_result(job_id)
                     inner = (result_data.get("result", {}) if result_data else {}) or {}
@@ -360,6 +367,10 @@ class HaystackClient:
                     if failed_files:
                         error_detail = "; ".join(
                             f"{ff.get('filename', '?')}: {ff.get('error', '?')}"
+                            for ff in failed_files
+                        )
+                        conversion_timed_out = any(
+                            ff.get("error_code") == CONVERSION_TIMEOUT_ERROR_CODE
                             for ff in failed_files
                         )
                 except Exception as detail_err:
@@ -371,6 +382,7 @@ class HaystackClient:
                     documents_ingested=0,
                     error=status.get("error", "Job failed without error message"),
                     error_detail=error_detail,
+                    timed_out=conversion_timed_out,
                 )
 
             if status.get("error") and "not found" in status.get("error", "").lower():

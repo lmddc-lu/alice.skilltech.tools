@@ -3,17 +3,23 @@ import tempfile
 import threading
 import time
 import traceback as tb_module
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import httpx
 from components.DoclingChunker import DoclingChunker
-from components.DoclingServeConverter import DoclingServeConverter
+from components.DoclingServeConverter import (
+    DoclingServeConverter,
+    PictureDescriptionApi,
+)
 from config import (
     CHUNKER_MAX_TOKENS,
     CHUNKER_TOKENIZER,
     DOCLING_DO_FORMULA_ENRICHMENT,
+    DOCLING_DO_PICTURE_DESCRIPTION,
     DOCLING_DOCUMENT_TIMEOUT,
+    DOCLING_MAX_WAIT_TIME,
     DOCLING_OCR_LANG,
     DOCLING_OCR_PRESET,
     DOCLING_PDF_BACKEND,
@@ -24,6 +30,12 @@ from config import (
     EMBED_API_BASE,
     EMBED_API_KEY,
     JOB_TTL,
+    LLM_API_BASE,
+    LLM_API_KEY,
+    PICTURE_DESCRIPTION_CONCURRENCY,
+    PICTURE_DESCRIPTION_MODEL,
+    PICTURE_DESCRIPTION_PROMPT,
+    PICTURE_DESCRIPTION_TIMEOUT,
     QDRANT_HNSW_CONFIG,
     QDRANT_INDEX,
     QDRANT_TIMEOUT,
@@ -55,6 +67,40 @@ from qdrant_client.http.exceptions import ResponseHandlingException
 from RedisJobStore import CorruptJobResultError, RedisJobStore
 
 from .components import DocumentLogger
+from .file_metadata import (
+    InvalidFileMetadataError,
+    MissingUploadFilenameError,
+    parse_file_metadata,
+    require_upload_filenames,
+)
+
+# job stage shown while docling-serve reports each task status. The sync
+# worker fails a job whose (status, stage, progress) stays unchanged for
+# HAYSTACK_STALE_TIMEOUT, so the move from queued to converting must change it.
+_DOCLING_STATUS_STAGES = {
+    "pending": "waiting_for_converter",
+    "started": "converting",
+    "success": "running_pipeline",
+    "failure": "running_pipeline",
+}
+
+
+def _picture_description_api() -> PictureDescriptionApi:
+    """docling-serve options that send each picture to the LLM endpoint."""
+    if not LLM_API_BASE:
+        raise ValueError("DOCLING_DO_PICTURE_DESCRIPTION requires LLM_API_BASE")
+    return PictureDescriptionApi(
+        url=f"{LLM_API_BASE.rstrip('/')}/chat/completions",
+        headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+        params={
+            "model": PICTURE_DESCRIPTION_MODEL,
+            # the served gemma4 otherwise reasons before answering
+            "reasoning_effort": "none",
+        },
+        timeout=PICTURE_DESCRIPTION_TIMEOUT,
+        concurrency=PICTURE_DESCRIPTION_CONCURRENCY,
+        prompt=PICTURE_DESCRIPTION_PROMPT,
+    )
 
 
 class IngestionPipelineWrapper(BasePipelineWrapper):
@@ -131,7 +177,14 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
                 pdf_backend=DOCLING_PDF_BACKEND,
                 table_mode=DOCLING_TABLE_MODE,
                 do_formula_enrichment=DOCLING_DO_FORMULA_ENRICHMENT,
+                do_picture_description=DOCLING_DO_PICTURE_DESCRIPTION,
+                picture_description_api=(
+                    _picture_description_api()
+                    if DOCLING_DO_PICTURE_DESCRIPTION
+                    else None
+                ),
                 document_timeout=DOCLING_DOCUMENT_TIMEOUT,
+                max_wait_time=DOCLING_MAX_WAIT_TIME,
             ),
         )
 
@@ -324,6 +377,27 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
             current = current.__cause__ or current.__context__
         return False
 
+    def _docling_status_reporter(
+        self, job_id: str, progress_pct: int
+    ) -> Callable[[str], None]:
+        """Return a callback that writes the docling task status of the file
+        being converted to the job as its stage."""
+
+        def report(task_status: str) -> None:
+            if task_status not in _DOCLING_STATUS_STAGES:
+                raise ValueError(
+                    f"Unknown docling-serve task status {task_status!r} for job "
+                    f"{job_id}; expected one of {list(_DOCLING_STATUS_STAGES)}"
+                )
+            self.job_store.update_job(
+                job_id,
+                status="running",
+                stage=_DOCLING_STATUS_STAGES[task_status],
+                progress_pct=progress_pct,
+            )
+
+        return report
+
     def _run_pipeline_with_qdrant_retry(
         self, pipeline: Pipeline, pipeline_input: dict, job_id: str
     ) -> dict:
@@ -398,7 +472,14 @@ class IngestionPipelineWrapper(BasePipelineWrapper):
             documents_written = 0
             failed_files = []
             for file_index, path in enumerate(valid_paths):
-                pipeline_input = {"converter": {"paths": [path]}}
+                pipeline_input: dict[str, dict[str, Any]] = {
+                    "converter": {
+                        "paths": [path],
+                        "on_docling_status": self._docling_status_reporter(
+                            job_id, 30 + (60 * file_index) // len(valid_paths)
+                        ),
+                    }
+                }
                 if path in path_metadata:
                     pipeline_input["converter"]["path_metadata"] = {
                         path: path_metadata[path]

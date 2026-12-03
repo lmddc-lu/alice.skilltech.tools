@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlmodel import Session, col, select
 
 from app.core.metrics import (
@@ -71,20 +71,38 @@ class JobRepository(BaseRepository[Job]):
         return job
 
     def start_job(self, job_id: UUID) -> Job | None:
-        job = self.get(job_id)
-        if not job:
+        """Mark a pending job as running; returns None when it is not pending.
+
+        Progress and outcome messages arrive on separate queues, so a late
+        progress message must not reopen a completed, failed or cancelled
+        job. Progress messages are also handled concurrently, so the status
+        check and the write are one conditional UPDATE: two messages racing
+        for the same pending job start it once.
+        """
+        now = datetime.now(UTC)
+        statement = (
+            update(Job)
+            .where(
+                col(Job.id) == job_id,
+                col(Job.status) == JobStatus.PENDING.value,
+            )
+            .values(
+                status=JobStatus.RUNNING.value,
+                started_at=now,
+                # seed so stale detection has a baseline from job start, even
+                # if no progress messages have been published yet
+                progress_updated_at=now,
+            )
+            .returning(Job)
+        )
+        job: Job | None = self.session.exec(statement).scalar_one_or_none()
+        self.session.commit()
+        if job is None:
             return None
 
-        old_status = job.status
-        now = datetime.now(UTC)
-        job.status = JobStatus.RUNNING.value
-        job.started_at = now
-        # seed so stale detection has a baseline from job start, even if no
-        # progress messages have been published yet
-        job.progress_updated_at = now
-        self.session.commit()
-
-        self._log_event(job_id, "status_change", old_status, JobStatus.RUNNING.value)
+        self._log_event(
+            job_id, "status_change", JobStatus.PENDING.value, JobStatus.RUNNING.value
+        )
         # pending → running is the only transition that observes queue wait;
         # if the worker never reports back (job goes straight from PENDING to
         # STALLED) we don't observe pending_seconds, by design that case is

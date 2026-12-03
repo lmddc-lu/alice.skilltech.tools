@@ -97,12 +97,12 @@ DOCKER_IMAGES: list[dict[str, str]] = [
         "url": "https://github.com/qdrant/qdrant",
     },
     {
-        "image": "ghcr.io/docling-project/docling-serve:v1.20.0",
+        "image": "ghcr.io/docling-project/docling-serve:v1.40.0",
         "license": "MIT",
         "url": "https://github.com/docling-project/docling-serve",
     },
     {
-        "image": "ghcr.io/docling-project/docling-serve-cu130:v1.20.0",
+        "image": "ghcr.io/docling-project/docling-serve-cu130:v1.40.0",
         "license": "MIT",
         "url": "https://github.com/docling-project/docling-serve",
     },

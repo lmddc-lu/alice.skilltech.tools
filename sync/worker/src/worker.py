@@ -23,7 +23,8 @@ from core.chatbot_export import (
     empty_directory,
 )
 from core.file_adapter import FileSourceAdapter
-from core.moodle_adapter import MoodleSourceAdapter
+from core.file_formats import PROCESSOR_ONLY_EXTENSIONS, has_supported_extension
+from core.moodle_adapter import MoodleSourceAdapter, failed_course_results
 from core.moodle_export_client import (
     MoodleAccessException,
     MoodleAuthenticationError,
@@ -118,12 +119,16 @@ class JobFileErrorCode:
     EMPTY_CONTENT = "empty_content"
     # could not fetch the file from object storage
     DOWNLOAD_FAILED = "download_failed"
-    # H5P/SCORM preprocessing failed or produced no output
+    # H5P/SCORM/cmi5 preprocessing failed or produced no output
     PROCESSOR_FAILED = "processor_failed"
     # rag-pipeline reported failure or the call raised
     INGESTION_FAILED = "ingestion_failed"
-    # rag-pipeline went stale or exceeded the absolute time budget
+    # rag-pipeline went stale, exceeded the absolute time budget, or docling
+    # did not finish converting the file in time
     INGESTION_TIMEOUT = "ingestion_timeout"
+    # a format the pipeline cannot read (video, svg, a zip that is not a
+    # SCORM/cmi5/H5P package); never sent to the rag-pipeline
+    UNSUPPORTED_FORMAT = "unsupported_format"
 
 
 class FailedFile(TypedDict):
@@ -1105,6 +1110,26 @@ class SyncWorker:
         stats["failed"] += 1
         stats["failed_files"].append({"filename": filename, "error": short_error})
 
+    def _record_unsupported_format(
+        self,
+        stats: SyncStats,
+        job_id: str | None,
+        file_id,
+        filename: str,
+        *,
+        reason: str,
+    ) -> None:
+        logger.info(f"Not ingesting {filename}: {reason}")
+        self._record_file_failure(
+            stats,
+            job_id,
+            file_id,
+            filename,
+            error_detail=reason,
+            short_error=f"Unsupported format: {reason}",
+            error_code=JobFileErrorCode.UNSUPPORTED_FORMAT,
+        )
+
     def _prepare_files_for_ingestion(
         self,
         objects_to_sync: list[dict],
@@ -1135,6 +1160,18 @@ class SyncWorker:
         source_url = file_info.get("source_url")
         content_etag = file_info.get("content_etag")
 
+        # Moodle attaches files of any type; one the pipeline cannot read
+        # would only fail in docling, on every sync
+        if not has_supported_extension(storage_file_path):
+            self._record_unsupported_format(
+                stats,
+                job_id,
+                file_id,
+                original_filename,
+                reason=f"Unsupported file extension {storage_file_path.suffix!r}",
+            )
+            return None
+
         self._publish_file_state(
             job_id,
             file_id=file_id,
@@ -1158,6 +1195,23 @@ class SyncWorker:
                 error_detail=f"Download error: {e}\n{traceback.format_exc()}",
                 short_error=f"Download error: {e}",
                 error_code=JobFileErrorCode.DOWNLOAD_FAILED,
+            )
+            return None
+
+        if (
+            local_path.suffix.lower() in PROCESSOR_ONLY_EXTENSIONS
+            and processor_registry.find(local_path) is None
+        ):
+            self._record_unsupported_format(
+                stats,
+                job_id,
+                file_id,
+                original_filename,
+                reason=(
+                    f"{local_path.suffix} file is not a SCORM, cmi5 or H5P "
+                    f"package: none of imsmanifest.xml, cmi5.xml or h5p.json "
+                    f"is at its root"
+                ),
             )
             return None
 

@@ -1,4 +1,5 @@
-"""Pins the worker's JobFileState/JobFileErrorCode constants to the API enums.
+"""Pins the worker's JobFileState/JobFileErrorCode constants and supported
+file extensions to their API counterparts.
 
 The worker in ``sync/worker/`` can't import from the API package, so it
 ships its own copies of ``JobFileState`` and ``JobFileErrorCode`` that
@@ -13,6 +14,7 @@ import ast
 from pathlib import Path
 
 from app.models.enums import JobFileErrorCode, JobFileState
+from app.services.file_upload_service import LIBRARY_SUPPORTED_EXTENSIONS
 
 WORKER_PATH = (
     Path(__file__).resolve().parents[4] / "sync" / "worker" / "src" / "worker.py"
@@ -55,4 +57,41 @@ def test_worker_jobfileerrorcode_matches_api_enum() -> None:
     assert worker_codes == api_codes, (
         "JobFileErrorCode drift between worker and API. "
         f"Worker: {worker_codes}\nAPI: {api_codes}"
+    )
+
+
+WORKER_FILE_FORMATS_PATH = WORKER_PATH.parent / "core" / "file_formats.py"
+
+
+def extract_worker_frozenset(source_path: Path, name: str) -> frozenset[str]:
+    """Return the string members of a module-level ``name = frozenset({...})``."""
+    tree = ast.parse(source_path.read_text())
+    for node in tree.body:
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == name
+            and isinstance(node.value, ast.Call)
+            and isinstance(node.value.args[0], ast.Set)
+        ):
+            return frozenset(
+                element.value
+                for element in node.value.args[0].elts
+                if isinstance(element, ast.Constant) and isinstance(element.value, str)
+            )
+    raise AssertionError(f"{name} = frozenset({{...}}) not found in {source_path}")
+
+
+def test_worker_supported_extensions_match_library_upload_check() -> None:
+    """The worker fails Moodle files the pipeline cannot read with
+    UNSUPPORTED_FORMAT; it must accept exactly what a library upload does."""
+    worker_extensions = extract_worker_frozenset(
+        WORKER_FILE_FORMATS_PATH, "SUPPORTED_EXTENSIONS"
+    )
+
+    assert worker_extensions == LIBRARY_SUPPORTED_EXTENSIONS, (
+        "Supported extensions drift between worker and API. "
+        f"Only in worker: {sorted(worker_extensions - LIBRARY_SUPPORTED_EXTENSIONS)}\n"
+        f"Only in API: {sorted(LIBRARY_SUPPORTED_EXTENSIONS - worker_extensions)}"
     )

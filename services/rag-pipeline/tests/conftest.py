@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import sys
 import types
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -142,6 +143,14 @@ _ensure_module(
     {"HuggingFaceTokenizer": MagicMock()},
 )
 _ensure_module("docling_core.types", {"DoclingDocument": _StubDoclingDocument})
+_ensure_module(
+    "docling_core.types.doc",
+    {
+        "DoclingDocument": _StubDoclingDocument,
+        "PictureMeta": SimpleNamespace,
+        "DescriptionMetaField": SimpleNamespace,
+    },
+)
 
 
 # loguru stub

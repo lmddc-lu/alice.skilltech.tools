@@ -99,6 +99,10 @@ interface PersonaCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditChatbotComponent implements OnInit {
+  readonly personaMaxChars = PERSONA_MAX_CHARS;
+  readonly maxPromptSuggestions = MAX_PROMPT_SUGGESTIONS;
+  readonly openingQuestionMaxChars = OPENING_QUESTION_MAX_CHARS;
+
   private route = inject(ActivatedRoute);
   private injector = inject(Injector);
   private customPersonaInput =
@@ -331,7 +335,19 @@ export class EditChatbotComponent implements OnInit {
     this.filesExpanded.update((v) => !v);
   }
 
-  showFileManager = signal(false);
+  // failed files are sorted first, so opening the list shows them
+  showJobFiles(): void {
+    this.filesExpanded.set(true);
+  }
+
+  jobFileErrorText(
+    errorCode: JobFileErrorCode | null,
+    errorMessage: string
+  ): string {
+    const errorKey = jobFileErrorKey(errorCode);
+    return errorKey ? this.translate.instant(errorKey) : errorMessage;
+  }
+
   files = signal<ChatbotFile[]>([]);
   linkedCourses = signal<MoodleCourseInfo[]>([]);
 

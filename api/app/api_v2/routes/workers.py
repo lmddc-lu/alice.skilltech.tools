@@ -168,15 +168,15 @@ def _fail_job(
 
 
 def _start_job(session: SessionDep, message: dict[str, Any]) -> None:
-    """Mark a job as started if job_id is present."""
+    """Mark a pending job as started if job_id is present."""
     job_id = _get_job_id(message)
     if not job_id:
         return
 
     try:
         job_repo = JobRepository(session)
-        job_repo.start_job(job_id)
-        logger.info(f"Job {job_id} marked as started")
+        if job_repo.start_job(job_id):
+            logger.info(f"Job {job_id} marked as started")
     except Exception as e:
         logger.error(f"Failed to mark job {job_id} as started: {e}")
 
@@ -270,12 +270,16 @@ async def handle_progress_update(message: dict[str, Any], session: SessionDep) -
     """Handle progress updates from workers.
 
     Any message (with or without a ``file``) bumps ``progress_updated_at``
-    on the job so stale detection treats it as alive.
+    on the job so stale detection treats it as alive. Workers only publish
+    progress once they have claimed a job, so the first message also moves
+    a pending job to running.
     """
     job_id = _get_job_id(message)
     if not job_id:
         logger.warning("Progress update received without job_id")
         return
+
+    _start_job(session, message)
 
     try:
         job_repo = JobRepository(session)

@@ -1,9 +1,11 @@
 import hashlib
+import io
 import json
 import logging
 import mimetypes
 import tempfile
 import uuid
+import zipfile
 from typing import Any
 from uuid import UUID
 
@@ -119,28 +121,6 @@ class FileUploadManager:
 
     def __init__(self) -> None:
         self.storage = StorageManager()
-        self.supported_mime_types = {
-            "application/pdf",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",  # .docx
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",  # .xlsx
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",  # .pptx
-            "text/plain",
-            "text/markdown",
-            "text/html",
-            "text/csv",
-            "application/x-latex",
-            "text/x-tex",
-            "image/png",
-            "image/jpeg",
-            "image/tiff",
-            "image/bmp",
-            "image/webp",
-        }
-        # accepted by extension because browsers don't register a mime for
-        # them (H5P is just a zip, browsers send "" or "application/zip")
-        self.supported_extensions = {
-            ".h5p",
-        }
 
     def calculate_file_hash(self, file_content: bytes) -> str:
         return hashlib.sha256(file_content).hexdigest()
@@ -201,6 +181,21 @@ class FileUploadManager:
 
         return True, ""
 
+    def is_course_package(self, file_content: bytes) -> bool:
+        """A zip is only indexable as a SCORM, cmi5 or H5P package.
+
+        Same root-manifest check as the sync worker ScormProcessor,
+        Cmi5Processor and H5PProcessor, so a plain zip is refused here
+        instead of failing later at indexing.
+        """
+        try:
+            with zipfile.ZipFile(io.BytesIO(file_content)) as zf:
+                names = set(zf.namelist())
+        except zipfile.BadZipFile:
+            return False
+
+        return bool(names & {"imsmanifest.xml", "cmi5.xml", "h5p.json"})
+
     async def upload_file(
         self,
         session: Session,
@@ -236,7 +231,15 @@ class FileUploadManager:
 
         if not upload_file.filename:
             raise HTTPException(status_code=400, detail="Missing upload filename")
-        stored_filename = self.generate_stored_filename(upload_file.filename)
+
+        is_zip = self.file_extension(upload_file.filename) == ".zip"
+        if is_zip and not self.is_course_package(file_content):
+            raise LibraryUploadError(
+                LibraryUploadErrorCode.NOT_COURSE_PACKAGE,
+                "Zip file is not a SCORM, cmi5 or H5P package: none of "
+                "imsmanifest.xml, cmi5.xml or h5p.json is at its root",
+            )
+
         mime_type = (
             upload_file.content_type
             or mimetypes.guess_type(upload_file.filename)[0]

@@ -427,7 +427,7 @@
                     [(ngModel)]="editPersonaValue"
                     [placeholder]="'editChatbot.personaCustomPlaceholder' | translate"
                     rows="6"
-                    maxlength="5000"
+                    [maxlength]="personaMaxChars"
                     [disabled]="
                       selectedPersonaCard() !== 'custom' &&
                       selectedPersonaCard() !== null

@@ -337,8 +337,8 @@ class IndexingService:
         session: Session,
         knowledge_base_id: UUID,
         user: User,
-        force: bool = False,
-        force_ocr: bool = False,
+        force: bool,
+        force_ocr: bool,
     ) -> tuple[bool, str | None]:
         """Wraps trigger_reindex; returns (ok, error_message) instead of raising."""
         try:

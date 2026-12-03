@@ -1,4 +1,4 @@
-FROM ghcr.io/docling-project/docling-serve:v1.30.0
+FROM ghcr.io/docling-project/docling-serve:v1.40.0
 
 # The upstream image bakes layout, tableformer, picture_classifier, rapidocr and
 # easyocr, but not CodeFormula (needed by DOCLING_DO_FORMULA_ENRICHMENT). Adding
